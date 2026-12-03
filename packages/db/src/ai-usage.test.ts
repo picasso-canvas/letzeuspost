@@ -49,7 +49,8 @@ describe('recordAiUsage(db, ctx, call)', () => {
     ['a field the log has no place for', { workspaceId: ctx.workspaceId }],
   ])('refuses a call with %s, without opening a transaction', async (_, change) => {
     const { db, opened } = countingDb();
-    await expect(recordAiUsage(db, ctx, { ...call, ...change } as NewAiUsage)).rejects.toThrow();
+    const malformed: unknown = { ...call, ...change };
+    await expect(recordAiUsage(db, ctx, malformed as NewAiUsage)).rejects.toThrow();
     expect(opened()).toBe(0);
   });
 
