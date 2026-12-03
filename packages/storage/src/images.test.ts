@@ -523,17 +523,26 @@ describe('an SVG that is slow to draw', () => {
   });
 });
 
-/** `depth` see-through groups, one inside the next, around one square: each is a 4096 px layer of its own. */
-function nestedLayers(depth: number): Uint8Array {
+/**
+ * A square drawn through one filter that keeps `count` layers: each `feFlood` result is named, so the filter holds all of
+ * them until it ends, and each is a 4096 px surface librsvg fills pixel by pixel, about 67 MB of memory really used.
+ * (Nested see-through groups are not enough: on Linux their surfaces are reserved, not written whole, so they cost time
+ * there, not memory, and only the time limit stops them.)
+ */
+function filterLayers(count: number): Uint8Array {
+  const floods = Array.from(
+    { length: count },
+    (_, i) => `<feFlood flood-color="#f00" result="layer${String(i)}"/>`,
+  ).join('');
   return svgWith(
-    `${'<g opacity="0.9">'.repeat(depth)}<rect width="100" height="100" fill="#f00"/>${'</g>'.repeat(depth)}`,
+    `<filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">${floods}</filter><rect width="100" height="100" filter="url(#f)"/>`,
   );
 }
 
 describe('an SVG that needs too much memory to draw', () => {
-  it('is refused long before the time limit: 40 nested see-through groups, about 67 MB each, ask for 2.7 GB', async () => {
-    const svg = nestedLayers(40);
-    expect(svg.length).toBeLessThan(1000);
+  it('is refused long before the time limit: a filter holding 40 layers, about 67 MB each, asks for 2.7 GB', async () => {
+    const svg = filterLayers(40);
+    expect(svg.length).toBeLessThan(3000);
     const started = Date.now();
     // The full 15 seconds: only the memory cap can stop it this soon.
     const error = await refusal(svg);
@@ -544,7 +553,7 @@ describe('an SVG that needs too much memory to draw', () => {
     expect(Date.now() - started).toBeLessThan(8_000);
     expect(MAX_RASTERISER_MEMORY_MB).toBe(1024);
     // The process that asked carries on, and draws the next SVG.
-    expect((await processImage(nestedLayers(2))).files.original).toMatchObject({
+    expect((await processImage(filterLayers(2))).files.original).toMatchObject({
       width: 4096,
       height: 4096,
     });
