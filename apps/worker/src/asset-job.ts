@@ -17,6 +17,9 @@
 // bucket first: the original and both copies are deleted, and only then is the row rejected (Zeus's decision 1(a),
 // 2026-11-28, on #403; Cerberus F1 on #439). When a delete fails, the row stays waiting, and counting, and the run is
 // retried; on the last try it then stays so, holding its storage, rather than free what the bucket still holds.
+// Before deleting, the row is loaded again: a run pg-boss expired (15 min) may still be going when the job's next run
+// has processed the asset, and then nothing is deleted (#467). A row rejected already is left too: the run that
+// rejected it deleted its files first.
 //
 // The log, and every error this job throws, name the asset by id and the outcome by code: never the file's content,
 // text, name or key, nor the reason shown to its sender (§13 Security summary).
@@ -110,8 +113,13 @@ export function assetJob(deps: AssetJobDeps): JobHandler<'asset'> {
       deps.log(event, { jobId, assetId: payload.assetId, ...fields });
     };
 
-    /** Deletes every file of the asset, then rejects its row; false when another run had moved the row first. */
+    /**
+     * Deletes every file of the asset, then rejects its row; false, with nothing deleted, when another run has moved the
+     * row since this one loaded it (#467): a processed asset's files stay where they are.
+     */
     const reject = async (target: AssetToProcess, reason: string): Promise<boolean> => {
+      const now = await rows.load({ brandId: target.brandId, assetId: target.id });
+      if ('skip' in now) return false;
       for (const variant of FILES) {
         await deps.storage.delete(
           ctx,

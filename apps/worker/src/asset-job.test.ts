@@ -42,9 +42,11 @@ function fakeBucket(files: Record<string, Uint8Array>, order: string[]) {
   const gets: string[] = [];
   let failure: Error | undefined;
   let deleteFailure: Error | undefined;
+  let onRead: (() => void) | undefined;
   const storage: Pick<Storage, 'get' | 'put' | 'delete'> = {
     get: (_ctx, key, { maxBytes }) => {
       gets.push(key);
+      onRead?.();
       if (failure !== undefined) return Promise.reject(failure);
       const file = stored.get(key);
       if (file === undefined) return Promise.resolve(null);
@@ -77,6 +79,10 @@ function fakeBucket(files: Record<string, Uint8Array>, order: string[]) {
     /** Every delete fails. */
     breakDeletesWith: (error: Error) => {
       deleteFailure = error;
+    },
+    /** Runs `callback` on every read, before the read answers. */
+    whenRead: (callback: () => void) => {
+      onRead = callback;
     },
   };
 }
@@ -115,6 +121,10 @@ function fakeRows(asset: AssetToProcess, order: string[]) {
     finished,
     rejected,
     state: () => state,
+    /** Another run of the same job (one pg-boss expired, 15 min) has marked the row processed. */
+    processedByAnotherRun: () => {
+      state = 'processed';
+    },
     /** The rows hold an earlier asset that looks the same. */
     duplicateOf: (id: string) => {
       duplicateOf = id;
@@ -441,6 +451,40 @@ describe('a rejected asset’s files (Cerberus F1 on #439, Zeus’s decision 1(a
     expect(rows.state()).toBe('processed');
     expect(order).toEqual([]);
     expect(bucket.stored.size).toBe(3);
+  });
+
+  // #467 (Argus F1, Cerberus F2 on #439): a run pg-boss expired can still be going when its next run has processed
+  // the row; the refusing one must leave the ready asset's files where they are.
+  it('deletes nothing when another run processed the row while this one was refusing the file', async () => {
+    const asset = newAsset();
+    const { bucket, rows, run, order, lines } = setUp(asset, Buffer.from(SECRET_TEXT));
+    bucket.stored.set(keyOf(asset, '1600'), new Uint8Array(16));
+    bucket.stored.set(keyOf(asset, '360'), new Uint8Array(8));
+    bucket.whenRead(rows.processedByAnotherRun);
+
+    await run();
+    expect(rows.state()).toBe('processed');
+    expect(rows.rejected).toEqual([]);
+    expect(order).toEqual([]);
+    expect([...bucket.stored.keys()].sort()).toEqual(
+      [keyOf(asset, '1600'), keyOf(asset, '360'), originalOf(asset)].sort(),
+    );
+    expect(lines.map((line) => [line.event, line.fields.reason])).toEqual([
+      ['asset.skipped', 'processed'],
+    ]);
+  });
+
+  it('deletes nothing on the last try when another run processed the row meanwhile', async () => {
+    const asset = newAsset();
+    const { bucket, rows, run, order } = setUp(asset, picture(16));
+    bucket.breakWith(new Error('read ECONNRESET'));
+    bucket.whenRead(rows.processedByAnotherRun);
+
+    await failureOf(run({ lastAttempt: true }));
+    expect(rows.state()).toBe('processed');
+    expect(rows.rejected).toEqual([]);
+    expect(order).toEqual([]);
+    expect(bucket.stored.has(originalOf(asset))).toBe(true);
   });
 
   it('gives up on a missing file only after its upload link has stopped working (Cerberus F2 on #439)', () => {
