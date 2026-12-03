@@ -23,7 +23,12 @@ import {
   type TaskIssue,
 } from './lib/features.ts';
 import { REPO } from './merge-gate/collect.ts';
-import { issueFromBranch, readStagingLog, syncStagingAndLog } from './merge-gate/staging.ts';
+import {
+  issueFromBranch,
+  readStagingLog,
+  syncFirst,
+  syncStagingAndLog,
+} from './merge-gate/staging.ts';
 import { STATE_DIR } from './merge-gate/reviews.ts';
 
 /** The task PRs on `staging` and not on `main`, oldest first, from the gate's squash subjects (`Title (#n)`). */
@@ -184,9 +189,7 @@ function main(argv: string[]): number {
   );
   if (!argv.includes('--open') || !verdict.due) return 0;
   // The gate refuses a batch whose branch is behind main, and harness merges no longer sync staging (#446): do it now.
-  const sync = syncStagingAndLog((cmd, args) => run(cmd, args), REPO);
-  (sync.ok ? console.log : console.error)(sync.message);
-  if (!sync.ok) return 1;
+  if (!syncFirst(() => syncStagingAndLog((cmd, args) => run(cmd, args), REPO), console)) return 1;
   const body = batchBody(tasks);
   const open = JSON.parse(
     run('gh', [

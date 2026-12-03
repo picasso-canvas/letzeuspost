@@ -20,6 +20,8 @@ import {
   issueFromBranch,
   mergeArgs,
   readStagingLog,
+  stagingSyncStep,
+  syncFirst,
   syncStagingAndLog as syncStagingLogged,
   unreadMergeCommitNote,
 } from './merge-gate/staging.ts';
@@ -67,16 +69,33 @@ function readJourneyReport(runId: number): Record<string, string> | null {
   }
 }
 
-/** After a batch, main is merged into staging (staging.ts), logged either way; false when it needs settling. */
+/** Merges main into staging (staging.ts), logged either way, and prints what happened; false when it needs settling. */
 function syncStagingAndLog(): boolean {
-  const result = syncStagingLogged(run, REPO);
-  (result.ok ? console.log : console.error)(result.message);
-  return result.ok;
+  return syncFirst(() => syncStagingLogged(run, REPO), console);
 }
 
 function main(argv: string[], pr: number): number {
   const dryRun = argv.includes('--dry-run');
   assertCleanMain(run);
+  // A PR into staging is judged against a staging that holds main (Cerberus F1 on #447): if main moved, the PR is
+  // behind staging and has to update, so CI reruns with main's current checks. A dry run only looks.
+  const baseRef = run('gh', [
+    'pr',
+    'view',
+    String(pr),
+    '-R',
+    REPO,
+    '--json',
+    'baseRefName',
+    '--jq',
+    '.baseRefName',
+  ]).trim();
+  if (
+    !dryRun &&
+    stagingSyncStep(kindOf({ baseRef, headRef: '', crossRepo: false })) === 'before' &&
+    !syncStagingAndLog()
+  )
+    return 1;
   const facts = collectFacts(pr, {
     gh: (args) => run('gh', args),
     git: (args) => run('git', args),
@@ -163,7 +182,7 @@ function main(argv: string[], pr: number): number {
   logMerge({ ...entry, result: 'merged' });
   // The merge stands either way; a failed sync makes the gate exit non-zero so it gets settled before dispatch. A
   // harness merge leaves staging behind main on purpose: dispatch and the batch sync it when they need it (#446).
-  const synced = kindOf(facts) !== 'batch' || syncStagingAndLog();
+  const synced = stagingSyncStep(kindOf(facts)) !== 'after' || syncStagingAndLog();
   if (kindOf(facts) === 'main')
     console.log(
       'staging is not synced yet: dispatch and the batch merge main into it when needed.',

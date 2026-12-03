@@ -9,6 +9,8 @@ import {
   readStagingLog,
   stagingProblems,
   stagingRefusal,
+  stagingSyncStep,
+  syncFirst,
   syncStaging,
   syncStagingAndLog,
   toStagingLogEntry,
@@ -194,6 +196,52 @@ describe('syncStagingAndLog (#446)', () => {
   });
 });
 
+describe('stagingSyncStep (#446, Cerberus F1 and F2 on #447)', () => {
+  it('syncs before it judges a builder PR into staging, after a batch, and never after a harness merge', () => {
+    expect(stagingSyncStep('staging')).toBe('before');
+    expect(stagingSyncStep('batch')).toBe('after');
+    expect(stagingSyncStep('main')).toBeNull();
+    expect(stagingSyncStep(null)).toBeNull();
+  });
+});
+
+describe('syncFirst', () => {
+  const say = () => {
+    const out: string[] = [];
+    return {
+      out,
+      log: (m: string) => out.push(`log: ${m}`),
+      error: (m: string) => out.push(`error: ${m}`),
+    };
+  };
+
+  it('prints the message on stdout and lets the step go on when staging holds main', () => {
+    const s = say();
+    expect(
+      syncFirst(
+        () => ({
+          ok: true,
+          message: 'in sync',
+          entry: { result: 'staging-sync', mergeCommit: '' },
+        }),
+        s,
+      ),
+    ).toBe(true);
+    expect(s.out).toEqual(['log: in sync']);
+  });
+
+  it('prints the message on stderr and stops the step when the sync failed', () => {
+    const s = say();
+    expect(
+      syncFirst(
+        () => ({ ok: false, message: 'conflict', entry: { result: 'staging-sync-failed' } }),
+        s,
+      ),
+    ).toBe(false);
+    expect(s.out).toEqual(['error: conflict']);
+  });
+});
+
 describe('stagingRefusal', () => {
   const log = [{ result: 'merge-commit', base: 'staging', mergeCommit: sha('1') }];
   const answers = { 'log --first-parent': `${sha('1')}\n` };
@@ -225,6 +273,47 @@ describe('stagingRefusal', () => {
     expect(stagingRefusal(run, log)).toMatch(
       /^Refused: staging isn't safe to build on:\n- .*\.claude/s,
     );
+  });
+
+  describe('with a sync (#446)', () => {
+    const synced = {
+      ok: true,
+      message: 'synced',
+      entry: { result: 'staging-sync', mergeCommit: sha('9') },
+    } as const;
+
+    it('syncs after the ungated check and before the ancestor check, then fetches staging again', () => {
+      const { run, calls } = fakeRun(answers);
+      const order: string[] = [];
+      const sync = () => {
+        order.push(`sync after ${String(calls.length)} calls`);
+        return synced;
+      };
+      expect(stagingRefusal(run, log, sync)).toBeNull();
+      expect(order).toEqual(['sync after 2 calls']);
+      expect(calls[1]).toContain('log --first-parent');
+      expect(calls[2]).toContain('+refs/heads/staging:refs/remotes/origin/staging');
+      expect(calls[3]).toContain('merge-base --is-ancestor');
+    });
+
+    it('refuses with the sync message when the sync failed, before the ancestor check', () => {
+      const { run, calls } = fakeRun(answers);
+      const sync = () =>
+        ({ ok: false, message: 'conflict', entry: { result: 'staging-sync-failed' } }) as const;
+      expect(stagingRefusal(run, log, sync)).toBe('Refused: conflict');
+      expect(calls.some((c) => c.includes('merge-base'))).toBe(false);
+    });
+
+    it('does not sync a staging that holds a commit the gate did not make (Cerberus F4)', () => {
+      const { run } = fakeRun({ 'log --first-parent': `${sha('1')}\n${sha('2')}\n` });
+      let synced = false;
+      const refusal = stagingRefusal(run, log, () => {
+        synced = true;
+        return { ok: true, message: '', entry: { result: 'staging-sync', mergeCommit: '' } };
+      });
+      expect(refusal).toMatch(/didn't come through the gate: 2222222/);
+      expect(synced).toBe(false);
+    });
   });
 });
 
