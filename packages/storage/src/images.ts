@@ -8,13 +8,17 @@
 // An SVG is a program as much as a picture, so it gets two more walls. First, it may point only inside itself. A link
 // to a `data:`, `file:` or `http:` address is refused, and so is anything that loads one: an image inside it can be a
 // pixel bomb or an XML file of its own, and a link reaches the worker's disk or network. Second, it is drawn in a
-// process of its own (`rasterise-svg.ts`) that is killed at the time limit. Every other step has sharp's time limit too.
+// process of its own (`rasterise-svg.ts`) with the PDF reader's walls (#473): killed at the time limit or past its
+// memory cap, no environment, and under Node's permission model it may read only its own code and sharp's. Every other
+// step has sharp's time limit too.
 //
 // The set: the clean full-size file (stored at the asset's `original` key), the `1600` and `360` copies as WebP (the
 // longest side at most that size, never enlarged), the sha256 of the stored file, a perceptual hash (dHash, 64 bits)
 // for duplicates, and up to 5 dominant colours (§06: a palette of 3–5 swatches).
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { WorkspaceCtx } from '@lzp/db';
 import sharp, { type Metadata, type Sharp } from 'sharp';
@@ -24,7 +28,8 @@ import type { Storage } from './storage.ts';
 export type ImageType = 'jpeg' | 'png' | 'webp' | 'svg';
 
 /** Why an upload was refused: the message is safe to show to the person who sent it. */
-export type RefusalReason = 'not-an-image' | 'unreadable' | 'too-many-pixels' | 'unsafe-svg';
+export type RefusalReason =
+  'not-an-image' | 'unreadable' | 'too-many-pixels' | 'unsafe-svg' | 'too-much-memory';
 
 export class ImageRefusedError extends Error {
   override readonly name = 'ImageRefusedError';
@@ -92,6 +97,7 @@ function sniff(bytes: Buffer): ImageType | null {
 
 const UNREADABLE = "This image couldn't be read. Please export it again as a JPG or PNG.";
 const UNSAFE_SVG = 'This SVG has parts that are not allowed. Please send a PNG.';
+const TOO_MUCH_MEMORY = 'This SVG needs too much memory to draw. Please send a PNG.';
 
 // What an SVG may not hold. Anything here is refused, wherever it appears, even in a comment: a logo needs none of it.
 // These run on the worker's own thread, on files of up to 20 MB, so no rule may have two quantifiers that can match
@@ -147,16 +153,81 @@ function checkSvg(svg: Buffer): void {
 const RASTERISER = fileURLToPath(new URL('./rasterise-svg.ts', import.meta.url));
 // A PNG of `MAX_SIDE` × `MAX_SIDE` pixels, 4 bytes each, with room for the format's own bytes.
 const MAX_RASTER_BYTES = MAX_SIDE * MAX_SIDE * 4 + 1_000_000;
+/**
+ * The most resident memory the rasteriser process may hold, in megabytes: the PDF reader's cap (./pdf/pdf.ts). A logo
+ * drawn at 4096 px needs a few of its 67 MB layers; 40 nested see-through groups would ask for 2.7 GB.
+ */
+export const MAX_RASTERISER_MEMORY_MB = 1024;
+// V8's heap only, as for the PDF reader: the SVG and the PNG are buffers, outside it; the memory cap counts those, and
+// the layers librsvg draws into.
+const MAX_HEAP_MB = 512;
+
+// What the rasteriser may read, as the file system names it (the permission model checks real paths): this package,
+// which holds the rasteriser and its memory cap, sharp (its main file is `dist/index.mjs`), and each package sharp
+// depends on that is installed, found from sharp's folder the way Node finds it (and, for a link, where it leads): its
+// native binary and libvips among them.
+const STORAGE_DIR = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
+const SHARP_DIR = realpathSync(dirname(dirname(fileURLToPath(import.meta.resolve('sharp')))));
+
+/** The `node_modules` folders Node looks in for a package imported from `from`, nearest first. */
+function nodeModulesFolders(from: string): string[] {
+  const folders: string[] = [];
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (basename(dir) !== 'node_modules') folders.push(join(dir, 'node_modules'));
+    if (dirname(dir) === dir) return folders;
+  }
+}
+
+function sharpDependencyDirs(): string[] {
+  // sharp's own manifest, as installed with it.
+  const manifest = JSON.parse(readFileSync(join(SHARP_DIR, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+  };
+  const names = [
+    ...Object.keys(manifest.dependencies ?? {}),
+    ...Object.keys(manifest.optionalDependencies ?? {}),
+  ];
+  const folders = nodeModulesFolders(SHARP_DIR);
+  return names.flatMap((name) => {
+    const found = folders.map((folder) => join(folder, name)).find((dir) => existsSync(dir));
+    if (found === undefined) return [];
+    // Node reads a package's manifest where it finds it (a link, with pnpm) before it follows the link.
+    const real = realpathSync(found);
+    return real === found ? [real] : [found, real];
+  });
+}
+const SHARP_DIRS = [SHARP_DIR, ...sharpDependencyDirs()];
+
+/** The rasteriser's command line: Node's flags, the rasteriser, and its arguments. */
+export function rasteriserFlags(memoryMb: number): string[] {
+  return [
+    '--permission',
+    `--allow-fs-read=${STORAGE_DIR}${sep}`,
+    ...SHARP_DIRS.map((dir) => `--allow-fs-read=${dir}${sep}`),
+    // The memory cap is a thread of the rasteriser's own (./pdf/memory-cap.ts); a thread keeps its permissions.
+    '--allow-worker',
+    // sharp is a native addon.
+    '--allow-addons',
+    '--disallow-code-generation-from-strings',
+    `--max-old-space-size=${String(MAX_HEAP_MB)}`,
+    RASTERISER,
+    String(MAX_SIDE),
+    String(MAX_INPUT_PIXELS),
+    String(memoryMb),
+  ];
+}
 
 /**
  * Draws a checked SVG as a PNG whose longest side is `MAX_SIDE`, whatever size it claims. This runs in a process that
- * is killed after `seconds`, gets no environment (so no secrets), and may write at most `MAX_RASTER_BYTES`.
+ * is killed after `seconds` or past `MAX_RASTERISER_MEMORY_MB`, gets no environment (so no secrets), may read only its
+ * own code and sharp's, and may write at most `MAX_RASTER_BYTES`.
  */
 function rasteriseSvg(svg: Buffer, seconds: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const child = execFile(
       process.execPath,
-      [RASTERISER, String(MAX_SIDE), String(MAX_INPUT_PIXELS)],
+      rasteriserFlags(MAX_RASTERISER_MEMORY_MB),
       {
         encoding: 'buffer',
         env: {},
@@ -166,7 +237,10 @@ function rasteriseSvg(svg: Buffer, seconds: number): Promise<Buffer> {
       },
       (error, png) => {
         if (error === null) resolve(png);
-        else reject(new ImageRefusedError('unreadable', UNREADABLE));
+        else if (!error.killed && error.signal === 'SIGKILL') {
+          // Killed, not by us (only the time limit kills it here): by its memory cap, or the system, out of memory.
+          reject(new ImageRefusedError('too-much-memory', TOO_MUCH_MEMORY));
+        } else reject(new ImageRefusedError('unreadable', UNREADABLE));
       },
     );
     // A process that fails before it has read the whole SVG closes its stdin; how it ended is what counts.

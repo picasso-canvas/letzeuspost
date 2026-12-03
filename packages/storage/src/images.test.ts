@@ -560,7 +560,7 @@ function rasterised(svg: Uint8Array): Promise<Buffer> {
       { encoding: 'buffer', env: {}, maxBuffer: 100_000_000 },
       (error, png) => {
         if (error === null) resolve(png);
-        else reject(error);
+        else reject(new Error('the rasteriser failed', { cause: error }));
       },
     );
     child.stdin?.end(svg);
@@ -608,7 +608,8 @@ describe('the rasteriser process', () => {
     const storage = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
     const sharpDir = realpathSync(dirname(dirname(fileURLToPath(import.meta.resolve('sharp')))));
     expect(reads.slice(0, 2)).toEqual([`${storage}${sep}`, `${sharpDir}${sep}`]);
-    // Then only packages sharp itself depends on, each a real folder of its own: its native binary among them.
+    // Then only packages sharp itself depends on, where Node finds them from sharp's folder and, for a link, where it
+    // leads: its native binary among them.
     const manifest = JSON.parse(readFileSync(join(sharpDir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
       optionalDependencies: Record<string, string>;
@@ -621,7 +622,7 @@ describe('the rasteriser process', () => {
     expect(others.length).toBeGreaterThan(0);
     for (const dir of others) {
       expect(dir.endsWith(sep), dir).toBe(true);
-      expect(`${realpathSync(dir)}${sep}`).toBe(dir);
+      expect(others).toContain(`${realpathSync(dir)}${sep}`);
       expect(dependencies).toContain(packageName(dir));
     }
     expect(others.map(packageName)).toContainEqual(
