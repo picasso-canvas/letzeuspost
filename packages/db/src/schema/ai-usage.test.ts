@@ -27,6 +27,7 @@ describe('the ai_usage table', () => {
     expect(getTableName(aiUsage)).toBe('ai_usage');
     expect(Object.keys(columns).sort()).toEqual([
       'brandId',
+      'cacheWriteTokens',
       'cachedTokens',
       'costMicroUsd',
       'createdAt',
@@ -50,6 +51,7 @@ describe('the ai_usage table', () => {
       'inputTokens',
       'outputTokens',
       'cachedTokens',
+      'cacheWriteTokens',
       'costMicroUsd',
     ] as const) {
       expect(columns[name].notNull, name).toBe(true);
@@ -67,6 +69,23 @@ describe('the ai_usage table', () => {
     expect(columns.brandId.notNull).toBe(false);
     const sql = migrations.join('\n');
     expect(sql).toMatch(/"ai_usage_brand_fk"[^\n]*ON DELETE SET NULL \("brand_id"\)/);
+  });
+
+  it('refuses a negative count or cost, cache writes included', () => {
+    const counts = config.checks.find((check) => check.name === 'ai_usage_counts_check');
+    const sql = migrations.join('\n');
+    for (const column of [
+      'input_tokens',
+      'output_tokens',
+      'cached_tokens',
+      'cache_write_tokens',
+      'cost_micro_usd',
+    ]) {
+      expect(JSON.stringify(counts?.value), column).toContain(`${column} >= 0`);
+      expect(sql, column).toMatch(
+        new RegExp(`"ai_usage_counts_check" CHECK \\([^)]*${column} >= 0`),
+      );
+    }
   });
 
   it('meets §13’s policy, as §13 writes it', () => {

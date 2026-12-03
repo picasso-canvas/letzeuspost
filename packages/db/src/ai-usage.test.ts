@@ -23,7 +23,7 @@ function countingDb(): { db: Db; opened: () => number } {
 
 const ctx = { workspaceId: '019ab8c2-7f00-7000-8000-000000000001' };
 
-/** One brandProfile call on Opus 5.5: 1,200 tokens in, 800 out, 9,000 read from the cache. */
+/** One brandProfile call on Opus 5.5: 1,200 tokens in, 800 out, 9,000 read from the cache, none written to it. */
 const call: NewAiUsage = {
   brandId: '019ab8c2-7f00-7000-8000-0000000000b1',
   task: 'brandProfile',
@@ -32,6 +32,7 @@ const call: NewAiUsage = {
   inputTokens: 1_200,
   outputTokens: 800,
   cachedTokens: 9_000,
+  cacheWriteTokens: 0,
   costMicroUsd: 22_600,
 };
 
@@ -44,6 +45,8 @@ describe('recordAiUsage(db, ctx, call)', () => {
     ['prompt version 0', { promptVersion: 0 }],
     ['a negative token count', { inputTokens: -1 }],
     ['a fraction of a token', { outputTokens: 0.5 }],
+    ['no cache-write count', { cacheWriteTokens: undefined }],
+    ['a negative cache-write count', { cacheWriteTokens: -1 }],
     ['a fraction of a micro-dollar', { costMicroUsd: 1.5 }],
     ['a cost past the largest safe integer', { costMicroUsd: Number.MAX_SAFE_INTEGER + 2 }],
     ['a field the log has no place for', { workspaceId: ctx.workspaceId }],

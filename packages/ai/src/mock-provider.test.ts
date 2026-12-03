@@ -19,7 +19,7 @@ function request(task: AiRequest['task'], promptVersion: number): AiRequest {
   };
 }
 
-const usage = { inputTokens: 300, outputTokens: 40, cachedTokens: 2_000 };
+const usage = { inputTokens: 300, outputTokens: 40, cachedTokens: 2_000, cacheWriteTokens: 0 };
 
 const fixtures: AiFixture[] = [
   {

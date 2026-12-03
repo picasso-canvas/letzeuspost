@@ -141,7 +141,7 @@ const answers: Answer[] = [
 ];
 
 const at = '2026-12-03T09:00:00.000Z';
-const usage = { inputTokens: 2_400, outputTokens: 900, cachedTokens: 6_000 };
+const usage = { inputTokens: 2_400, outputTokens: 900, cachedTokens: 6_000, cacheWriteTokens: 0 };
 
 /**
  * The recorded answers: what `extractSource` read from the menu, and the kit `brandProfile` drafted. The shapes are a

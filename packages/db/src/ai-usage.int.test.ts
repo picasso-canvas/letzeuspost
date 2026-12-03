@@ -72,7 +72,10 @@ afterAll(async () => {
 
 const ctx = (label: 'a' | 'b') => ({ workspaceId: ids[label] });
 
-/** One brandProfile call on Opus 5.5, for `brandId`. */
+/**
+ * One brandProfile call on Opus 5.5, for `brandId`. The log stores what the runner priced; it doesn't price, so the
+ * cache writes here only check that their column is written.
+ */
 const callFor = (brandId: string): NewAiUsage => ({
   brandId,
   task: 'brandProfile',
@@ -81,6 +84,7 @@ const callFor = (brandId: string): NewAiUsage => ({
   inputTokens: 1_200,
   outputTokens: 800,
   cachedTokens: 9_000,
+  cacheWriteTokens: 300,
   costMicroUsd: 22_600,
 });
 
@@ -109,6 +113,7 @@ describe('recordAiUsage(db, ctx, call)', () => {
       input_tokens: '1200',
       output_tokens: '800',
       cached_tokens: '9000',
+      cache_write_tokens: '300',
       cost_micro_usd: '22600',
     });
     expect(rows[0]?.['created_at']).toBeInstanceOf(Date);

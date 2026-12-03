@@ -24,7 +24,7 @@ const pickPhoto: TaskDefinition<{ asset: string }> = {
   instructions: 'Choose the library photo that fits the slide best.',
   output: ImageRefSchema,
 };
-const usage = { inputTokens: 100, outputTokens: 10, cachedTokens: 0 };
+const usage = { inputTokens: 100, outputTokens: 10, cachedTokens: 0, cacheWriteTokens: 0 };
 
 describe('running tasks on the mock', () => {
   const attempts: string[] = [];
