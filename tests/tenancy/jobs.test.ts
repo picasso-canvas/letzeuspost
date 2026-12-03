@@ -3,16 +3,18 @@
 //
 // The queues: a job is handed to its handler only through `payloadOf` (packages/db's jobs/boss.ts), which refuses a
 // payload with anything but the queue's ids and a job whose group isn't its payload's workspace, and the handler's
-// one database handle is `forWorkspace` on that workspace. The handlers: the worker's `email` and `account-email`
-// handlers (apps/worker), run here directly with the job context `createJobs` gives them, not through a queue: every
-// queue already has a services file working it (packages/db's jobs.int.test.ts, the Data journey, apps/worker's), and a
-// handler of this file's on a shared queue would take, and complete, their jobs (Argus F1 on #202). The transport and
-// the renderer are stand-ins that record what they're asked: a handler that read B's row would ask them to send it.
+// one database handle is `forWorkspace` on that workspace. The handlers: the worker's `email`, `account-email` and
+// `asset` handlers (apps/worker), run here directly with the job context `createJobs` gives them, not through a queue:
+// every queue already has a services file working it (packages/db's jobs.int.test.ts, the Data journey, apps/worker's),
+// and a handler of this file's on a shared queue would take, and complete, their jobs (Argus F1 on #202). The transport,
+// the renderer and the file store are stand-ins that record what they're asked: a handler that read B's row would ask
+// them to send it, or to read or write B's file.
 import { randomUUID, randomUUIDv7 } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadEnv } from '../../config/env.ts';
 import { createAccountEmails } from '../../packages/auth/src/index.ts';
 import {
+  asset,
   checkPayload,
   emailMessage,
   invitation,
@@ -20,7 +22,9 @@ import {
   type Payload,
   type QueueName,
   type Scoped,
+  type WorkspaceCtx,
 } from '../../packages/db/src/index.ts';
+import { picture } from '../../apps/worker/src/asset-fixtures.ts';
 import { payloadOf } from '../../packages/db/src/jobs/boss.ts';
 import { workspaceOf } from '../../packages/db/src/jobs/queues.ts';
 import { setUpTenancy, text, type Row, type Tenancy } from './fixtures.ts';
@@ -43,6 +47,8 @@ function payloadInAWithBIds(queue: QueueName): object {
   switch (queue) {
     case 'ai':
       return { workspaceId, batchId: b(), postId: b() };
+    case 'asset':
+      return { workspaceId, brandId: t.b.brand.id, assetId: t.b.asset.id };
     case 'render':
       return { workspaceId, postId: b(), postVersionId: b() };
     case 'fetch':
@@ -64,26 +70,45 @@ async function reachOfB(db: Scoped) {
       text`select id from invitation where id = ${b.invitation.id}
        union all select id from email_message where id = ${b.email.id}
        union all select id from workspace where id = ${b.ctx.workspaceId}
-       union all select workspace_id from member where workspace_id = ${b.ctx.workspaceId}`,
+       union all select workspace_id from member where workspace_id = ${b.ctx.workspaceId}
+       union all select id from brand where id = ${b.brand.id}
+       union all select id from asset where id = ${b.asset.id}`,
     );
     const changed = await tx.execute(
       text`update email_message set status = 'failed', failure = 'tenancy' where id = ${b.email.id}`,
     );
+    // What an asset job does to its row (#400): fill it in and mark it ready.
+    const processed = await tx.execute(
+      text`update asset set status = 'ready', consent = true, description = 'tenancy' where id = ${b.asset.id}`,
+    );
     const removed = await tx.execute(text`delete from invitation where id = ${b.invitation.id}`);
-    return { read: read.rows, changed: changed.rowCount, removed: removed.rowCount };
+    const removedAsset = await tx.execute(text`delete from asset where id = ${b.asset.id}`);
+    return {
+      read: read.rows,
+      changed: changed.rowCount,
+      processed: processed.rowCount,
+      removed: removed.rowCount,
+      removedAsset: removedAsset.rowCount,
+    };
   });
 }
 
-/** B's rows as B sees them: still there, the outbox row still queued. */
+/** B's rows as B sees them: still there, the outbox row still queued, the asset still waiting. */
 async function expectBUntouched() {
   const rows = await t.app.forWorkspace(t.b.ctx).transaction(async (tx) => ({
     invitations: await tx.select({ id: invitation.id }).from(invitation),
     emails: await tx
       .select({ id: emailMessage.id, status: emailMessage.status })
       .from(emailMessage),
+    assets: await tx
+      .select({ id: asset.id, status: asset.status, description: asset.description })
+      .from(asset),
   }));
   expect(rows.invitations).toEqual([{ id: t.b.invitation.id }]);
   expect(rows.emails).toEqual([{ id: t.b.email.id, status: 'queued' }]);
+  expect(rows.assets).toEqual([
+    { id: t.b.asset.id, status: 'waiting', description: t.b.asset.description },
+  ]);
 }
 
 /** A payload carrying more than the queue's ids is refused: B's data can't ride in a job. */
@@ -114,7 +139,9 @@ async function expectRunsInA(queue: QueueName) {
   expect(await reachOfB(t.app.forWorkspace({ workspaceId: workspaceId ?? '' }))).toEqual({
     read: [],
     changed: 0,
+    processed: 0,
     removed: 0,
+    removedAsset: 0,
   });
   await expectBUntouched();
 }
@@ -127,6 +154,15 @@ tenancy('queue ai', () => {
   });
   it('runs a job of A’s with B’s ids in A, where none of B’s rows can be read or changed', () =>
     expectRunsInA('ai'));
+});
+
+tenancy('queue asset', () => {
+  it('refuses B’s data in a job, and a group not the job’s workspace', () => {
+    expectIdsOnly('asset');
+    expectGroupIsItsWorkspace('asset');
+  });
+  it('runs a job of A’s naming B’s brand and asset in A, where neither can be read or changed', () =>
+    expectRunsInA('asset'));
 });
 
 tenancy('queue render', () => {
@@ -180,7 +216,7 @@ tenancy('queue account-email', () => {
 
 it('the queues tried above are every queue packages/db has', () => {
   expect([...queueNames].sort()).toEqual(
-    ['account-email', 'ai', 'email', 'export', 'fetch', 'render'].sort(),
+    ['account-email', 'ai', 'asset', 'email', 'export', 'fetch', 'render'].sort(),
   );
 });
 
@@ -224,6 +260,49 @@ async function handlers() {
     ) => (job: JobRun<Payload<'account-email'>>) => Promise<void>;
   };
   return { emailJob: email.emailJob, accountEmailJob: account.accountEmailJob };
+}
+
+/** The parts of @lzp/storage's `Storage` the asset job uses. */
+interface Files {
+  get: (
+    ctx: WorkspaceCtx,
+    key: string,
+    options: { maxBytes: number },
+  ) => Promise<Uint8Array | null>;
+  put: (ctx: WorkspaceCtx, key: string, body: Uint8Array, contentType: string) => Promise<void>;
+}
+
+/** apps/worker's `asset` handler, loaded by URL as the email handlers are: its imports resolve in apps/worker. */
+async function assetHandler() {
+  const module = (await import(
+    new URL('../../apps/worker/src/asset-job.ts', import.meta.url).href
+  )) as {
+    assetJob: (deps: {
+      storage: Files;
+      log: Delivery['log'];
+    }) => (job: JobRun<Payload<'asset'>>) => Promise<void>;
+  };
+  return module.assetJob;
+}
+
+/**
+ * A file store in memory, holding `files` by key, that serves any key to any workspace and records each read and
+ * write: a handler that reached for B's file would get it, and show here.
+ */
+function recordingFiles(files: Map<string, Uint8Array>) {
+  const asked: string[] = [];
+  const store: Files = {
+    get: (ctx, key) => {
+      asked.push(`get ${ctx.workspaceId} ${key}`);
+      return Promise.resolve(files.get(key) ?? null);
+    },
+    put: (ctx, key, body) => {
+      asked.push(`put ${ctx.workspaceId} ${key}`);
+      files.set(key, body);
+      return Promise.resolve();
+    },
+  };
+  return { store, asked };
 }
 
 /** A delivery whose transport and renderer only record: who would have been sent what. */
@@ -294,6 +373,48 @@ describe('the worker’s handlers', () => {
       } finally {
         await accountEmails.close();
       }
+    });
+  });
+
+  tenancy('job asset', () => {
+    it('reads, writes and changes nothing of B’s for B’s asset in a job of A’s, on any try', async () => {
+      const assetJob = await assetHandler();
+      const theirs = picture(41);
+      const files = new Map([
+        [t.b.asset.storageKey, theirs],
+        [t.a.asset.storageKey, picture(42)],
+      ]);
+      const { store, asked } = recordingFiles(files);
+      const handler = assetJob({ storage: store, log: () => undefined });
+      const run = (brandId: string, assetId: string, lastAttempt: boolean) =>
+        handler({
+          jobId: randomUUID(),
+          payload: { workspaceId: t.a.ctx.workspaceId, brandId, assetId },
+          db: t.app.forWorkspace(t.a.ctx),
+          retryCount: lastAttempt ? 2 : 0,
+          lastAttempt,
+        });
+
+      // B's asset under B's brand, and under A's: on a first try and on the last, which would reject what it found.
+      for (const lastAttempt of [false, true]) {
+        await run(t.b.brand.id, t.b.asset.id, lastAttempt);
+        await run(t.a.brand.id, t.b.asset.id, lastAttempt);
+      }
+      expect(asked).toEqual([]);
+      expect(files.get(t.b.asset.storageKey)).toBe(theirs);
+      await expectBUntouched();
+
+      // The same handler does process A's own asset: the store would have been asked for B's.
+      await run(t.a.brand.id, t.a.asset.id, false);
+      const prefixA = `ws/${t.a.ctx.workspaceId}/`;
+      expect(asked[0]).toBe(`get ${t.a.ctx.workspaceId} ${t.a.asset.storageKey}`);
+      expect(asked.filter((each) => each.startsWith('put '))).toHaveLength(3);
+      expect(asked.every((each) => each.includes(` ${t.a.ctx.workspaceId} ${prefixA}`))).toBe(true);
+      const mine = await t.app
+        .forWorkspace(t.a.ctx)
+        .transaction((tx) => tx.select({ id: asset.id, status: asset.status }).from(asset));
+      expect(mine).toEqual([{ id: t.a.asset.id, status: 'ready' }]);
+      await expectBUntouched();
     });
   });
 });

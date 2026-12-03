@@ -15,6 +15,7 @@ import { loadEnv } from '../../config/env.ts';
 import { authServer, signInBucket } from '../../packages/auth/src/index.ts';
 import { BrandKitSchema } from '../../packages/core/src/index.ts';
 import {
+  asset,
   brandKits,
   createDb,
   emailMessage,
@@ -25,6 +26,15 @@ import {
   type Db,
   type WorkspaceCtx,
 } from '../../packages/db/src/index.ts';
+import { sampleBrands } from '../../packages/db/src/seed/sample-brands.ts';
+import { assetKey } from '../../packages/storage/src/index.ts';
+
+/** A's brand gets Golpo Café's sample kit and B's Ironline Studio's (#411): real, full kits, a different one in each. */
+function sampleKit(letter: 'a' | 'b') {
+  const sample = sampleBrands()[letter === 'a' ? 0 : 1];
+  if (sample === undefined) throw new Error('no sample brand for the fixture');
+  return sample.kit;
+}
 
 /** A result row: the columns by name. */
 export type Row = Record<string, unknown>;
@@ -58,8 +68,14 @@ export interface WorkspaceRows {
   readonly invitation: { readonly id: string; readonly email: string };
   /** An outbox row, queued with no job (so no worker sends it while the suite runs). */
   readonly email: { readonly id: string; readonly to: string };
-  /** A brand, with one saved kit version (#399), made by the app's own save helper. */
+  /** A brand, with one saved kit version (#399), a sample brand's full kit (#411), made by the app's own save helper. */
   readonly brand: { readonly id: string; readonly nameEn: string; readonly versionId: string };
+  /** A photo in that brand's library (#400), still waiting to be processed, added by the app role. */
+  readonly asset: {
+    readonly id: string;
+    readonly storageKey: string;
+    readonly description: string;
+  };
 }
 
 export interface Tenancy {
@@ -149,16 +165,34 @@ export async function setUpTenancy(label: string): Promise<Tenancy> {
     const kits = brandKits(app, BrandKitSchema);
     const nameEn = `Tenancy brand ${letter} ${run}`;
     const made = await kits.createBrand(ctx, { nameEn }, () => true);
-    const saved = await kits.saveKit(ctx, made.id, {
-      identity: {},
-      voice: {},
-      facts: {},
-      look: {},
-      rules: {},
-      publishing: {},
-      holidays: {},
-    });
-    return { ctx, name, owner, ...rows, brand: { id: made.id, nameEn, versionId: saved.id } };
+    const saved = await kits.saveKit(ctx, made.id, sampleKit(letter));
+    // Its key is the one @lzp/storage gives the original, which the table's check holds it to.
+    const assetId = randomUUIDv7();
+    const description = `Tenancy photo ${letter} ${run}`;
+    const [added] = await app.forWorkspace(ctx).transaction((tx) =>
+      tx
+        .insert(asset)
+        .values({
+          id: assetId,
+          workspaceId: id,
+          brandId: made.id,
+          kind: 'photo',
+          storageKey: assetKey(ctx, { brandId: made.id, assetId, variant: 'original' }),
+          source: 'own',
+          description,
+          uploadedBy: owner.id,
+        })
+        .returning({ id: asset.id, storageKey: asset.storageKey }),
+    );
+    if (added === undefined) throw new Error('fixture asset not made');
+    return {
+      ctx,
+      name,
+      owner,
+      ...rows,
+      brand: { id: made.id, nameEn, versionId: saved.id },
+      asset: { ...added, description },
+    };
   };
 
   const a = await workspaceWith('a');
@@ -222,7 +256,7 @@ export async function setUpTenancy(label: string): Promise<Tenancy> {
 
   const close = async () => {
     // Deleting a workspace removes its members, invitations, outbox rows and brands with it (and a brand its kit
-    // versions); a person's sessions and account emails go with them.
+    // versions and its assets); a person's sessions and account emails go with them.
     await asOwner(
       text`delete from workspace where id in (${a.ctx.workspaceId}, ${b.ctx.workspaceId})`,
     );
