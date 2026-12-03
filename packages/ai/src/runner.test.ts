@@ -123,7 +123,7 @@ describe('runTask(task, input): untrusted inputs', () => {
       ['<', '&lt;'],
       ['>', '&gt;'],
       ['"', '&quot;'],
-    ]) {
+    ] as const) {
       expect(UNTRUSTED_DATA_RULE).toContain(`${escape} as ${character}`);
     }
     expect(UNTRUSTED_DATA_RULE).toMatch(/unescaped/);

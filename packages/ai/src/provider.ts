@@ -50,11 +50,15 @@ export interface AiRequest {
   readonly output: OutputSchema<unknown>;
 }
 
-/** What a call used, as the provider counts it: cached tokens are the ones read from the prompt cache. */
+/**
+ * What a call used, as the provider counts it: cached tokens are the ones read from the prompt cache, cache-write
+ * tokens the ones written to it (priced apart from plain input, so a provider reports them apart too).
+ */
 export interface AiUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly cachedTokens: number;
+  readonly cacheWriteTokens: number;
 }
 
 /** A model's answer: its structured output (not yet checked) and the tokens it used. */
@@ -63,6 +67,21 @@ export interface AiResponse {
   readonly usage: AiUsage;
 }
 
+/**
+ * A call the provider couldn't complete. When the model ran before it failed (a final refusal, §22 Controls 6), the
+ * provider gives what it used as `usage`, and the runner records it before passing the error on: it cost tokens.
+ */
+export class AiProviderError extends Error {
+  override readonly name = 'AiProviderError';
+  readonly usage: AiUsage | undefined;
+
+  constructor(message: string, options: { usage?: AiUsage; cause?: unknown } = {}) {
+    super(message, { cause: options.cause });
+    this.usage = options.usage;
+  }
+}
+
 export interface AiProvider {
+  /** Resolves with the answer, or rejects; with an `AiProviderError` carrying `usage` if the model ran. */
   complete: (request: AiRequest) => Promise<AiResponse>;
 }

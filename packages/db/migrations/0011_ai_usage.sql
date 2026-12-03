@@ -26,12 +26,13 @@ CREATE TABLE IF NOT EXISTS "ai_usage" (
 	"input_tokens" bigint NOT NULL,
 	"output_tokens" bigint NOT NULL,
 	"cached_tokens" bigint NOT NULL,
+	"cache_write_tokens" bigint NOT NULL,
 	"cost_micro_usd" bigint NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "ai_usage_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE cascade ON UPDATE no action,
 	CONSTRAINT "ai_usage_brand_fk" FOREIGN KEY ("brand_id","workspace_id") REFERENCES "public"."brand"("id","workspace_id") ON DELETE SET NULL ("brand_id") ON UPDATE no action,
 	CONSTRAINT "ai_usage_prompt_version_check" CHECK (prompt_version >= 1),
-	CONSTRAINT "ai_usage_counts_check" CHECK (input_tokens >= 0 and output_tokens >= 0 and cached_tokens >= 0 and cost_micro_usd >= 0)
+	CONSTRAINT "ai_usage_counts_check" CHECK (input_tokens >= 0 and output_tokens >= 0 and cached_tokens >= 0 and cache_write_tokens >= 0 and cost_micro_usd >= 0)
 );
 --> statement-breakpoint
 -- A new, empty table, created in this same transaction: nothing waits on the lock CONCURRENTLY would avoid. It serves

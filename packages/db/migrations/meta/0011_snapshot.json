@@ -1500,6 +1500,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "cache_write_tokens": {
+          "name": "cache_write_tokens",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
         "cost_micro_usd": {
           "name": "cost_micro_usd",
           "type": "bigint",
@@ -1576,7 +1582,7 @@
         },
         "ai_usage_counts_check": {
           "name": "ai_usage_counts_check",
-          "value": "input_tokens >= 0 and output_tokens >= 0 and cached_tokens >= 0 and cost_micro_usd >= 0"
+          "value": "input_tokens >= 0 and output_tokens >= 0 and cached_tokens >= 0 and cache_write_tokens >= 0 and cost_micro_usd >= 0"
         }
       },
       "isRLSEnabled": false

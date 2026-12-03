@@ -15,6 +15,7 @@ export interface NewAiUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly cachedTokens: number;
+  readonly cacheWriteTokens: number;
   /** Integer micro-dollars (§13). */
   readonly costMicroUsd: number;
 }
@@ -30,6 +31,7 @@ const newAiUsage = z.strictObject({
   inputTokens: count,
   outputTokens: count,
   cachedTokens: count,
+  cacheWriteTokens: count,
   costMicroUsd: count,
 });
 

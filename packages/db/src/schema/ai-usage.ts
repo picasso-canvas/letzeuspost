@@ -1,5 +1,5 @@
 // The AI usage log (#404, §09 Cost, §13 Data model "Running and measuring", §22 Controls 9): one row per AI call, with
-// its task, model, prompt version, input / output / cached tokens and its cost in micro-dollars (§13: money is integer
+// its task, model, prompt version, input / output / cache-read / cache-write tokens and its cost in micro-dollars (§13: money is integer
 // micro-dollars), in the workspace and brand the call was scoped to (§22 Controls 7). Zeus's admin panel and the cost
 // caps (§22 Controls 8) read it later; @lzp/ai's runner writes it, through `recordAiUsage`.
 //
@@ -47,7 +47,10 @@ export const aiUsage = pgTable(
     promptVersion: count('prompt_version').notNull(),
     inputTokens: count('input_tokens').notNull(),
     outputTokens: count('output_tokens').notNull(),
+    /** Tokens read from the prompt cache. */
     cachedTokens: count('cached_tokens').notNull(),
+    /** Tokens written to the prompt cache, priced apart from plain input. */
+    cacheWriteTokens: count('cache_write_tokens').notNull(),
     /** From config/models.ts's price table, rounded up to a whole micro-dollar. */
     costMicroUsd: bigint('cost_micro_usd', { mode: 'number' }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -65,7 +68,7 @@ export const aiUsage = pgTable(
     check(
       'ai_usage_counts_check',
       sql.raw(
-        'input_tokens >= 0 and output_tokens >= 0 and cached_tokens >= 0 and cost_micro_usd >= 0',
+        'input_tokens >= 0 and output_tokens >= 0 and cached_tokens >= 0 and cache_write_tokens >= 0 and cost_micro_usd >= 0',
       ),
     ),
     // §13's policy, as §13 writes it.

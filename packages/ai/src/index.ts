@@ -1,4 +1,5 @@
 export {
+  AiProviderError,
   IMAGE_TYPES,
   type AiImage,
   type AiProvider,
@@ -13,6 +14,7 @@ export {
 export { MissingFixtureError, mockProvider, type AiFixture } from './mock-provider.ts';
 export {
   AiOutputError,
+  AiUsageError,
   createRunner,
   UNTRUSTED_DATA_RULE,
   type AiScope,
