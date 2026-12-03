@@ -554,7 +554,7 @@ async function main(argv: string[]): Promise<number> {
   // staging that is behind main it reports that refusal.
   const stagingRefused = stagingRefusal(
     run,
-    readStagingLog(),
+    readStagingLog,
     args.dryRun ? undefined : () => syncStagingAndLog(run, REPO),
   );
   if (stagingRefused !== null) {

@@ -20,9 +20,12 @@ import {
   issueFromBranch,
   mergeArgs,
   readStagingLog,
+  stagingRefusal,
   stagingSyncStep,
   syncFirst,
+  syncsBeforeJudging,
   syncStagingAndLog as syncStagingLogged,
+  type SyncResult,
   unreadMergeCommitNote,
 } from './merge-gate/staging.ts';
 
@@ -69,49 +72,42 @@ function readJourneyReport(runId: number): Record<string, string> | null {
   }
 }
 
-/** Merges main into staging (staging.ts), logged either way, and prints what happened; false when it needs settling. */
-function syncStagingAndLog(): boolean {
+/** Merges main into staging (staging.ts), logged either way, and prints what happened. */
+function syncStagingAndLog(): SyncResult {
   return syncFirst(() => syncStagingLogged(run, REPO), console);
 }
 
 function main(argv: string[], pr: number): number {
   const dryRun = argv.includes('--dry-run');
   assertCleanMain(run);
-  // A PR into staging is judged against a staging that holds main (Cerberus F1 on #447): if main moved, the PR is
-  // behind staging and has to update, so CI reruns with main's current checks. A dry run only looks.
-  const baseRef = run('gh', [
-    'pr',
-    'view',
-    String(pr),
-    '-R',
-    REPO,
-    '--json',
-    'baseRefName',
-    '--jq',
-    '.baseRefName',
-  ]).trim();
-  if (
-    !dryRun &&
-    stagingSyncStep(kindOf({ baseRef, headRef: '', crossRepo: false })) === 'before' &&
-    !syncStagingAndLog()
-  )
-    return 1;
-  const facts = collectFacts(pr, {
-    gh: (args) => run('gh', args),
-    git: (args) => run('git', args),
-    readMainFile: (path) => readMainFile(run, path),
-    readReviews: (n, sha) => readReviews(n, sha),
-    listReviewedShas: (n) => listReviewedShas(n),
-    readMergeLog: () => readStagingLog(),
-    // The gate re-verifies every runner-made review against Claude Code's own transcript.
-    readJourneyReport,
-    readTranscript: (sessionId) => {
-      const file = transcriptPath(homedir(), ROOT, sessionId);
-      return existsSync(file) ? readFileSync(file, 'utf8') : null;
-    },
-    stateDir: STATE_DIR,
-    readFile: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null),
-  });
+  const collect = () =>
+    collectFacts(pr, {
+      gh: (args) => run('gh', args),
+      git: (args) => run('git', args),
+      readMainFile: (path) => readMainFile(run, path),
+      readReviews: (n, sha) => readReviews(n, sha),
+      listReviewedShas: (n) => listReviewedShas(n),
+      readMergeLog: () => readStagingLog(),
+      // The gate re-verifies every runner-made review against Claude Code's own transcript.
+      readJourneyReport,
+      readTranscript: (sessionId) => {
+        const file = transcriptPath(homedir(), ROOT, sessionId);
+        return existsSync(file) ? readFileSync(file, 'utf8') : null;
+      },
+      stateDir: STATE_DIR,
+      readFile: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null),
+    });
+  let facts = collect();
+  // A builder PR into staging is judged against a staging that holds main (#446): sync first, only when the gate would
+  // go on to judge it, and refuse on a staging that isn't safe (an ungated commit, before or after the sync).
+  if (!dryRun && syncsBeforeJudging(facts, kindOf(facts))) {
+    const refusal = stagingRefusal(run, readStagingLog, syncStagingAndLog);
+    if (refusal !== null) {
+      console.log(refusal);
+      return 1;
+    }
+    facts = collect();
+  }
   const result = evaluate(facts);
 
   console.log(`Merge gate for PR #${String(pr)} at ${facts.headSha.slice(0, 7)}`);
@@ -182,7 +178,7 @@ function main(argv: string[], pr: number): number {
   logMerge({ ...entry, result: 'merged' });
   // The merge stands either way; a failed sync makes the gate exit non-zero so it gets settled before dispatch. A
   // harness merge leaves staging behind main on purpose: dispatch and the batch sync it when they need it (#446).
-  const synced = stagingSyncStep(kindOf(facts)) !== 'after' || syncStagingAndLog();
+  const synced = stagingSyncStep(kindOf(facts)) !== 'after' || syncStagingAndLog().ok;
   if (kindOf(facts) === 'main')
     console.log(
       'staging is not synced yet: dispatch and the batch merge main into it when needed.',

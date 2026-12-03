@@ -26,6 +26,7 @@ import { REPO } from './merge-gate/collect.ts';
 import {
   issueFromBranch,
   readStagingLog,
+  stagingRefusal,
   syncFirst,
   syncStagingAndLog,
 } from './merge-gate/staging.ts';
@@ -189,7 +190,16 @@ function main(argv: string[]): number {
   );
   if (!argv.includes('--open') || !verdict.due) return 0;
   // The gate refuses a batch whose branch is behind main, and harness merges no longer sync staging (#446): do it now.
-  if (!syncFirst(() => syncStagingAndLog((cmd, args) => run(cmd, args), REPO), console)) return 1;
+  // stagingRefusal syncs after it has checked staging for ungated commits, and checks again after (Cerberus F3 on #447).
+  const refused = stagingRefusal(
+    (cmd, args) => run(cmd, args),
+    readStagingLog,
+    () => syncFirst(() => syncStagingAndLog((cmd, args) => run(cmd, args), REPO), console),
+  );
+  if (refused !== null) {
+    console.error(refused);
+    return 1;
+  }
   const body = batchBody(tasks);
   const open = JSON.parse(
     run('gh', [
