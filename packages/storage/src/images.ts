@@ -237,8 +237,11 @@ function rasteriseSvg(svg: Buffer, seconds: number): Promise<Buffer> {
       },
       (error, png) => {
         if (error === null) resolve(png);
-        else if (!error.killed && error.signal === 'SIGKILL') {
-          // Killed, not by us (only the time limit kills it here): by its memory cap, or the system, out of memory.
+        else if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || error.killed) {
+          // Killed by us: past `MAX_RASTER_BYTES` of output, or at the time limit.
+          reject(new ImageRefusedError('unreadable', UNREADABLE));
+        } else if (error.signal === 'SIGKILL') {
+          // Killed, not by us: by its memory cap, or the system, out of memory.
           reject(new ImageRefusedError('too-much-memory', TOO_MUCH_MEMORY));
         } else reject(new ImageRefusedError('unreadable', UNREADABLE));
       },
