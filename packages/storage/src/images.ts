@@ -155,7 +155,7 @@ const RASTERISER = fileURLToPath(new URL('./rasterise-svg.ts', import.meta.url))
 const MAX_RASTER_BYTES = MAX_SIDE * MAX_SIDE * 4 + 1_000_000;
 /**
  * The most resident memory the rasteriser process may hold, in megabytes: the PDF reader's cap (./pdf/pdf.ts). A logo
- * drawn at 4096 px needs a few of its 67 MB layers; 40 nested see-through groups would ask for 2.7 GB.
+ * drawn at 4096 px needs a few of its 67 MB layers; a filter that keeps 40 results would fill 2.7 GB.
  */
 export const MAX_RASTERISER_MEMORY_MB = 1024;
 // V8's heap only, as for the PDF reader: the SVG and the PNG are buffers, outside it; the memory cap counts those, and
