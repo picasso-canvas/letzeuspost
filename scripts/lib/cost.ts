@@ -94,6 +94,17 @@ export function logCost(entry: CostEntry, stateDir = STATE_DIR): void {
   }
 }
 
+/** Logs a builder run from its stream's final `result` event; a run stopped before one logs nothing (#448). */
+export function logBuilderCost(
+  stream: string,
+  run: { model: string | null; issue: number },
+  stateDir = STATE_DIR,
+): void {
+  const usage = usageFromStream(stream);
+  if (usage === null) return;
+  logCost({ at: new Date().toISOString(), stage: 'builder', ...run, usage }, stateDir);
+}
+
 function isCostEntry(value: unknown): value is CostEntry {
   if (typeof value !== 'object' || value === null) return false;
   const e = value as { at?: unknown; stage?: unknown; usage?: unknown };

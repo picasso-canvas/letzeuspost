@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   formatCosts,
+  logBuilderCost,
   logCost,
   readCosts,
   summariseCosts,
@@ -122,6 +123,29 @@ describe('logCost and readCosts', () => {
     expect(() => {
       logCost(entry('iris', usage(1)), join(dir, 'file', 'under-a-file'));
     }).not.toThrow();
+  });
+});
+
+describe('logBuilderCost (the builder side of #448)', () => {
+  const run = { model: 'claude-opus-5-5', issue: 448 };
+
+  it("logs the run from its stream's final result event, with its task issue and model", () => {
+    const dir = stateDir();
+    logBuilderCost(
+      [JSON.stringify({ type: 'assistant' }), JSON.stringify(result)].join('\n'),
+      run,
+      dir,
+    );
+    const [logged, ...rest] = readCosts(dir);
+    expect(rest).toEqual([]);
+    expect(logged).toMatchObject({ stage: 'builder', model: 'claude-opus-5-5', issue: 448 });
+    expect(logged?.usage.costUsd).toBe(0.42);
+  });
+
+  it('logs nothing for a run stopped before its result event', () => {
+    const dir = stateDir();
+    logBuilderCost('{"type":"assistant"}\n', run, dir);
+    expect(readCosts(dir)).toEqual([]);
   });
 });
 
