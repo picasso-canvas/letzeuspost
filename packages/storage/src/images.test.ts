@@ -3,6 +3,8 @@
 // location and camera data in EXIF, a pixel bomb, an SVG with a script. Each must be refused or come out clean.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import sharp, { type Metadata } from 'sharp';
@@ -13,6 +15,7 @@ import {
   MAX_INPUT_PIXELS,
   MAX_RASTERISER_MEMORY_MB,
   processImage,
+  rasteriserFlags,
   saveImageSet,
   type ImageSet,
 } from './images.ts';
@@ -546,6 +549,106 @@ describe('an SVG that needs too much memory to draw', () => {
       height: 4096,
     });
   }, 60_000);
+});
+
+/** What the rasteriser process prints for `svg`, run as `images.ts` runs it: these flags, no environment. */
+function rasterised(svg: Uint8Array): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      process.execPath,
+      rasteriserFlags(MAX_RASTERISER_MEMORY_MB),
+      { encoding: 'buffer', env: {}, maxBuffer: 100_000_000 },
+      (error, png) => {
+        if (error === null) resolve(png);
+        else reject(error);
+      },
+    );
+    child.stdin?.end(svg);
+  });
+}
+
+/** The PNG the rasteriser drew before its walls (#473): the same sharp calls, with nothing around them. */
+async function drawnWithoutWalls(svg: Uint8Array): Promise<Buffer> {
+  const header = await sharp(svg, { limitInputPixels: false }).metadata();
+  const density = Math.min(
+    100_000,
+    Math.max(1, (72 * 4096) / Math.max(header.width, header.height)),
+  );
+  return sharp(svg, { density, limitInputPixels: MAX_INPUT_PIXELS, failOn: 'warning' })
+    .png()
+    .toBuffer();
+}
+
+/** The `name` in a package folder's package.json. */
+function packageName(dir: string): unknown {
+  const manifest: unknown = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  return typeof manifest === 'object' && manifest !== null && 'name' in manifest
+    ? manifest.name
+    : undefined;
+}
+
+describe('the rasteriser process', () => {
+  it('may read only its own code and sharp’s, load only addons, start no process, write no file and compile no string', () => {
+    const flags = rasteriserFlags(MAX_RASTERISER_MEMORY_MB);
+    const options = flags.filter((flag) => flag.startsWith('--'));
+    const reads = options
+      .filter((flag) => flag.startsWith('--allow-fs-read='))
+      .map((flag) => flag.slice('--allow-fs-read='.length));
+    expect(options.filter((flag) => !flag.startsWith('--allow-fs-read='))).toEqual([
+      '--permission',
+      // The memory cap is a thread of the rasteriser's own (./pdf/memory-cap.ts).
+      '--allow-worker',
+      // sharp is a native addon.
+      '--allow-addons',
+      '--disallow-code-generation-from-strings',
+      '--max-old-space-size=512',
+    ]);
+    expect(options[0]).toBe('--permission');
+    // This package's folder and sharp's (its main file is dist/index.mjs), as the file system has them.
+    const storage = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
+    const sharpDir = realpathSync(dirname(dirname(fileURLToPath(import.meta.resolve('sharp')))));
+    expect(reads.slice(0, 2)).toEqual([`${storage}${sep}`, `${sharpDir}${sep}`]);
+    // Then only packages sharp itself depends on, each a real folder of its own: its native binary among them.
+    const manifest = JSON.parse(readFileSync(join(sharpDir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+      optionalDependencies: Record<string, string>;
+    };
+    const dependencies = [
+      ...Object.keys(manifest.dependencies),
+      ...Object.keys(manifest.optionalDependencies),
+    ];
+    const others = reads.slice(2);
+    expect(others.length).toBeGreaterThan(0);
+    for (const dir of others) {
+      expect(dir.endsWith(sep), dir).toBe(true);
+      expect(`${realpathSync(dir)}${sep}`).toBe(dir);
+      expect(dependencies).toContain(packageName(dir));
+    }
+    expect(others.map(packageName)).toContainEqual(
+      expect.stringMatching(/^@img\/sharp-(?!libvips)/),
+    );
+    // Then the rasteriser and its arguments: the longest side, the most pixels, the memory cap.
+    expect(flags.slice(-3)).toEqual(['4096', String(MAX_INPUT_PIXELS), '1024']);
+  });
+
+  it('draws a logo byte for byte as it did before its walls, and the stored file is that PNG processed', async () => {
+    const logo = svgWith(
+      `<defs>
+        <linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+        <clipPath id="c"><circle cx="50" cy="50" r="40"/></clipPath>
+      </defs>
+      <rect width="100" height="100" fill="url(#g)" clip-path="url(#c)"/>
+      <g opacity="0.5"><path d="M10 90 L50 10 L90 90 Z" fill="#0a0"/></g>`,
+    );
+    const before = await drawnWithoutWalls(logo);
+    expect((await meta(before)).width).toBe(4096);
+    expect((await rasterised(logo)).equals(before)).toBe(true);
+    const [walled, unwalled] = await Promise.all([
+      processImage(logo),
+      processImage(new Uint8Array(before)),
+    ]);
+    expect(Buffer.from(walled.files.original.data).equals(unwalled.files.original.data)).toBe(true);
+  }, 30_000);
 });
 
 describe('every processed image', () => {
