@@ -11,6 +11,7 @@ import { assetKey } from './keys.ts';
 import {
   ImageRefusedError,
   MAX_INPUT_PIXELS,
+  MAX_RASTERISER_MEMORY_MB,
   processImage,
   saveImageSet,
   type ImageSet,
@@ -517,6 +518,34 @@ describe('an SVG that is slow to draw', () => {
     expect(error).toBeInstanceOf(ImageRefusedError);
     expect((error as ImageRefusedError).reason).toBe('unreadable');
   });
+});
+
+/** `depth` see-through groups, one inside the next, around one square: each is a 4096 px layer of its own. */
+function nestedLayers(depth: number): Uint8Array {
+  return svgWith(
+    `${'<g opacity="0.9">'.repeat(depth)}<rect width="100" height="100" fill="#f00"/>${'</g>'.repeat(depth)}`,
+  );
+}
+
+describe('an SVG that needs too much memory to draw', () => {
+  it('is refused long before the time limit: 40 nested see-through groups, about 67 MB each, ask for 2.7 GB', async () => {
+    const svg = nestedLayers(40);
+    expect(svg.length).toBeLessThan(1000);
+    const started = Date.now();
+    // The full 15 seconds: only the memory cap can stop it this soon.
+    const error = await refusal(svg);
+    expect({ reason: error.reason, message: error.message }).toEqual({
+      reason: 'too-much-memory',
+      message: 'This SVG needs too much memory to draw. Please send a PNG.',
+    });
+    expect(Date.now() - started).toBeLessThan(8_000);
+    expect(MAX_RASTERISER_MEMORY_MB).toBe(1024);
+    // The process that asked carries on, and draws the next SVG.
+    expect((await processImage(nestedLayers(2))).files.original).toMatchObject({
+      width: 4096,
+      height: 4096,
+    });
+  }, 60_000);
 });
 
 describe('every processed image', () => {
