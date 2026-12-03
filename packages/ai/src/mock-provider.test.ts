@@ -77,9 +77,10 @@ describe('mockProvider(fixtures)', () => {
   it('keeps every request it was sent, so a test can read what reached the model', async () => {
     const mock = mockProvider(fixtures);
     const sent = request('tagAsset', 2);
+    const refused = request('qc', 1);
     await mock.complete(sent);
-    await expect(mock.complete(request('qc', 1))).rejects.toThrow(MissingFixtureError);
-    expect(mock.calls).toEqual([sent, request('qc', 1)]);
+    await expect(mock.complete(refused)).rejects.toThrow(MissingFixtureError);
+    expect(mock.calls).toEqual([sent, refused]);
   });
 
   it('gives each caller its own copy of a recorded output', async () => {

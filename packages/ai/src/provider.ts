@@ -1,0 +1,68 @@
+// The provider interface (#404, §09 Model and provider config: "the code talks to a provider interface, so another
+// provider can be added later without touching the pipeline"). The runner (./runner.ts) builds an `AiRequest` from
+// config/models.ts and the task; a provider sends it to a model and returns the structured output and the tokens it
+// used. Builders and tests use the mock (./mock-provider.ts); the Anthropic provider is a later task.
+import type { AiTask } from '../../../config/models.ts';
+
+export type { AiTask };
+
+/** How hard the model thinks (§09: set explicitly on every task, since Opus 5.5's thinking can't be turned off). */
+export type Effort = 'low' | 'medium' | 'high';
+
+/**
+ * What a task's output must pass. A zod schema is one: the task passes its own (one schema per thing, §13), as the app
+ * passes `BrandKitSchema` to @lzp/db's `brandKits`. A provider that asks for structured output turns it into the
+ * model's output format.
+ */
+export interface OutputSchema<Output> {
+  safeParse: (
+    value: unknown,
+  ) => { success: true; data: Output } | { success: false; error: { message: string } };
+}
+
+/** Image types a model can read (vision input). */
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
+
+/** An image the model reads (vision input): a logo, a post screenshot, a rendered slide. */
+export interface AiImage {
+  readonly mediaType: ImageType;
+  readonly bytes: Uint8Array;
+}
+
+/** One call to a model, built by the runner. */
+export interface AiRequest {
+  readonly task: AiTask;
+  readonly promptVersion: number;
+  /** From config/models.ts: the model id as Anthropic publishes it, and the effort. */
+  readonly model: string;
+  readonly effort: Effort;
+  /** The stable part, the same on every call of the task's prompt version (so it can be cached, §09). */
+  readonly instructions: string;
+  /**
+   * The untrusted inputs, every one wrapped and labelled as data (§22 Controls 1), images included by number. A
+   * provider sends it after the instructions, as it is.
+   */
+  readonly data: string;
+  /** The images the data names, in order: image 1 is the first. */
+  readonly images: readonly AiImage[];
+  /** The output's shape (structured output, §09: every task returns structured output). */
+  readonly output: OutputSchema<unknown>;
+}
+
+/** What a call used, as the provider counts it: cached tokens are the ones read from the prompt cache. */
+export interface AiUsage {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedTokens: number;
+}
+
+/** A model's answer: its structured output (not yet checked) and the tokens it used. */
+export interface AiResponse {
+  readonly output: unknown;
+  readonly usage: AiUsage;
+}
+
+export interface AiProvider {
+  complete: (request: AiRequest) => Promise<AiResponse>;
+}
