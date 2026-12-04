@@ -8,7 +8,8 @@
 // - its evidence, the source's own words, is in the source (any spacing or case) and has at least
 //   MIN_EVIDENCE_CHARS letters or digits, so a quote of a letter or two can't match any source;
 // - every word of its text is a word of that evidence: the text may shorten the quote, never add to it;
-// - for a price, what is priced and the price (which has a digit) are both in the evidence.
+// - for a price, what is priced is in the evidence, and so is the price (which has a digit), whole: not the `৳30`
+//   of a `৳300`.
 // Any other fact is dropped and counted. A fact the source itself states still passes, planted or not: the evidence
 // goes with it, so the agency sees the words it rests on. Every price is dated with the day the source was read: a
 // price is only as good as its date (§06 Facts).
@@ -16,7 +17,7 @@ import { z } from 'zod';
 import type { AiScope, TaskDefinition } from '../runner.ts';
 import { loadPrompt } from './prompt.ts';
 import {
-  hasDigit,
+  givesPrice,
   hashtag,
   language,
   line,
@@ -28,7 +29,6 @@ import {
   SOURCE_LABELS,
   sourceKind,
   word,
-  wordsOf,
   type RunTask,
 } from './shared.ts';
 
@@ -129,11 +129,12 @@ export const extractSourceTask: TaskDefinition<ExtractSourceOutput> = {
 function isStated(source: string, { text, evidence, price }: ExtractSourceOutput['facts'][number]) {
   const quote = normalised(evidence);
   const inQuote = (part: string) => quote.includes(normalised(part));
+  const lettersAndDigits = evidence.match(/[\p{L}\p{M}\p{N}]/gu) ?? [];
   return (
-    [...wordsOf(evidence).join('')].length >= MIN_EVIDENCE_CHARS &&
+    lettersAndDigits.length >= MIN_EVIDENCE_CHARS &&
     source.includes(quote) &&
     restsOn(text, evidence) &&
-    (price === null || (inQuote(price.what) && inQuote(price.price) && hasDigit(price.price)))
+    (price === null || (inQuote(price.what) && givesPrice(evidence, price.price)))
   );
 }
 

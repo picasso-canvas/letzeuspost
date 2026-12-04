@@ -27,8 +27,7 @@ export const normalised = (text: string) =>
   text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** A text's words: runs of letters, their marks (Bangla vowel signs) and digits, in any script. */
-export const wordsOf = (text: string): string[] =>
-  normalised(text).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+const wordsOf = (text: string): string[] => normalised(text).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
 /** Whether `claim` says nothing but words of `sources`: it may leave words out or reorder them, never add one. */
 export function restsOn(claim: string, ...sources: readonly string[]): boolean {
@@ -39,3 +38,16 @@ export function restsOn(claim: string, ...sources: readonly string[]): boolean {
 
 /** A price has a digit in it, in any script (`৳30`, `৩০ টাকা`). */
 export const hasDigit = (price: string) => /\p{Nd}/u.test(price);
+
+/** Whether `text` gives `price` whole: the same characters, not part of a longer amount (`৳30` isn't in `৳300`). */
+export function givesPrice(text: string, price: string): boolean {
+  const haystack = normalised(text);
+  const needle = normalised(price);
+  if (!hasDigit(needle)) return false;
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) {
+    const before = haystack.slice(0, at);
+    const after = haystack.slice(at + needle.length);
+    if (!/\p{Nd}[.,]?$/u.test(before) && !/^[.,]?\p{Nd}/u.test(after)) return true;
+  }
+  return false;
+}

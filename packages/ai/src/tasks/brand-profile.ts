@@ -11,7 +11,7 @@
 //   there) becomes needs-you, with no value: nothing invented reaches the kit;
 // - facts are never guessed. A fact cites a fact or an answer (§06: facts come from documents, pages and answers, not
 //   from screenshots), every word of its value is a word of what it cites, and it keeps the cited words as its
-//   evidence. A price's amount is the cited fact's price, or is in the cited answer. Any other fact is dropped (and
+//   evidence. A price's amount is the cited fact's price, or is in the cited answer, whole. Any other fact is dropped (and
 //   counted);
 // - a price is dated with the day its source was read, or the day the answers were given.
 // Fonts can only be families of the render font manifest, set for the language (§08 Fonts): the schema allows no
@@ -27,6 +27,7 @@ import {
   hashtag,
   language,
   line,
+  givesPrice,
   hasDigit,
   MAX_LABEL,
   nonBlank,
@@ -308,7 +309,7 @@ function inputsOf(
         evidence: given,
         words: [given],
         checkedOn: answeredOn,
-        prices: (price) => normalised(given).includes(normalised(price)),
+        prices: (price) => givesPrice(given, price),
       },
     });
     data.push({ label: `answer:${key} (${QUESTIONS[key]})`, text: given });
