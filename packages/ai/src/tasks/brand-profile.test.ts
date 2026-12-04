@@ -250,20 +250,30 @@ describe('brandProfile(runTask, input): what reaches the model', () => {
   const wordy = { ...menuRead, voice: { ...menuRead.voice, phrases } };
 
   it.each([
-    ['a logo over MAX_UPLOAD_BYTES', { logo: { label: 'logo.png', image: big } }],
-    ['a screenshot over MAX_UPLOAD_BYTES', { screenshots: [{ label: 'post.png', image: big }] }],
-    ['more than MAX_SOURCES extracted sources', { extracted: manySources(MAX_SOURCES + 1, 0) }],
+    ['a logo over MAX_UPLOAD_BYTES', { logo: { label: 'logo.png', image: big } }, /bytes/],
+    [
+      'a screenshot over MAX_UPLOAD_BYTES',
+      { screenshots: [{ label: 'post.png', image: big }] },
+      /bytes/,
+    ],
+    [
+      'more than MAX_SOURCES extracted sources',
+      { extracted: manySources(MAX_SOURCES + 1, 0) },
+      new RegExp(`<=${String(MAX_SOURCES)} items`),
+    ],
     [
       'more than MAX_FACTS extracted facts in all',
       { extracted: manySources(MAX_FACTS / 50 + 1, 50) },
+      /extracted facts/,
     ],
     [
       'more than MAX_DATA_CHARS of data in all',
       { extracted: Array.from({ length: Math.ceil(MAX_DATA_CHARS / 10_000) + 1 }, () => wordy) },
+      /characters of data/,
     ],
-  ])('refuses %s, before any call', async (_, over: Partial<BrandProfileInput>) => {
+  ])('refuses %s, before any call', async (_, over: Partial<BrandProfileInput>, reason) => {
     const { runTask, mock } = runnerWith('brandProfile', 1, [answer()]);
-    await expect(brandProfile(runTask, input(over))).rejects.toThrow();
+    await expect(brandProfile(runTask, input(over))).rejects.toThrow(reason);
     expect(mock.calls).toHaveLength(0);
   });
 

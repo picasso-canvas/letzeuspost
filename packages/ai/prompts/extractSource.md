@@ -21,9 +21,9 @@ A fact is something the source itself states about the brand. Give each fact one
 
 For each fact:
 
-- `text`: the fact in one short sentence or phrase, in the language the source uses for it.
-- `evidence`: the words of the source the fact rests on, copied exactly as they are written: same script, same spelling, same digits. Keep it short: the line or phrase, not the whole paragraph. A fact you can't point to in the source is not a fact: leave it out.
-- `price`: for a `price` fact only, what is priced (`what`) and the price exactly as the source writes it, currency sign and digits included (`৳180`, `১৮০ টাকা`, `Tk 180`). The price must appear inside the `evidence`. For every other kind, `price` is null.
+- `evidence`: the words of the source the fact rests on, copied exactly as they are written: same script, same spelling, same digits. Keep it short: the whole line or phrase (at least a word or two), not the whole paragraph. A fact you can't point to in the source is not a fact: leave it out.
+- `text`: the fact in a short phrase, made only of words from its `evidence`, in the same language: you may leave words out (`Milk tea` from `Milk tea ........ ৳30`), never add one, translate one or explain one. A fact that needs other words is not stated by that evidence: leave it out.
+- `price`: for a `price` fact only, what is priced (`what`) and the price exactly as the source writes it, currency sign and digits included (`৳180`, `১৮০ টাকা`, `Tk 180`). Both must appear inside the `evidence`. For every other kind, `price` is null.
 
 Never add a fact the source doesn't state: no guesses, no general knowledge, no facts about other businesses. Prices are never rounded, converted or translated. If the source states nothing about the brand, return no facts.
 

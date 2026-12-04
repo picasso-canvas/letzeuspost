@@ -36,9 +36,9 @@ Every suggestion has a `value`, a `confidence` and a `from`:
 
 ### facts
 
-Facts are claims about the brand: what it sells, its prices, opening hours, locations, public contacts, when it was founded and what makes it different. **Facts are never guessed.** Each fact cites the fact (`F…`), the answer or the screenshot that states it; a fact nothing states is left out, and an empty list tells the agency it needs them. `openingHours` and `founded` are one fact or null.
+Facts are claims about the brand: what it sells, its prices, opening hours, locations, public contacts, when it was founded and what makes it different. **Facts are never guessed.** Each fact cites the fact (`F…`) or the answer that states it, never an image: facts come from the brand's documents, pages and answers. Its `value` is made only of words from what it cites: you may leave words out (`Coffee` from "Tea, coffee and snacks"), never add one. A fact nothing states that way is left out, and an empty list tells the agency it needs them. `openingHours` and `founded` are one fact or null.
 
-A price is what is priced (`what`) and the price exactly as the source writes it. A price must cite a fact (`F…`) or an answer, never an image: a price needs the day it was checked, and a screenshot doesn't have one.
+A price is what is priced (`what`, in words from what it cites) and the price exactly as the source writes it: a fact's own price, or the price as the answer writes it. A price must cite a price fact (`F…`) or an answer: a price needs the day it was checked, and a screenshot doesn't have one.
 
 ### palette
 

@@ -2,17 +2,23 @@
 // extractSource read, up to 10 post screenshots, the logo and the 8 answers become a draft brand kit: voice (pillars
 // included), facts, a palette and fonts. Every item is found, guessed or needs-you, with the source it came from.
 //
+// Inputs over the caps below (sources, facts, the data's characters, an image's bytes) are refused before the call
+// (§22 Controls 8: a bound on each call's tokens).
+//
 // The model cites one input per item by its id: `F<n>` (an extracted fact), `answer:<key>`, `image:<n>`. The code, not
 // the model, turns each citation into the kit's source and reference, and checks it first (§22 Controls 3):
 // - an item that cites nothing it was given (no citation, an answer that wasn't given, an image or fact that isn't
 //   there) becomes needs-you, with no value: nothing invented reaches the kit;
-// - facts are never guessed: a fact or price without a valid citation is dropped (and counted);
-// - a price is dated with the day its source was read, or the day the answers were given; a price cited to a
-//   screenshot has no such day, so it is dropped.
+// - facts are never guessed. A fact cites a fact or an answer (§06: facts come from documents, pages and answers, not
+//   from screenshots), every word of its value is a word of what it cites, and it keeps the cited words as its
+//   evidence. A price's amount is the cited fact's price, or is in the cited answer. Any other fact is dropped (and
+//   counted);
+// - a price is dated with the day its source was read, or the day the answers were given.
 // Fonts can only be families of the render font manifest, set for the language (§08 Fonts): the schema allows no
 // other name, and the prompt lists the same ones.
 import { z } from 'zod';
 import { CONFIDENCES } from '../../../core/src/brand/kit.ts';
+import { MAX_UPLOAD_BYTES } from '../../../core/src/quotas/uploads.ts';
 import { FONT_MANIFEST } from '../../../render/src/fonts/library.ts';
 import type { AiScope, TaskDefinition, UntrustedImage, UntrustedText } from '../runner.ts';
 import { ExtractedSourceSchema, type ExtractedSource } from './extract-source.ts';
@@ -21,9 +27,12 @@ import {
   hashtag,
   language,
   line,
+  hasDigit,
   MAX_LABEL,
   nonBlank,
+  normalised,
   ref,
+  restsOn,
   SOURCE_LABELS,
   word,
   type RunTask,
@@ -31,9 +40,16 @@ import {
 
 /** §06: up to 10 recent posts. */
 export const MAX_SCREENSHOTS = 10;
+/** §06: 30 files per brand at a time and up to 10 website pages, each one extracted source. */
+export const MAX_SOURCES = 40;
+/** The most extracted facts one call reads, from all sources: far more than a kit holds (§06 What a kit holds). */
+export const MAX_FACTS = 500;
+/** The most characters of data (facts, voice signals, answers) one call reads: the bound on its text's tokens. */
+export const MAX_DATA_CHARS = 200_000;
 
 /** The 8 questions of §06 (about 3 minutes); an answer the agency left out is null. */
-const answer = z.string().max(2000).nullable();
+const MAX_ANSWER = 2000;
+const answer = z.string().max(MAX_ANSWER).nullable();
 export const AnswersSchema = z.strictObject({
   sells: answer,
   customers: answer,
@@ -163,9 +179,15 @@ const suggestion = <V extends z.ZodType>(value: V) =>
       ref: z.null(),
     }),
   ]);
-/** A fact of the draft: always found, always with its source. */
+/** A fact of the draft: always found, with its source and the source's words it rests on. */
 const fact = <V extends z.ZodType>(value: V) =>
-  z.strictObject({ value, confidence: z.literal('found'), source: kitSource, ref });
+  z.strictObject({
+    value,
+    confidence: z.literal('found'),
+    source: kitSource,
+    ref,
+    evidence: nonBlank(MAX_ANSWER),
+  });
 const price = z.strictObject({ what: line, price: nonBlank(100), checkedOn: z.iso.date() });
 
 /** The draft kit: what the agency reviews and saves (§06). */
@@ -196,7 +218,7 @@ export const BrandProfileSchema = z.strictObject({
   }),
   /** The fields the agency has to fill, as paths (`facts.locations`), in the kit's order. */
   needsYou: z.array(z.string()),
-  /** Facts and prices the model gave without a valid source or date, left out. */
+  /** Facts and prices the model gave that don't rest on what they cite, or have no date, left out. */
   dropped: z.int().min(0),
 });
 export type BrandProfile = z.infer<typeof BrandProfileSchema>;
@@ -223,11 +245,24 @@ export const brandProfileTask: TaskDefinition<BrandProfileOutput> = {
   output: BrandProfileOutputSchema,
 };
 
-/** What a citation stands for: the kit's source and reference, and the day a price from it was checked. */
+/** What a citation stands for: the kit's source and reference, and, for a fact or an answer, what it states. */
 interface Cited {
   readonly source: z.infer<typeof kitSource>;
   readonly ref: string;
-  readonly checkedOn: string | null;
+  /** None for an image: a fact can't rest on one. */
+  readonly states: Statement | null;
+}
+
+/** What a cited fact or answer states, for checking a fact that cites it. */
+interface Statement {
+  /** The words a fact citing it shows as its evidence. */
+  readonly evidence: string;
+  /** The texts whose words a fact citing it may use. */
+  readonly words: readonly string[];
+  /** The day a price from it was checked. */
+  readonly checkedOn: string;
+  /** Whether it gives this price. */
+  readonly prices: (price: string) => boolean;
 }
 
 const label = (text: string) => text.slice(0, MAX_LABEL);
@@ -245,7 +280,16 @@ function inputsOf(
   for (const read of extracted) {
     const facts = read.facts.map((f) => {
       n += 1;
-      cited.set(`F${String(n)}`, { source: f.source, ref: f.ref, checkedOn: read.source.readOn });
+      cited.set(`F${String(n)}`, {
+        source: f.source,
+        ref: f.ref,
+        states: {
+          evidence: f.evidence,
+          words: [f.text, f.evidence],
+          checkedOn: read.source.readOn,
+          prices: (price) => f.price !== null && normalised(f.price.price) === normalised(price),
+        },
+      });
       const priced = f.price === null ? null : { what: f.price.what, price: f.price.price };
       return { id: `F${String(n)}`, kind: f.kind, text: f.text, price: priced };
     });
@@ -257,11 +301,20 @@ function inputsOf(
   for (const key of ANSWER_KEYS) {
     const given = answers[key];
     if (!isGiven(given)) continue;
-    cited.set(`answer:${key}`, { source: 'answer', ref: QUESTIONS[key], checkedOn: answeredOn });
+    cited.set(`answer:${key}`, {
+      source: 'answer',
+      ref: QUESTIONS[key],
+      states: {
+        evidence: given,
+        words: [given],
+        checkedOn: answeredOn,
+        prices: (price) => normalised(given).includes(normalised(price)),
+      },
+    });
     data.push({ label: `answer:${key} (${QUESTIONS[key]})`, text: given });
   }
   images.forEach((image, i) => {
-    cited.set(`image:${String(i + 1)}`, { source: 'file', ref: image.label, checkedOn: null });
+    cited.set(`image:${String(i + 1)}`, { source: 'file', ref: image.label, states: null });
   });
   return { cited, data };
 }
@@ -282,25 +335,29 @@ function resolve(output: BrandProfileOutput, cited: ReadonlyMap<string, Cited>):
     }
     return { value, confidence, source: source.source, ref: source.ref };
   };
-  /** A fact's source; undefined, and the fact counted as dropped, when it cites nothing it was given. */
-  const sourceOf = (from: string, needsDate: boolean) => {
-    const source = cited.get(from);
-    if (source === undefined || (needsDate && source.checkedOn === null)) {
+  /**
+   * A fact as the draft keeps it: found, with its source and the words it rests on. Null, and counted as dropped, when
+   * it cites an image or nothing it was given, when a word of `claim` isn't in what it cites, or when `valueOf`
+   * refuses it.
+   */
+  const factFrom = <V>(from: string, claim: string, valueOf: (states: Statement) => V | null) => {
+    const cite = cited.get(from);
+    const states = cite?.states ?? null;
+    const value = states !== null && restsOn(claim, ...states.words) ? valueOf(states) : null;
+    if (cite === undefined || states === null || value === null) {
       dropped += 1;
-      return undefined;
+      return null;
     }
-    return source;
+    return {
+      value,
+      confidence: 'found',
+      source: cite.source,
+      ref: cite.ref,
+      evidence: states.evidence,
+    };
   };
-  const found = (value: unknown, { source, ref }: Cited) => ({
-    value,
-    confidence: 'found',
-    source,
-    ref,
-  });
-  const oneFact = (f: { value: string; from: string } | null) => {
-    const source = f === null ? undefined : sourceOf(f.from, false);
-    return f === null || source === undefined ? null : found(f.value, source);
-  };
+  const oneFact = (f: { value: string; from: string } | null) =>
+    f === null ? null : factFrom(f.from, f.value, () => f.value);
   const single = (path: string, f: { value: string; from: string } | null) => {
     const kept = oneFact(f);
     if (kept === null) needsYou.push(path);
@@ -325,12 +382,13 @@ function resolve(output: BrandProfileOutput, cited: ReadonlyMap<string, Cited>):
       sells: list('facts.sells', sourced(facts.sells)),
       prices: list(
         'facts.prices',
-        facts.prices.flatMap(({ from, ...priced }) => {
-          const source = sourceOf(from, true);
-          return source === undefined
-            ? []
-            : [found({ ...priced, checkedOn: source.checkedOn }, source)];
-        }),
+        facts.prices
+          .map(({ from, what, price }) =>
+            factFrom(from, what, ({ prices, checkedOn }) =>
+              hasDigit(price) && prices(price) ? { what, price, checkedOn } : null,
+            ),
+          )
+          .filter((p) => p !== null),
       ),
       openingHours: single('facts.openingHours', facts.openingHours),
       locations: list('facts.locations', sourced(facts.locations)),
@@ -357,7 +415,14 @@ export async function brandProfile(
   if (input.screenshots.length > MAX_SCREENSHOTS) {
     throw new Error(`brandProfile reads up to ${String(MAX_SCREENSHOTS)} post screenshots`);
   }
-  const extracted = z.array(ExtractedSourceSchema).parse(input.extracted);
+  const extracted = z
+    .array(ExtractedSourceSchema)
+    .max(MAX_SOURCES)
+    .refine(
+      (sources) => sources.reduce((sum, read) => sum + read.facts.length, 0) <= MAX_FACTS,
+      `brandProfile reads up to ${String(MAX_FACTS)} extracted facts`,
+    )
+    .parse(input.extracted);
   const answers = AnswersSchema.parse(input.answers);
   const answeredOn = z.iso.date().parse(input.answeredOn);
   // In the order the runner numbers them: the logo is image 1 when there is one.
@@ -365,7 +430,13 @@ export async function brandProfile(
     ...(input.logo === null ? [] : [{ kind: 'logo', ...input.logo }]),
     ...input.screenshots.map((shot) => ({ kind: 'post screenshot', ...shot })),
   ];
+  if (images.some(({ image }) => image.bytes.byteLength > MAX_UPLOAD_BYTES)) {
+    throw new Error(`brandProfile reads images of up to ${String(MAX_UPLOAD_BYTES)} bytes`);
+  }
   const { cited, data } = inputsOf(extracted, answers, answeredOn, images);
+  if (data.reduce((sum, block) => sum + block.text.length, 0) > MAX_DATA_CHARS) {
+    throw new Error(`brandProfile reads up to ${String(MAX_DATA_CHARS)} characters of data`);
+  }
   const output = await runTask(brandProfileTask, {
     scope: input.scope,
     data,

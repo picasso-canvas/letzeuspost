@@ -1,27 +1,44 @@
 // extractSource (§09 The tasks; §06 Reading uploaded files, Reading a website; §22 Controls 1 and 2): one source (an
 // uploaded file's text, or one website page's) becomes facts and voice signals. The task has no tools and a strict
 // schema, and it reads the source only as untrusted data. One source per call, so the source of every fact is known
-// to the code and attached by it, never taken from the model.
+// to the code and attached by it, never taken from the model. A source longer than MAX_SOURCE_CHARS is refused before
+// the call (§22 Controls 8: a bound on each call's tokens).
 //
-// The code checks what the model returns before anyone sees it (§22 Controls 3): a fact must quote the words of the
-// source it rests on, and a price must appear in that quote. A fact whose quote isn't in the source is dropped (and
-// counted), so a planted or made-up fact can't pass as one the source states. Every price is dated with the day the
-// source was read: a price is only as good as its date (§06 Facts).
+// The code checks what the model returns before anyone sees it (§22 Controls 3). A fact is kept only when:
+// - its evidence, the source's own words, is in the source (any spacing or case) and has at least
+//   MIN_EVIDENCE_CHARS letters or digits, so a quote of a letter or two can't match any source;
+// - every word of its text is a word of that evidence: the text may shorten the quote, never add to it;
+// - for a price, what is priced and the price (which has a digit) are both in the evidence.
+// Any other fact is dropped and counted. A fact the source itself states still passes, planted or not: the evidence
+// goes with it, so the agency sees the words it rests on. Every price is dated with the day the source was read: a
+// price is only as good as its date (§06 Facts).
 import { z } from 'zod';
 import type { AiScope, TaskDefinition } from '../runner.ts';
 import { loadPrompt } from './prompt.ts';
 import {
+  hasDigit,
   hashtag,
   language,
   line,
   MAX_LABEL,
   nonBlank,
+  normalised,
   ref,
+  restsOn,
   SOURCE_LABELS,
   sourceKind,
   word,
+  wordsOf,
   type RunTask,
 } from './shared.ts';
+
+/**
+ * The most characters of one source a call reads: about 25,000 English words, a long brochure or brand guide. The
+ * plan sets the upload's size (§06: a page 2 MB, a file 20 MB), not its text's; a longer text is refused, never cut.
+ */
+export const MAX_SOURCE_CHARS = 100_000;
+/** The fewest letters or digits a fact's evidence has: a shorter quote is found in almost any source. */
+export const MIN_EVIDENCE_CHARS = 3;
 
 /** What a fact is about; the kit's Facts (§06 What a kit holds). */
 export const FACT_KINDS = [
@@ -72,7 +89,7 @@ export const SourceDocumentSchema = z.strictObject({
   ref,
   /** The day it was uploaded or fetched, `YYYY-MM-DD`: a price read from it was checked on that day. */
   readOn: z.iso.date(),
-  text: z.string().regex(/\S/, 'a source with text in it'),
+  text: z.string().max(MAX_SOURCE_CHARS).regex(/\S/, 'a source with text in it'),
 });
 
 export type SourceDocument = z.infer<typeof SourceDocumentSchema>;
@@ -108,11 +125,19 @@ export const extractSourceTask: TaskDefinition<ExtractSourceOutput> = {
   output: ExtractSourceOutputSchema,
 };
 
-/** For finding a quote in its source: the same characters, any spacing, any case. */
-const normalised = (text: string) =>
-  text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+/** Whether a fact rests on its source; see the top of this file. */
+function isStated(source: string, { text, evidence, price }: ExtractSourceOutput['facts'][number]) {
+  const quote = normalised(evidence);
+  const inQuote = (part: string) => quote.includes(normalised(part));
+  return (
+    [...wordsOf(evidence).join('')].length >= MIN_EVIDENCE_CHARS &&
+    source.includes(quote) &&
+    restsOn(text, evidence) &&
+    (price === null || (inQuote(price.what) && inQuote(price.price) && hasDigit(price.price)))
+  );
+}
 
-/** Reads one source; see the top of this file. A source with no text, or no valid source, is refused before any call. */
+/** Reads one source; see the top of this file. A source that breaks SourceDocumentSchema is refused before any call. */
 export async function extractSource(
   runTask: RunTask,
   input: { readonly scope: AiScope; readonly source: SourceDocument },
@@ -129,10 +154,7 @@ export async function extractSource(
   });
 
   const text = normalised(source.text);
-  const stated = output.facts.filter(({ evidence, price }) => {
-    const quote = normalised(evidence);
-    return text.includes(quote) && (price === null || quote.includes(normalised(price.price)));
-  });
+  const stated = output.facts.filter((fact) => isStated(text, fact));
   return {
     source: { kind: source.kind, ref: source.ref, readOn: source.readOn },
     facts: stated.map((fact) => ({

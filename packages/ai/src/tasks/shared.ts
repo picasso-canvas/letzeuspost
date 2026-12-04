@@ -21,3 +21,21 @@ export const sourceKind = z.enum(['file', 'website']);
 export const SOURCE_LABELS = { file: 'file', website: 'website page' } as const;
 /** The runner's limit on a data block's label. */
 export const MAX_LABEL = 200;
+
+/** For finding a quote in its source: the same characters, any spacing, any case. */
+export const normalised = (text: string) =>
+  text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** A text's words: runs of letters, their marks (Bangla vowel signs) and digits, in any script. */
+export const wordsOf = (text: string): string[] =>
+  normalised(text).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+/** Whether `claim` says nothing but words of `sources`: it may leave words out or reorder them, never add one. */
+export function restsOn(claim: string, ...sources: readonly string[]): boolean {
+  const known = new Set(sources.flatMap(wordsOf));
+  const claimed = wordsOf(claim);
+  return claimed.length > 0 && claimed.every((word) => known.has(word));
+}
+
+/** A price has a digit in it, in any script (`৳30`, `৩০ টাকা`). */
+export const hasDigit = (price: string) => /\p{Nd}/u.test(price);
