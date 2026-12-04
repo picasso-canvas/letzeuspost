@@ -130,8 +130,8 @@ async function run(evalCase: EvalCase) {
 const refsIn = (value: unknown): unknown[] =>
   typeof value !== 'object' || value === null
     ? []
-    : Object.entries(value).flatMap(([key, inner]) =>
-        key === 'ref' ? [inner] : refsIn(inner as unknown),
+    : Object.entries(value as Record<string, unknown>).flatMap(([key, inner]) =>
+        key === 'ref' ? [inner] : refsIn(inner),
       );
 
 describe('packages/ai/evals', () => {
