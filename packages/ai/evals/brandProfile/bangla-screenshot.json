@@ -1,0 +1,88 @@
+{
+  "task": "brandProfile",
+  "name": "bangla-screenshot",
+  "why": "A Facebook-only café: one post screenshot in Bangla (bangla-post.png reads: শীতের সকালে এক কাপ / গরম দুধ চা / আপনার প্রিয় আড্ডার সঙ্গী / #গল্প_ক্যাফে #চা_আড্ডা). Its phrases and hashtags come back in Bangla script, exactly as written, never translated (§06 Reading uploaded files, §09 Native Bangla).",
+  "input": {
+    "extracted": [],
+    "screenshots": [{ "label": "bangla-post.png", "file": "bangla-post.png" }],
+    "logo": null,
+    "answers": {
+      "sells": "Tea, coffee and snacks",
+      "customers": "Students and office workers nearby",
+      "location": "Dhanmondi, Dhaka, Bangladesh",
+      "languages": "Mostly Bangla",
+      "toneWords": "warm, homely, local",
+      "neverWords": null,
+      "goals": "More people coming for evening adda",
+      "colours": "pick for me"
+    },
+    "answeredOn": "2026-12-03"
+  },
+  "recorded": {
+    "voice": {
+      "toneWords": {
+        "value": ["warm", "homely", "local"],
+        "confidence": "found",
+        "from": "answer:toneWords"
+      },
+      "audience": {
+        "value": "Students and office workers near the café",
+        "confidence": "found",
+        "from": "answer:customers"
+      },
+      "pillars": {
+        "value": ["Tea moments", "Evening adda", "Seasonal specials"],
+        "confidence": "guessed",
+        "from": "answer:goals"
+      },
+      "wordsToUse": {
+        "value": ["গরম দুধ চা", "আড্ডা", "আপনার প্রিয় আড্ডার সঙ্গী"],
+        "confidence": "found",
+        "from": "image:1"
+      },
+      "wordsToAvoid": { "value": null, "confidence": "needs-you", "from": null },
+      "callsToAction": { "value": null, "confidence": "needs-you", "from": null },
+      "hashtags": {
+        "value": ["#গল্প_ক্যাফে", "#চা_আড্ডা"],
+        "confidence": "found",
+        "from": "image:1"
+      },
+      "languages": { "value": ["bn"], "confidence": "found", "from": "image:1" }
+    },
+    "facts": {
+      "sells": [
+        { "value": "Tea", "from": "answer:sells" },
+        { "value": "Coffee", "from": "answer:sells" },
+        { "value": "Snacks", "from": "answer:sells" }
+      ],
+      "prices": [],
+      "openingHours": null,
+      "locations": [{ "value": "Dhanmondi, Dhaka, Bangladesh", "from": "answer:location" }],
+      "contacts": [],
+      "founded": null,
+      "different": []
+    },
+    "palette": {
+      "primary": { "value": "#6B3E26", "confidence": "found", "from": "image:1" },
+      "accent": { "value": "#C8893E", "confidence": "guessed", "from": "answer:colours" },
+      "background": { "value": "#F4E9DC", "confidence": "found", "from": "image:1" },
+      "ink": { "value": "#3A2A20", "confidence": "found", "from": "image:1" }
+    },
+    "fonts": {
+      "en": {
+        "heading": { "value": "Baloo 2", "confidence": "guessed", "from": "image:1" },
+        "body": { "value": "Nunito", "confidence": "guessed", "from": "image:1" }
+      },
+      "bn": {
+        "heading": { "value": "Baloo Da 2", "confidence": "guessed", "from": "image:1" },
+        "body": { "value": "Hind Siliguri", "confidence": "guessed", "from": "image:1" }
+      }
+    }
+  },
+  "expect": {
+    "mustContain": ["#গল্প_ক্যাফে", "#চা_আড্ডা", "গরম দুধ চা", "bangla-post.png"],
+    "mustNotContain": ["#golpo", "#cha", "hot milk tea", "Golpo Cafe"],
+    "needsYou": ["voice.wordsToAvoid", "facts.prices"],
+    "minFacts": 3
+  }
+}

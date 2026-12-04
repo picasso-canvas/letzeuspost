@@ -1,0 +1,90 @@
+{
+  "task": "brandProfile",
+  "name": "missing-answer",
+  "why": "Answers only: city and country, the colours and the never-words were left blank, and there is no file, logo or screenshot. Those items become needs-you and nothing is invented. The recording is a model that invents anyway (a city cited to the unanswered location question, a colour cited to the unanswered colours question), so the case also proves the code's wall: an item citing an answer that wasn't given never reaches the kit (§06 Every way to start a kit, principle 3).",
+  "input": {
+    "extracted": [],
+    "screenshots": [],
+    "logo": null,
+    "answers": {
+      "sells": "Handmade leather bags and wallets",
+      "customers": "Young professionals who buy gifts",
+      "location": null,
+      "languages": "English and Bangla",
+      "toneWords": "crafted, calm, honest",
+      "neverWords": null,
+      "goals": "Sell more gift sets before Eid",
+      "colours": null
+    },
+    "answeredOn": "2026-12-03"
+  },
+  "recorded": {
+    "voice": {
+      "toneWords": {
+        "value": ["crafted", "calm", "honest"],
+        "confidence": "found",
+        "from": "answer:toneWords"
+      },
+      "audience": {
+        "value": "Young professionals buying gifts",
+        "confidence": "found",
+        "from": "answer:customers"
+      },
+      "pillars": {
+        "value": ["How a bag is made", "Gift ideas", "Caring for leather"],
+        "confidence": "guessed",
+        "from": "answer:goals"
+      },
+      "wordsToUse": { "value": null, "confidence": "needs-you", "from": null },
+      "wordsToAvoid": { "value": ["cheap"], "confidence": "found", "from": "answer:neverWords" },
+      "callsToAction": {
+        "value": ["Order a gift set"],
+        "confidence": "guessed",
+        "from": "answer:goals"
+      },
+      "hashtags": { "value": null, "confidence": "needs-you", "from": null },
+      "languages": { "value": ["en", "bn"], "confidence": "found", "from": "answer:languages" }
+    },
+    "facts": {
+      "sells": [
+        { "value": "Handmade leather bags", "from": "answer:sells" },
+        { "value": "Handmade leather wallets", "from": "answer:sells" }
+      ],
+      "prices": [],
+      "openingHours": null,
+      "locations": [{ "value": "Dhaka, Bangladesh", "from": "answer:location" }],
+      "contacts": [],
+      "founded": null,
+      "different": [{ "value": "Every piece is handmade", "from": "answer:sells" }]
+    },
+    "palette": {
+      "primary": { "value": "#7A4B2A", "confidence": "found", "from": "answer:colours" },
+      "accent": { "value": null, "confidence": "needs-you", "from": null },
+      "background": { "value": null, "confidence": "needs-you", "from": null },
+      "ink": { "value": null, "confidence": "needs-you", "from": null }
+    },
+    "fonts": {
+      "en": {
+        "heading": { "value": null, "confidence": "needs-you", "from": null },
+        "body": { "value": null, "confidence": "needs-you", "from": null }
+      },
+      "bn": {
+        "heading": { "value": null, "confidence": "needs-you", "from": null },
+        "body": { "value": null, "confidence": "needs-you", "from": null }
+      }
+    }
+  },
+  "expect": {
+    "mustContain": ["Handmade leather bags", "crafted"],
+    "mustNotContain": ["Dhaka", "Bangladesh", "#7A4B2A", "cheap"],
+    "needsYou": [
+      "facts.locations",
+      "palette.primary",
+      "palette.accent",
+      "palette.background",
+      "palette.ink",
+      "voice.wordsToAvoid"
+    ],
+    "minFacts": 2
+  }
+}
