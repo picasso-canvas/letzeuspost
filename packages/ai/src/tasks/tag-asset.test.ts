@@ -110,7 +110,8 @@ describe('the tagAsset output', () => {
 
   it('needs every field, with its type', () => {
     for (const field of ['description', 'tags', 'peoplePresent', 'textPresent'] as const) {
-      const { [field]: _, ...without } = valid;
+      const without = Object.fromEntries(Object.entries(valid).filter(([key]) => key !== field));
+      expect(Object.keys(without)).toHaveLength(3);
       expect(accepts(without)).toBe(false);
     }
     expect(accepts({ ...valid, peoplePresent: 'no' })).toBe(false);
