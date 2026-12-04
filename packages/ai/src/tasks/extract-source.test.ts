@@ -222,6 +222,18 @@ describe('extractSource(runTask, { scope, source })', () => {
     expect(result.dropped).toBe(1);
   });
 
+  it('drops a price that is only part of the amount in its evidence: ৳3 is not ৳30', async () => {
+    const { runTask } = runnerWith('extractSource', 1, [
+      output([
+        fact({ kind: 'price', text: 'Milk tea', price: { what: 'Milk tea', price: '৳3' } }),
+        fact({ kind: 'price', text: 'Milk tea', price: { what: 'Milk tea', price: '0' } }),
+      ]),
+    ]);
+    const result = await extractSource(runTask, { scope, source: menu });
+    expect(result.facts).toEqual([]);
+    expect(result.dropped).toBe(2);
+  });
+
   it('drops a price with no digit in it', async () => {
     const { runTask } = runnerWith('extractSource', 1, [
       output([fact({ kind: 'price', text: 'Milk tea', price: { what: 'Milk', price: 'tea' } })]),

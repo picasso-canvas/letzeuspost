@@ -386,6 +386,7 @@ describe('brandProfile(runTask, input): suggestions, each found, guessed or need
       { what: 'Milk tea', price: '৳45', from: 'F2' },
       { what: 'Milk tea', price: '৳30', from: 'F1' },
       { what: 'Milk tea', price: '৳45', from: 'answer:sells' },
+      { what: 'Milk tea', price: '৳3', from: 'answer:sells' },
       { what: 'Milk tea', price: '৳30', from: 'F2' },
     ];
     const { result } = await run(output);
@@ -398,7 +399,7 @@ describe('brandProfile(runTask, input): suggestions, each found, guessed or need
         evidence: 'Milk tea ........ ৳30',
       },
     ]);
-    expect(result.dropped).toBe(3);
+    expect(result.dropped).toBe(4);
   });
 
   it('drops a price whose `what` is not in the cited fact or answer', async () => {
