@@ -8,22 +8,20 @@
 // counted), so a planted or made-up fact can't pass as one the source states. Every price is dated with the day the
 // source was read: a price is only as good as its date (§06 Facts).
 import { z } from 'zod';
-import type { AiScope, createRunner, TaskDefinition } from '../runner.ts';
+import type { AiScope, TaskDefinition } from '../runner.ts';
 import { loadPrompt } from './prompt.ts';
-
-/** How a task module calls the model: the runner's `runTask` (#404). */
-export type RunTask = ReturnType<typeof createRunner>['runTask'];
-
-/** Text a model or a person wrote: not blank, and bounded. */
-export const nonBlank = (max: number) => z.string().max(max).regex(/\S/, 'not blank');
-const line = nonBlank(500);
-const word = nonBlank(60);
-/** A hashtag as written, in any script (`#গল্প_ক্যাফে`): `#` and no spaces. */
-export const hashtag = z.string().regex(/^#[^\s#]{1,100}$/u, 'a hashtag like #golpo');
-export const language = z.enum(['en', 'bn']);
-/** A source's file name or page address. */
-const ref = nonBlank(2000);
-const sourceKind = z.enum(['file', 'website']);
+import {
+  hashtag,
+  language,
+  line,
+  MAX_LABEL,
+  nonBlank,
+  ref,
+  SOURCE_LABELS,
+  sourceKind,
+  word,
+  type RunTask,
+} from './shared.ts';
 
 /** What a fact is about; the kit's Facts (§06 What a kit holds). */
 export const FACT_KINDS = [
@@ -110,9 +108,6 @@ export const extractSourceTask: TaskDefinition<ExtractSourceOutput> = {
   output: ExtractSourceOutputSchema,
 };
 
-const LABELS = { file: 'file', website: 'website page' } as const;
-const MAX_LABEL = 200;
-
 /** For finding a quote in its source: the same characters, any spacing, any case. */
 const normalised = (text: string) =>
   text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -126,7 +121,10 @@ export async function extractSource(
   const output = await runTask(extractSourceTask, {
     scope: input.scope,
     data: [
-      { label: `${LABELS[source.kind]} ${source.ref}`.slice(0, MAX_LABEL), text: source.text },
+      {
+        label: `${SOURCE_LABELS[source.kind]} ${source.ref}`.slice(0, MAX_LABEL),
+        text: source.text,
+      },
     ],
   });
 
