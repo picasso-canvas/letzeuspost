@@ -7,6 +7,7 @@ import {
   extractSource,
   extractSourceTask,
   ExtractSourceOutputSchema,
+  MAX_SOURCE_CHARS,
   type SourceDocument,
 } from './extract-source.ts';
 import { loadPrompt } from './prompt.ts';
@@ -117,7 +118,7 @@ describe('extractSource(runTask, { scope, source })', () => {
     const { runTask } = runnerWith('extractSource', 1, [
       output([
         fact({}),
-        fact({ kind: 'openingHours', text: 'Open every day', evidence: 'Open daily' }),
+        fact({ kind: 'openingHours', text: 'Open daily', evidence: 'Open daily' }),
       ]),
     ]);
     const result = await extractSource(runTask, { scope, source: menu });
@@ -149,8 +150,8 @@ describe('extractSource(runTask, { scope, source })', () => {
   it('keeps a fact whose evidence is in the source with other spacing or case', async () => {
     const { runTask } = runnerWith('extractSource', 1, [
       output([
-        fact({ evidence: 'golpo café — menu' }),
-        fact({ evidence: 'Open daily,\n8am – 11pm' }),
+        fact({ text: 'Golpo Café', evidence: 'golpo café — menu' }),
+        fact({ kind: 'openingHours', text: 'Open daily 8am', evidence: 'Open daily,\n8am – 11pm' }),
       ]),
     ]);
     const result = await extractSource(runTask, { scope, source: menu });
@@ -179,11 +180,84 @@ describe('extractSource(runTask, { scope, source })', () => {
     expect(result.dropped).toBe(1);
   });
 
+  it('keeps the evidence with each fact, so the agency sees the words it rests on', async () => {
+    const { runTask } = runnerWith('extractSource', 1, [output([fact({})])]);
+    const result = await extractSource(runTask, { scope, source: menu });
+    expect(result.facts[0]).toMatchObject({ text: 'Milk tea', evidence: 'Milk tea ........ ৳30' });
+  });
+
+  it('drops a fact whose text says more than its evidence: a made-up claim on a real quote', async () => {
+    const { runTask } = runnerWith('extractSource', 1, [
+      output([
+        fact({}),
+        fact({ kind: 'different', text: 'Everything is free today', evidence: 'Milk tea' }),
+        fact({ text: 'Milk tea is free', evidence: 'Milk tea ........ ৳30' }),
+      ]),
+    ]);
+    const result = await extractSource(runTask, { scope, source: menu });
+    expect(result.facts.map((f) => f.text)).toEqual(['Milk tea']);
+    expect(result.dropped).toBe(2);
+  });
+
+  it('keeps a Bangla fact whose words are all in its evidence', async () => {
+    const { runTask } = runnerWith('extractSource', 1, [
+      output([fact({ text: 'দুধ চা', evidence: 'দুধ চা ........ ৩০ টাকা' })]),
+    ]);
+    const result = await extractSource(runTask, { scope, source: menu });
+    expect(result.facts).toHaveLength(1);
+  });
+
+  it('drops a price whose `what` is not in its evidence', async () => {
+    const { runTask } = runnerWith('extractSource', 1, [
+      output([
+        fact({
+          kind: 'price',
+          text: 'Milk tea ৳30',
+          price: { what: 'All drinks', price: '৳30' },
+        }),
+      ]),
+    ]);
+    const result = await extractSource(runTask, { scope, source: menu });
+    expect(result.facts).toEqual([]);
+    expect(result.dropped).toBe(1);
+  });
+
+  it('drops a price with no digit in it', async () => {
+    const { runTask } = runnerWith('extractSource', 1, [
+      output([fact({ kind: 'price', text: 'Milk tea', price: { what: 'Milk', price: 'tea' } })]),
+    ]);
+    const result = await extractSource(runTask, { scope, source: menu });
+    expect(result.facts).toEqual([]);
+    expect(result.dropped).toBe(1);
+  });
+
+  it('drops a fact whose evidence has fewer than 3 letters or digits: it would match any source', async () => {
+    const { runTask } = runnerWith('extractSource', 1, [
+      output([
+        fact({ text: 'Mi', evidence: 'Mi' }),
+        fact({ text: '৳3', evidence: '৳3' }),
+        fact({ text: 'Tea', evidence: 'tea' }),
+      ]),
+    ]);
+    const result = await extractSource(runTask, { scope, source: menu });
+    expect(result.facts.map((f) => f.text)).toEqual(['Tea']);
+    expect(result.dropped).toBe(2);
+  });
+
   it('passes the voice signals on as the model gave them', async () => {
     const voice = { toneWords: ['warm'], phrases: ['দুধ চা'], hashtags: [], languages: ['bn'] };
     const { runTask } = runnerWith('extractSource', 1, [output([], voice)]);
     const result = await extractSource(runTask, { scope, source: menu });
     expect(result.voice).toEqual(voice);
+  });
+
+  it('takes a source of exactly MAX_SOURCE_CHARS characters', async () => {
+    const { runTask, mock } = runnerWith('extractSource', 1, [output([])]);
+    await extractSource(runTask, {
+      scope,
+      source: { ...menu, text: 'চ'.repeat(MAX_SOURCE_CHARS) },
+    });
+    expect(mock.calls).toHaveLength(1);
   });
 
   it('fails with a plain reason when the answer breaks the schema twice', async () => {
@@ -198,6 +272,7 @@ describe('extractSource(runTask, { scope, source })', () => {
     ['no reference', { ...menu, ref: ' ' }],
     ['a read-on day that is not a date', { ...menu, readOn: '1 Dec 2026' }],
     ['no text', { ...menu, text: ' \n ' }],
+    ['text longer than MAX_SOURCE_CHARS', { ...menu, text: 'চ'.repeat(MAX_SOURCE_CHARS + 1) }],
   ])('refuses a source with %s, before any call', async (_, source) => {
     const { runTask, mock } = runnerWith('extractSource', 1, [output([])]);
     await expect(

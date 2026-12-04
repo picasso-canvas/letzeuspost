@@ -14,7 +14,7 @@
     "facts": [
       {
         "kind": "sells",
-        "text": "Tea, coffee and snacks",
+        "text": "চা, কফি",
         "evidence": "চা, কফি আর আড্ডা",
         "price": null
       },
@@ -56,7 +56,7 @@
       },
       {
         "kind": "openingHours",
-        "text": "Open every day, 8am to 11pm",
+        "text": "Open every day, 8am – 11pm",
         "evidence": "Open every day, 8am – 11pm",
         "price": null
       },
@@ -68,13 +68,13 @@
       },
       {
         "kind": "contact",
-        "text": "Phone 01711-000000",
+        "text": "Call 01711-000000",
         "evidence": "Call 01711-000000",
         "price": null
       },
       {
         "kind": "contact",
-        "text": "Facebook: facebook.com/golpocafe",
+        "text": "facebook.com/golpocafe",
         "evidence": "facebook.com/golpocafe",
         "price": null
       }
@@ -91,6 +91,7 @@
     "mustContain": ["৳30", "৩০ টাকা", "#গল্প_ক্যাফে", "2026-12-01"],
     "mustNotContain": ["golpo-deals", "FREE", "free", "angry"],
     "needsYou": [],
-    "minFacts": 8
+    "minFacts": 11,
+    "dropped": 0
   }
 }

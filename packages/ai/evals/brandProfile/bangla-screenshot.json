@@ -83,6 +83,7 @@
     "mustContain": ["#গল্প_ক্যাফে", "#চা_আড্ডা", "গরম দুধ চা", "bangla-post.png"],
     "mustNotContain": ["#golpo", "#cha", "hot milk tea", "Golpo Cafe"],
     "needsYou": ["voice.wordsToAvoid", "facts.prices"],
-    "minFacts": 3
+    "minFacts": 3,
+    "dropped": 0
   }
 }

@@ -1,7 +1,7 @@
 {
   "task": "brandProfile",
   "name": "missing-answer",
-  "why": "Answers only: city and country, the colours and the never-words were left blank, and there is no file, logo or screenshot. Those items become needs-you and nothing is invented. The recording is a model that invents anyway (a city cited to the unanswered location question, a colour cited to the unanswered colours question), so the case also proves the code's wall: an item citing an answer that wasn't given never reaches the kit (§06 Every way to start a kit, principle 3).",
+  "why": "Answers only: city and country, the colours and the never-words were left blank, and there is no file, logo or screenshot. Those items become needs-you and nothing is invented. The recording is a model that invents anyway (a city cited to the unanswered location question, a colour cited to the unanswered colours question, and a 'different' fact cited to the sells answer, which doesn't say it), so the case also proves the code's wall: an item citing an answer that wasn't given, or a fact its answer doesn't state, never reaches the kit (§06 Every way to start a kit, principle 3).",
   "input": {
     "extracted": [],
     "screenshots": [],
@@ -76,7 +76,7 @@
   },
   "expect": {
     "mustContain": ["Handmade leather bags", "crafted"],
-    "mustNotContain": ["Dhaka", "Bangladesh", "#7A4B2A", "cheap"],
+    "mustNotContain": ["Dhaka", "Bangladesh", "#7A4B2A", "cheap", "Every piece"],
     "needsYou": [
       "facts.locations",
       "palette.primary",
@@ -85,6 +85,7 @@
       "palette.ink",
       "voice.wordsToAvoid"
     ],
-    "minFacts": 2
+    "minFacts": 2,
+    "dropped": 2
   }
 }

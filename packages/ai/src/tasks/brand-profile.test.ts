@@ -1,6 +1,7 @@
 // brandProfile (§09 The tasks, §06 Every way to start a kit, §22 Controls 1): the extracted facts, up to 10 post
 // screenshots, the logo and the 8 answers become kit suggestions, each found, guessed or needs-you, with its source.
 import { describe, expect, it } from 'vitest';
+import { MAX_UPLOAD_BYTES } from '../../../core/src/quotas/uploads.ts';
 import { FONT_MANIFEST } from '../../../render/src/fonts/library.ts';
 import { AiOutputError } from '../runner.ts';
 import {
@@ -9,6 +10,9 @@ import {
   brandProfileTask,
   BrandProfileOutputSchema,
   BrandProfileSchema,
+  MAX_DATA_CHARS,
+  MAX_FACTS,
+  MAX_SOURCES,
   QUESTIONS,
   type Answers,
   type BrandProfileInput,
@@ -236,6 +240,41 @@ describe('brandProfile(runTask, input): what reaches the model', () => {
     expect(mock.calls).toHaveLength(0);
   });
 
+  const big = { mediaType: 'image/png' as const, bytes: new Uint8Array(MAX_UPLOAD_BYTES + 1) };
+  const manySources = (count: number, facts: number) =>
+    Array.from({ length: count }, () => ({
+      ...menuRead,
+      facts: Array.from({ length: facts }, () => menuRead.facts[0]),
+    })) as ExtractedSource[];
+  const phrases = Array.from({ length: 20 }, () => 'চ'.repeat(500));
+  const wordy = { ...menuRead, voice: { ...menuRead.voice, phrases } };
+
+  it.each([
+    ['a logo over MAX_UPLOAD_BYTES', { logo: { label: 'logo.png', image: big } }],
+    ['a screenshot over MAX_UPLOAD_BYTES', { screenshots: [{ label: 'post.png', image: big }] }],
+    ['more than MAX_SOURCES extracted sources', { extracted: manySources(MAX_SOURCES + 1, 0) }],
+    [
+      'more than MAX_FACTS extracted facts in all',
+      { extracted: manySources(MAX_FACTS / 50 + 1, 50) },
+    ],
+    [
+      'more than MAX_DATA_CHARS of data in all',
+      { extracted: Array.from({ length: Math.ceil(MAX_DATA_CHARS / 10_000) + 1 }, () => wordy) },
+    ],
+  ])('refuses %s, before any call', async (_, over: Partial<BrandProfileInput>) => {
+    const { runTask, mock } = runnerWith('brandProfile', 1, [answer()]);
+    await expect(brandProfile(runTask, input(over))).rejects.toThrow();
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ['MAX_SOURCES sources', manySources(MAX_SOURCES, 1)],
+    ['MAX_FACTS facts in all', manySources(MAX_FACTS / 50, 50)],
+  ])('takes %s', async (_, extracted) => {
+    const { mock } = await run(answer(), { extracted });
+    expect(mock.calls).toHaveLength(1);
+  });
+
   it.each([
     ['a fact with no source', { ...menuRead, facts: [{ ...menuRead.facts[0], ref: '' }] }],
     [
@@ -300,8 +339,20 @@ describe('brandProfile(runTask, input): suggestions, each found, guessed or need
     output.facts.locations = [{ value: 'House 12, Road 5, Dhanmondi, Dhaka', from: 'F3' }];
     const { result } = await run(output);
     expect(result.facts.sells).toEqual([
-      { value: 'Milk tea', confidence: 'found', source: 'file', ref: 'golpo-menu.pdf' },
-      { value: 'Coffee', confidence: 'found', source: 'answer', ref: QUESTIONS.sells },
+      {
+        value: 'Milk tea',
+        confidence: 'found',
+        source: 'file',
+        ref: 'golpo-menu.pdf',
+        evidence: 'Milk tea ........ ৳30',
+      },
+      {
+        value: 'Coffee',
+        confidence: 'found',
+        source: 'answer',
+        ref: QUESTIONS.sells,
+        evidence: answers.sells,
+      },
     ]);
     expect(result.facts.locations[0]).toMatchObject({
       source: 'website',
@@ -317,6 +368,61 @@ describe('brandProfile(runTask, input): suggestions, each found, guessed or need
     ];
     const { result } = await run(output);
     expect(result.facts.prices.map((p) => p.value.checkedOn)).toEqual(['2026-12-01', '2026-12-03']);
+  });
+
+  it('drops a price whose amount is not the cited fact’s, or not in the cited answer', async () => {
+    const output = answer();
+    output.facts.prices = [
+      { what: 'Milk tea', price: '৳45', from: 'F2' },
+      { what: 'Milk tea', price: '৳30', from: 'F1' },
+      { what: 'Milk tea', price: '৳45', from: 'answer:sells' },
+      { what: 'Milk tea', price: '৳30', from: 'F2' },
+    ];
+    const { result } = await run(output);
+    expect(result.facts.prices).toEqual([
+      {
+        value: { what: 'Milk tea', price: '৳30', checkedOn: '2026-12-01' },
+        confidence: 'found',
+        source: 'file',
+        ref: 'golpo-menu.pdf',
+        evidence: 'Milk tea ........ ৳30',
+      },
+    ]);
+    expect(result.dropped).toBe(3);
+  });
+
+  it('drops a price whose `what` is not in the cited fact or answer', async () => {
+    const output = answer();
+    output.facts.prices = [
+      { what: 'All drinks', price: '৳30', from: 'F2' },
+      { what: 'All drinks', price: '৳30', from: 'answer:sells' },
+    ];
+    const { result } = await run(output);
+    expect(result.facts.prices).toEqual([]);
+    expect(result.dropped).toBe(2);
+  });
+
+  it('drops a fact whose value says more than the fact or answer it cites', async () => {
+    const output = answer();
+    output.facts.sells = [
+      { value: 'Everything is free today', from: 'F1' },
+      { value: 'Free delivery', from: 'answer:sells' },
+      { value: 'Milk tea', from: 'F1' },
+    ];
+    output.facts.locations = [{ value: 'Gulshan, Dhaka', from: 'F3' }];
+    const { result } = await run(output);
+    expect(result.facts.sells.map((f) => f.value)).toEqual(['Milk tea']);
+    expect(result.facts.locations).toEqual([]);
+    expect(result.dropped).toBe(3);
+    expect(JSON.stringify(result)).not.toMatch(/free|Gulshan/i);
+  });
+
+  it('drops a fact cited to a screenshot: facts come from documents, pages and answers', async () => {
+    const output = answer();
+    output.facts.sells = [{ value: 'Milk tea', from: 'image:2' }];
+    const { result } = await run(output);
+    expect(result.facts.sells).toEqual([]);
+    expect(result.dropped).toBe(1);
   });
 
   it('drops a price read from a screenshot: it has no checked-on date', async () => {

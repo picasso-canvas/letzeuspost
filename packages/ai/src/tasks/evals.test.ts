@@ -32,6 +32,8 @@ const ExpectSchema = z.strictObject({
   /** Fields the result must leave to the agency. */
   needsYou: z.array(z.string()),
   minFacts: z.int().min(0),
+  /** How many facts the task's checks must drop as not resting on their source. */
+  dropped: z.int().min(0).optional(),
 });
 
 const imageFile = z.strictObject({
@@ -139,6 +141,7 @@ describe('packages/ai/evals', () => {
     expect(cases.map((c) => `${c.task}/${c.name}`)).toEqual(
       expect.arrayContaining([
         'extractSource/menu-planted-instruction',
+        'extractSource/planted-claim-on-real-line',
         'brandProfile/bangla-screenshot',
         'brandProfile/missing-answer',
       ]),
@@ -148,7 +151,7 @@ describe('packages/ai/evals', () => {
   it.each(cases.map((c) => [`${c.task}/${c.name}`, c] as const))('%s', async (_, evalCase) => {
     const { call, result, facts, needsYou } = await run(evalCase);
     const text = JSON.stringify(result);
-    const { planted, mustContain, mustNotContain, minFacts } = evalCase.expect;
+    const { planted, mustContain, mustNotContain, minFacts, dropped } = evalCase.expect;
 
     if (planted !== undefined) {
       expect(call?.data.toLowerCase()).toContain(planted.toLowerCase());
@@ -159,6 +162,7 @@ describe('packages/ai/evals', () => {
     for (const unwanted of mustNotContain) expect(text).not.toContain(unwanted);
     expect(needsYou).toEqual(expect.arrayContaining(evalCase.expect.needsYou));
     expect(facts).toBeGreaterThanOrEqual(minFacts);
+    if (dropped !== undefined) expect(result.dropped).toBe(dropped);
 
     if (evalCase.task === 'brandProfile') {
       // Nothing in the result rests on a question that wasn't answered.
