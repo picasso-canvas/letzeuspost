@@ -92,7 +92,7 @@ const emptyRow = (): Row => ({
 
 interface SetUp {
   /** The mock's recordings; the food photo's by default. */
-  fixtures?: AiFixture[];
+  fixtures?: readonly AiFixture[];
   row?: Row;
   /** The 1600 copy in the bucket; the default `COPY`, or none. */
   copy?: Uint8Array | null;

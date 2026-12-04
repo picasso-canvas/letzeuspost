@@ -90,13 +90,16 @@ export class AssetJobError extends Error {
   }
 }
 
-/** The original isn't in the bucket (yet): the upload may still be on its way, so the run is retried. */
-class NotArrivedError extends Error {
+/**
+ * A file the job needs isn't in the bucket (yet): the original may still be on its way, so the run is retried. The
+ * tagging job (./asset-tag-job.ts) throws it too, for a missing copy.
+ */
+export class NotArrivedError extends Error {
   override readonly name = 'NotArrivedError';
 }
 
 /** An error's name when it is a plain word, which says what failed and holds nothing of the file. */
-function codeOf(error: unknown): string {
+export function codeOf(error: unknown): string {
   if (error instanceof NotArrivedError) return 'missing';
   const name = error instanceof Error ? error.name : '';
   return /^[A-Za-z]{1,64}$/.test(name) ? name : 'unknown';
