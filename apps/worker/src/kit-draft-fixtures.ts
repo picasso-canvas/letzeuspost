@@ -1,13 +1,14 @@
 // Recorded answers for the kit draft job's tests (#407, §09 Development and tests): a café's menu, its 8 answers, and
 // what `extractSource` and `brandProfile` answer for them, written to their output schemas (Zeus's decision 5), so the
 // mock provider replays them. The job test and tests/journeys/brand-ai.int.test.ts share them. Only tests import this
-// file.
+// file. It imports packages/ai by path, not as `@lzp/ai`, so the root's typecheck (which has no workspace packages)
+// reads it too.
 //
 // What brandProfile cites: `F1`–`F3` are the menu's three facts, in the order extractSource gave them; `image:1` is
 // the logo when there is one (the job sends it first), `image:2` the first post screenshot; `answer:<key>` an answer.
 // A citation of something the job didn't send becomes needs-you (packages/ai checks it), so one recording serves a
 // brand with or without a logo, a menu or answers.
-import type { AiFixture } from '@lzp/ai';
+import type { AiFixture } from '../../../packages/ai/src/mock-provider.ts';
 import {
   brandProfileTask,
   type Answers,
