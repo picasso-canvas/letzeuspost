@@ -4,7 +4,8 @@
 // The queues: a job is handed to its handler only through `payloadOf` (packages/db's jobs/boss.ts), which refuses a
 // payload with anything but the queue's ids and a job whose group isn't its payload's workspace, and the handler's
 // one database handle is `forWorkspace` on that workspace. The handlers: the worker's `email`, `account-email`, `asset`
-// and `ai` (the asset's tagging, #405) handlers (apps/worker), run here directly with the job context `createJobs` gives them, not through a queue:
+// and `ai` (the asset's tagging, #405) handlers (apps/worker), and the `kit-draft` handler (#407, tried in its queue's
+// block: apps/worker doesn't work that queue yet), run here directly with the job context `createJobs` gives them, not through a queue:
 // every queue already has a services file working it (packages/db's jobs.int.test.ts, the Data journey, apps/worker's),
 // and a handler of this file's on a shared queue would take, and complete, their jobs (Argus F1 on #202). The transport,
 // the renderer, the file store and the cost-cap check are stand-ins that record what they're asked, and the model is
@@ -13,12 +14,18 @@
 import { randomUUID, randomUUIDv7 } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadEnv } from '../../config/env.ts';
-import { createRunner, mockProvider, type AiScope } from '../../packages/ai/src/index.ts';
+import {
+  AnswersSchema,
+  createRunner,
+  mockProvider,
+  type AiScope,
+} from '../../packages/ai/src/index.ts';
 import {
   tagAssetAnswers,
   tagAssetRecording,
 } from '../../packages/ai/src/tasks/tag-asset.fixtures.ts';
 import { createAccountEmails } from '../../packages/auth/src/index.ts';
+import { BrandKitSchema } from '../../packages/core/src/index.ts';
 import {
   asset,
   checkPayload,
@@ -32,7 +39,13 @@ import {
   type WorkspaceCtx,
 } from '../../packages/db/src/index.ts';
 import { picture } from '../../apps/worker/src/asset-fixtures.ts';
+import {
+  ANSWERS,
+  kitDraftRecordings,
+  profileAnswer,
+} from '../../apps/worker/src/kit-draft-fixtures.ts';
 import { payloadOf } from '../../packages/db/src/jobs/boss.ts';
+import { kitDrafts } from '../../packages/db/src/jobs/kit-draft.ts';
 import { workspaceOf } from '../../packages/db/src/jobs/queues.ts';
 import { assetKey } from '../../packages/storage/src/index.ts';
 import { setUpTenancy, text, type Row, type Tenancy, type WorkspaceRows } from './fixtures.ts';
@@ -67,6 +80,8 @@ function payloadInAWithBIds(queue: QueueName): object {
       return { workspaceId, emailMessageId: t.b.email.id };
     case 'account-email':
       return { accountEmailId: t.b.email.id };
+    case 'kit-draft':
+      return { workspaceId, brandId: t.b.brand.id };
   }
 }
 
@@ -222,9 +237,18 @@ tenancy('queue account-email', () => {
   });
 });
 
+tenancy('queue kit-draft', () => {
+  it('refuses B’s data in a job, and a group not the job’s workspace', () => {
+    expectIdsOnly('kit-draft');
+    expectGroupIsItsWorkspace('kit-draft');
+  });
+  it('runs a job of A’s naming B’s brand in A, where none of B’s rows can be read or changed', () =>
+    expectRunsInA('kit-draft'));
+});
+
 it('the queues tried above are every queue packages/db has', () => {
   expect([...queueNames].sort()).toEqual(
-    ['account-email', 'ai', 'asset', 'email', 'export', 'fetch', 'render'].sort(),
+    ['account-email', 'ai', 'asset', 'email', 'export', 'fetch', 'kit-draft', 'render'].sort(),
   );
 });
 
@@ -539,4 +563,130 @@ describe('the worker’s handlers', () => {
       }
     });
   });
+
+  tenancy('job kit-draft', () => {
+    it('calls no model, checks no cap, reads no file and writes no draft for B’s brand in a job of A’s, on any try', () =>
+      expectKitDraftStaysInA());
+  });
 });
+
+/** apps/worker's `kit-draft` handler (#407), loaded by URL as the asset handler is. */
+async function kitDraftHandler() {
+  const module = (await import(
+    new URL('../../apps/worker/src/kit-draft-job.ts', import.meta.url).href
+  )) as {
+    kitDraftJob: (deps: {
+      runTask: ReturnType<typeof createRunner>['runTask'];
+      storage: Pick<Files, 'get'>;
+      underCostCap: (scope: AiScope) => Promise<boolean>;
+      now: () => Date;
+      log: () => void;
+    }) => (job: JobRun<Payload<'kit-draft'>>) => Promise<void>;
+  };
+  return module.kitDraftJob;
+}
+
+/**
+ * The kit draft job of A's naming B's brand, on a first try and on the last, which saves what it has instead of
+ * retrying. B's brand has answers, a draft and a picture's copy in the store: what the job would read, send and
+ * replace if it found the brand. Then the same handler drafts A's own brand, so the stand-ins would have shown B's.
+ */
+async function expectKitDraftStaysInA() {
+  const kitDraftJob = await kitDraftHandler();
+  const drafts = (ws: WorkspaceRows) =>
+    kitDrafts(t.app.forWorkspace(ws.ctx), { kit: BrandKitSchema, answers: AnswersSchema });
+  const draftOf = (ws: WorkspaceRows) =>
+    t.asOwner(
+      text`select workspace_id, kit, needs_you, failed, temporary_wordmark, drafted_at from brand_kit_draft where brand_id = ${ws.brand.id}`,
+    );
+  const answersOf = (ws: WorkspaceRows) =>
+    t.asOwner(text`select answers, answers_on from brand where id = ${ws.brand.id}`);
+  try {
+    await drafts(t.b).saveAnswers(t.b.brand.id, ANSWERS, '2026-12-01');
+    await drafts(t.b).save(t.b.brand.id, {
+      kit: {
+        identity: {},
+        voice: {},
+        facts: {},
+        look: {},
+        rules: {},
+        publishing: {},
+        holidays: {},
+      },
+      needsYou: ['identity.logo'],
+      failed: [],
+      temporaryWordmark: true,
+      lookFonts: null,
+    });
+    const theirs = { draft: await draftOf(t.b), answers: await answersOf(t.b) };
+    expect(theirs.draft).toHaveLength(1);
+    const keyB = assetKey(t.b.ctx, {
+      brandId: t.b.brand.id,
+      assetId: t.b.asset.id,
+      variant: '1600',
+    });
+    const { store, asked } = recordingFiles(new Map([[keyB, picture(45)]]));
+    // The runner on the mock, recording usage as the worker does; one answer, for whichever brand it reaches.
+    const mock = mockProvider(kitDraftRecordings({ reads: [], profiles: [profileAnswer()] }));
+    const runner = createRunner({
+      providers: { anthropic: mock },
+      recordUsage: (ctx, row) => recordAiUsage(t.app, ctx, row),
+    });
+    const capChecked: AiScope[] = [];
+    const handler = kitDraftJob({
+      runTask: runner.runTask,
+      storage: store,
+      underCostCap: (scope) => {
+        capChecked.push(scope);
+        return Promise.resolve(true);
+      },
+      now: () => new Date('2026-12-05T09:30:00.000Z'),
+      log: () => undefined,
+    });
+    const run = (brandId: string, lastAttempt: boolean) =>
+      handler({
+        jobId: randomUUID(),
+        payload: { workspaceId: t.a.ctx.workspaceId, brandId },
+        db: t.app.forWorkspace(t.a.ctx),
+        retryCount: lastAttempt ? 2 : 0,
+        lastAttempt,
+      });
+
+    for (const lastAttempt of [false, true]) await run(t.b.brand.id, lastAttempt);
+    expect(mock.calls).toEqual([]);
+    expect(capChecked).toEqual([]);
+    expect(asked).toEqual([]);
+    expect(await draftOf(t.b)).toEqual(theirs.draft);
+    expect(await answersOf(t.b)).toEqual(theirs.answers);
+    expect(
+      await t.asOwner(
+        text`select brand_id from brand_kit_draft where workspace_id = ${t.a.ctx.workspaceId}`,
+      ),
+    ).toEqual([]);
+    expect(
+      await t.asOwner(text`select id from ai_usage where workspace_id = ${t.b.ctx.workspaceId}`),
+    ).toEqual([]);
+    await expectBUntouched();
+
+    // The same handler does draft A's own brand (answers only: A has no ready file to read).
+    await drafts(t.a).saveAnswers(t.a.brand.id, ANSWERS, '2026-12-01');
+    await run(t.a.brand.id, false);
+    expect(mock.calls.map(({ task }) => task)).toEqual(['brandProfile']);
+    expect(capChecked).toEqual([{ workspaceId: t.a.ctx.workspaceId, brandId: t.a.brand.id }]);
+    expect(asked).toEqual([]);
+    expect((await draftOf(t.a)).map((row) => row.workspace_id)).toEqual([t.a.ctx.workspaceId]);
+    expect(await draftOf(t.b)).toEqual(theirs.draft);
+    expect(
+      await t.asOwner(text`select id from ai_usage where workspace_id = ${t.b.ctx.workspaceId}`),
+    ).toEqual([]);
+    await expectBUntouched();
+  } finally {
+    // Back to brands with no answers and no draft, for the blocks that run after this one.
+    await t.asOwner(
+      text`delete from brand_kit_draft where brand_id in (${t.a.brand.id}, ${t.b.brand.id})`,
+    );
+    await t.asOwner(
+      text`update brand set answers = null, answers_on = null where id in (${t.a.brand.id}, ${t.b.brand.id})`,
+    );
+  }
+}

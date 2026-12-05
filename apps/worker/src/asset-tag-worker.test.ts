@@ -115,11 +115,12 @@ describe('startWorker and the tagging', () => {
     const { startWorker } = await import('./worker.ts');
     const worker = await startWorker(env);
     expect(seen.handlers.has('ai')).toBe(false);
+    expect(seen.handlers.has('kit-draft')).toBe(false);
     expect(seen.assetJobGotJobs).toEqual([false]);
     await worker.stop();
   });
 
-  it('with them, works the ai queue and has the asset job queue the tagging of each processed picture', async () => {
+  it('with them, works the ai and kit-draft queues and has the asset job queue the tagging of each processed picture', async () => {
     const { startWorker } = await import('./worker.ts');
     const worker = await startWorker(env, {
       ai: {
@@ -127,7 +128,13 @@ describe('startWorker and the tagging', () => {
         underCostCap: () => Promise.resolve(true),
       },
     });
-    expect([...seen.handlers.keys()]).toEqual(['email', 'account-email', 'asset', 'ai']);
+    expect([...seen.handlers.keys()]).toEqual([
+      'email',
+      'account-email',
+      'asset',
+      'ai',
+      'kit-draft',
+    ]);
     expect(seen.assetJobGotJobs).toEqual([true]);
     await worker.stop();
   });
@@ -161,6 +168,35 @@ describe('startWorker and the tagging', () => {
     expect(seen.fills).toEqual([
       { assetId: ids.assetId, fields: expect.objectContaining({ peoplePresent: true }) as unknown },
     ]);
+    await worker.stop();
+  });
+
+  it('gives the kit-draft handler the same cost-cap check, so it goes on to load the brand rather than stop', async () => {
+    const { startWorker } = await import('./worker.ts');
+    const worker = await startWorker(env, {
+      ai: {
+        providers: { anthropic: mockProvider([]) },
+        underCostCap: () => Promise.resolve(true),
+      },
+    });
+    const handler = seen.handlers.get('kit-draft') as JobHandler<'kit-draft'> | undefined;
+    // Without a cap the handler returns before any read (it fails closed); with one it opens a transaction to load.
+    let opened = 0;
+    const rows: Scoped = {
+      transaction: () => {
+        opened += 1;
+        return Promise.reject(new Error('stand-in rows'));
+      },
+    };
+    const job: JobContext<'kit-draft'> = {
+      jobId: randomUUIDv7(),
+      payload: { workspaceId: randomUUIDv7(), brandId: randomUUIDv7() },
+      db: rows,
+      retryCount: 0,
+      lastAttempt: false,
+    };
+    await expect(handler?.(job)).rejects.toThrow();
+    expect(opened).toBe(1);
     await worker.stop();
   });
 });

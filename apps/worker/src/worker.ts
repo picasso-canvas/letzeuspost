@@ -1,8 +1,8 @@
 // The worker (§13 What runs): pg-boss on the same Postgres, as the app role, running every job's handler. For now
 // the `email` job and the `account-email` job (#77), whose outbox packages/auth gives it, the `asset` job (#402) on
-// the file store, the `ai` queue's tagging of a picture (#405) when it is given the AI settings, and on timers the
-// email outbox's sweep (#210) and the auth tables' prune (#323); the render, fetch and export handlers and the
-// scheduled jobs come with their features.
+// the file store, the `ai` queue's tagging of a picture (#405) and the `kit-draft` job (#407) when it is given the AI
+// settings, and on timers the email outbox's sweep (#210) and the auth tables' prune (#323); the render, fetch and
+// export handlers and the scheduled jobs come with their features.
 import { createRunner, type RunnerOptions } from '@lzp/ai';
 import { createAccountEmails } from '@lzp/auth';
 import type { Env } from '@lzp/config';
@@ -15,6 +15,7 @@ import { assetTagJob, type CostCap } from './asset-tag-job.ts';
 import { authPrune, scheduleAuthPrune } from './auth-prune.ts';
 import { emailJob } from './email-job.ts';
 import { emailSweep, scheduleEmailSweep } from './email-sweep.ts';
+import { kitDraftJob } from './kit-draft-job.ts';
 import { log } from './log.ts';
 import { smtpTransport } from './smtp.ts';
 
@@ -25,8 +26,8 @@ export interface Worker {
 
 /**
  * What the `ai` queue needs (#405): a provider for each name config/models.ts uses, and the cost-cap check every call
- * waits on (§22 Controls 8). Without them the worker works no `ai` queue and the `asset` job queues no tagging, so no
- * model is ever called: there is no live provider or cap yet (#405 is on the mock).
+ * waits on (§22 Controls 8). Without them the worker works no `ai` or `kit-draft` queue and the `asset` job queues no
+ * tagging, so no model is ever called: there is no live provider or cap yet (#405 is on the mock).
  */
 export interface WorkerAi {
   readonly providers: RunnerOptions['providers'];
@@ -75,6 +76,10 @@ export async function startWorker(
     await jobs.work(
       'ai',
       assetTagJob({ runTask: runner.runTask, storage, underCostCap: ai.underCostCap, log }),
+    );
+    await jobs.work(
+      'kit-draft',
+      kitDraftJob({ runTask: runner.runTask, storage, underCostCap: ai.underCostCap, log }),
     );
   }
   const sweep = scheduleEmailSweep(emailSweep({ db, jobs, log }), log);
