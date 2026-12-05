@@ -1,30 +1,28 @@
-// The asset's tagging job (#405, §09 `tagAsset`; §10 Picking images, Licences, consent and credits; §22 Controls 1 and
-// 4), on the mock provider, with the bucket and the asset row in memory. The row's store fills only the fields that are
-// still empty, each in one conditional update (the contract `AssetTagStore` states), so the agency's own description,
-// tags or people answer are never overwritten, and a rerun calls no model.
+// The asset's tagging job (#405, §09 `tagAsset`; §10 Picking images, Licences, consent and credits; §22 Controls 1, 4
+// and 8), on the mock provider, with the bucket and the asset row in memory. The row in memory is filled as packages/db's
+// store fills it (its `emptyOnly`: each field only while it is still empty, a people answer only as a yes), so the
+// agency's own description, tags or people answer are never overwritten, the model's "no people" never lifts the
+// consent gate, and a rerun calls no model. asset-tag-job.int.test.ts runs it on the real store and bucket.
 import { randomUUIDv7 } from 'node:crypto';
-import type { Scoped } from '@lzp/db';
+import { createRunner, mockProvider, type AiFixture, type AiScope, type UsageRow } from '@lzp/ai';
+import {
+  emptyOnly,
+  type AssetTagging,
+  type AssetToTag,
+  type JobContext,
+  type Scoped,
+  type TagFields,
+} from '@lzp/db';
 import { assetKey, UploadLimitError, type Storage } from '@lzp/storage';
 import { describe, expect, it } from 'vitest';
 import { isUsableInPost } from '../../../packages/core/src/brand/asset.ts';
-import { mockProvider, type AiFixture } from '../../../packages/ai/src/mock-provider.ts';
-import { createRunner, type UsageRow } from '../../../packages/ai/src/runner.ts';
 import {
   tagAssetAnswers,
   tagAssetRecording,
   type TagAssetPicture,
 } from '../../../packages/ai/src/tasks/tag-asset.fixtures.ts';
 import { PICTURE_LABEL, tagAsset } from '../../../packages/ai/src/tasks/tag-asset.ts';
-import {
-  AssetTagError,
-  assetTagJob,
-  fieldsToFill,
-  MAX_TAG_IMAGE_BYTES,
-  type AssetTagRun,
-  type AssetTagStore,
-  type AssetToTag,
-  type TagFields,
-} from './asset-tag-job.ts';
+import { AssetTagError, assetTagJob, MAX_TAG_IMAGE_BYTES, type CostCap } from './asset-tag-job.ts';
 import type { LogFields } from './log.ts';
 
 const workspaceId = randomUUIDv7();
@@ -44,10 +42,10 @@ interface Row {
   picture: boolean;
 }
 
-/** One row in memory, filled as `AssetTagStore.fill` promises: each field only while it is still empty. */
+/** One row in memory, filled as packages/db's `assetTagging` fills it. */
 function fakeStore(id: string, brandId: string, row: Row) {
   const fills: TagFields[] = [];
-  const store: AssetTagStore = {
+  const store: AssetTagging = {
     load: ({ brandId: brand, assetId }) => {
       if (assetId !== id || brand !== brandId) return Promise.resolve({ skip: 'missing' });
       if (!row.picture) return Promise.resolve({ skip: 'no-picture' });
@@ -62,21 +60,10 @@ function fakeStore(id: string, brandId: string, row: Row) {
     },
     fill: (assetId, fields) => {
       fills.push(fields);
-      if (assetId !== id) return Promise.resolve(false);
-      let wrote = false;
-      if (fields.description !== undefined && row.description === null) {
-        row.description = fields.description;
-        wrote = true;
-      }
-      if (fields.tags !== undefined && row.tags.length === 0) {
-        row.tags = fields.tags;
-        wrote = true;
-      }
-      if (fields.peoplePresent !== undefined && row.peoplePresent === null) {
-        row.peoplePresent = fields.peoplePresent;
-        wrote = true;
-      }
-      return Promise.resolve(wrote);
+      if (assetId !== id || !row.picture) return Promise.resolve(false);
+      const written = emptyOnly(row, fields);
+      Object.assign(row, written);
+      return Promise.resolve(Object.keys(written).length > 0);
     },
   };
   return { store, fills };
@@ -90,6 +77,9 @@ const emptyRow = (): Row => ({
   picture: true,
 });
 
+/** A cost cap with room left: the default of `setUp`. */
+const roomLeft: CostCap = () => Promise.resolve(true);
+
 interface SetUp {
   /** The mock's recordings; the food photo's by default. */
   fixtures?: readonly AiFixture[];
@@ -99,6 +89,8 @@ interface SetUp {
   storage?: Pick<Storage, 'get'>;
   /** Runs while the model is answering, as an agency edit at that moment would. */
   whileAnswering?: () => void;
+  /** The cost-cap check; `roomLeft` by default, and none at all when null. */
+  underCostCap?: CostCap | null;
 }
 
 function setUp(options: SetUp = {}) {
@@ -125,6 +117,8 @@ function setUp(options: SetUp = {}) {
     },
   };
   const lines: { event: string; fields: LogFields }[] = [];
+  const capChecks: AiScope[] = [];
+  const cap = options.underCostCap === undefined ? roomLeft : options.underCostCap;
   const handler = assetTagJob({
     runTask: async (task, input) => {
       const answer = runner.runTask(task, input);
@@ -133,6 +127,14 @@ function setUp(options: SetUp = {}) {
     },
     storage,
     store: () => store,
+    ...(cap === null
+      ? {}
+      : {
+          underCostCap: (scope: AiScope) => {
+            capChecks.push(scope);
+            return cap(scope);
+          },
+        }),
     log: (event, fields = {}) => {
       lines.push({ event, fields });
     },
@@ -140,22 +142,23 @@ function setUp(options: SetUp = {}) {
   const unused: Scoped = {
     transaction: () => Promise.reject(new Error('the row is in memory here')),
   };
-  const run = (change: Partial<AssetTagRun> = {}) =>
+  const run = (change: Partial<JobContext<'ai'>> = {}) =>
     handler({
       jobId: randomUUIDv7(),
       payload: { workspaceId, brandId, assetId: id },
       db: unused,
+      retryCount: 0,
       lastAttempt: false,
       ...change,
     });
-  return { id, brandId, row, fills, mock, usage, gets, copyKey, lines, run };
+  return { id, brandId, row, fills, mock, usage, gets, copyKey, lines, capChecks, run };
 }
 
-/** What `picture`'s recorded answer would leave in an empty row. */
+/** What `picture`'s recorded answer leaves in an empty row: its description and tags, and its people answer if yes. */
 const tagged = (picture: TagAssetPicture): Partial<Row> => ({
   description: tagAssetAnswers[picture].description,
   tags: tagAssetAnswers[picture].tags,
-  peoplePresent: tagAssetAnswers[picture].peoplePresent,
+  peoplePresent: tagAssetAnswers[picture].peoplePresent ? true : null,
 });
 
 const usableInPost = (row: Row) =>
@@ -177,7 +180,7 @@ async function failureOf(run: Promise<void>): Promise<Error> {
 }
 
 describe('tagging a processed picture', () => {
-  it('fills its description, tags and people present from the answer', async () => {
+  it('fills its description and tags from the answer', async () => {
     const { row, run, lines, id } = setUp();
     await run();
     expect(row).toMatchObject({ ...tagged('food'), consent: false });
@@ -207,18 +210,24 @@ describe('tagging a processed picture', () => {
   it.each([
     ['a logo', 'logo'],
     ['a food photo', 'food'],
-  ] as const)('%s, with no people: usable in a post without a consent tick', async (_, picture) => {
-    const { row, run } = setUp({ fixtures: [tagAssetRecording(picture)] });
-    expect(usableInPost(row)).toBe(false); // untagged: people count as there (§10)
-    await run();
-    expect(row.peoplePresent).toBe(false);
-    expect(usableInPost(row)).toBe(true);
-  });
+  ] as const)(
+    '%s the model says has no people: still unanswered, so not usable until the agency says so (Cerberus F1)',
+    async (_, picture) => {
+      const { row, run, fills } = setUp({ fixtures: [tagAssetRecording(picture)] });
+      expect(usableInPost(row)).toBe(false); // untagged: people count as there (§10)
+      await run();
+      expect(fills.every((fields) => !('peoplePresent' in fields))).toBe(true);
+      expect(row.peoplePresent).toBeNull();
+      expect(usableInPost(row)).toBe(false);
+      row.peoplePresent = false; // an agency member answers "no people"
+      expect(usableInPost(row)).toBe(true);
+    },
+  );
 
   it('a face photo: people present, consent left to the agency, so it needs the consent tick', async () => {
     const { row, run, fills } = setUp({ fixtures: [tagAssetRecording('face')] });
     await run();
-    expect(row).toMatchObject({ ...tagged('face'), consent: false });
+    expect(row).toMatchObject({ ...tagged('face'), peoplePresent: true, consent: false });
     expect(fills.every((fields) => !('consent' in fields))).toBe(true);
     expect(usableInPost(row)).toBe(false);
     row.consent = true; // the agency ticks it
@@ -226,15 +235,55 @@ describe('tagging a processed picture', () => {
   });
 });
 
+describe('the cost cap (§22 Controls 8)', () => {
+  it('is checked for the asset’s workspace and brand before the model is called', async () => {
+    const { run, capChecks, brandId, mock } = setUp();
+    await run();
+    expect(capChecks).toEqual([{ workspaceId, brandId }]);
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('when reached, leaves the asset untagged with no model call, and the job ends', async () => {
+    const { run, row, mock, gets, lines } = setUp({ underCostCap: () => Promise.resolve(false) });
+    await run();
+    expect(mock.calls).toHaveLength(0);
+    expect(gets).toEqual([]);
+    expect(row).toEqual(emptyRow());
+    expect(lines.at(-1)).toMatchObject({ event: 'asset.untagged', fields: { reason: 'cost-cap' } });
+  });
+
+  it('when none is supplied, fails closed: no model call, nothing read or written', async () => {
+    const { run, row, mock, gets, fills, lines } = setUp({ underCostCap: null });
+    await run();
+    expect(mock.calls).toHaveLength(0);
+    expect(gets).toEqual([]);
+    expect(fills).toEqual([]);
+    expect(row).toEqual(emptyRow());
+    expect(lines.at(-1)).toMatchObject({
+      event: 'asset.untagged',
+      fields: { reason: 'no-cost-cap' },
+    });
+  });
+
+  it('when the check itself fails, the run fails with a code only and is retried, with no model call', async () => {
+    const { run, mock, lines } = setUp({
+      underCostCap: () => Promise.reject(new Error('ws/x: connection reset')),
+    });
+    const error = await failureOf(run());
+    expect(error).toBeInstanceOf(AssetTagError);
+    expect(mock.calls).toHaveLength(0);
+    expect(lines.at(-1)).toMatchObject({ event: 'asset.tag-retry', fields: { error: 'Error' } });
+  });
+});
+
 describe('what the agency filled in', () => {
-  it('is never overwritten: only the empty fields are written', async () => {
+  it('is never overwritten: a description and a "no people" kept, the empty tags filled', async () => {
     const agency = { description: 'Our signature tehari, Dhanmondi branch', peoplePresent: false };
-    const { row, run, fills } = setUp({
+    const { row, run } = setUp({
       fixtures: [tagAssetRecording('face')],
       row: { ...emptyRow(), ...agency },
     });
     await run();
-    expect(fills).toEqual([{ tags: tagAssetAnswers.face.tags }]);
     expect(row).toMatchObject({ ...agency, tags: tagAssetAnswers.face.tags });
   });
 
@@ -264,42 +313,11 @@ describe('what the agency filled in', () => {
   });
 });
 
-describe('fieldsToFill(asset, answer)', () => {
-  const asset: AssetToTag = {
-    id: randomUUIDv7(),
-    brandId: randomUUIDv7(),
-    description: null,
-    tags: [],
-    peoplePresent: null,
-  };
-  const answer = tagAssetAnswers.logo;
-
-  it('gives every field of an untagged asset', () => {
-    expect(fieldsToFill(asset, answer)).toEqual({
-      description: answer.description,
-      tags: answer.tags,
-      peoplePresent: false,
-    });
-  });
-
-  it('leaves out each field that holds something, an empty description and a "no" included', () => {
-    expect(fieldsToFill({ ...asset, description: '' }, answer)).toEqual({
-      tags: answer.tags,
-      peoplePresent: false,
-    });
-    expect(fieldsToFill({ ...asset, peoplePresent: false, tags: ['x'] }, answer)).toEqual({
-      description: answer.description,
-    });
-    expect(
-      fieldsToFill({ ...asset, description: 'd', tags: ['x'], peoplePresent: true }, answer),
-    ).toEqual({});
-  });
-});
-
 describe('running again', () => {
-  it('calls no model and changes nothing once the asset is tagged', async () => {
+  it('calls no model and changes nothing once the asset is tagged, its people answer left to the agency', async () => {
     const { row, run, mock, lines } = setUp();
     await run();
+    expect(row.peoplePresent).toBeNull();
     const after = { ...row };
     await run(); // the mock holds one answer: a second call would be refused
     expect(mock.calls).toHaveLength(1);
@@ -308,12 +326,13 @@ describe('running again', () => {
     expect(lines.at(-1)?.fields).toMatchObject({ reason: 'tagged' });
   });
 
-  it('calls no model when the agency has filled in every field already', async () => {
-    const { run, mock } = setUp({
-      row: { ...emptyRow(), description: 'd', tags: ['x'], peoplePresent: false },
+  it('calls no model when the agency has given a description and tags already', async () => {
+    const { run, mock, capChecks } = setUp({
+      row: { ...emptyRow(), description: 'd', tags: ['x'] },
     });
     await run();
     expect(mock.calls).toHaveLength(0);
+    expect(capChecks).toEqual([]);
   });
 
   it.each([
@@ -331,6 +350,19 @@ describe('running again', () => {
     expect(set.mock.calls).toHaveLength(0);
     expect(set.fills).toEqual([]);
     expect(set.lines.at(-1)).toMatchObject({ event: 'asset.tag-skipped', fields: { reason } });
+  });
+});
+
+describe('a job of the ai queue that names no asset (a batch’s, whose tasks come later)', () => {
+  it('is refused with a code only: no row read, no cap checked, no model called', async () => {
+    const { run, mock, capChecks, gets, fills, lines } = setUp();
+    const error = await failureOf(
+      run({ payload: { workspaceId, batchId: randomUUIDv7(), postId: randomUUIDv7() } }),
+    );
+    expect(error).toBeInstanceOf(AssetTagError);
+    expect(error.message).toBe('asset tagging failed (not-an-asset)');
+    expect([mock.calls, capChecks, gets, fills]).toEqual([[], [], [], []]);
+    expect(lines.at(-1)).toMatchObject({ event: 'ai.refused', fields: { reason: 'not-an-asset' } });
   });
 });
 
