@@ -21,11 +21,16 @@
 //
 // The log, and every error this job throws, name the asset by id and the outcome by code: never the description, the
 // tags or anything the picture says (§13 Security summary).
-import { AiOutputError, AiUsageError, type AiScope, type createRunner } from '@lzp/ai';
+import {
+  AiOutputError,
+  AiUsageError,
+  tagAsset,
+  tagAssetInput,
+  type AiScope,
+  type createRunner,
+} from '@lzp/ai';
 import { assetTagging, type AssetTagging, type JobHandler, type Scoped } from '@lzp/db';
 import { assetKey, UploadLimitError, type Storage } from '@lzp/storage';
-// @lzp/ai's index exports the runner, not its tasks yet: packages/ai/src/index.ts is outside #405's Areas.
-import { tagAsset, tagAssetInput } from '../../../packages/ai/src/tasks/tag-asset.ts';
 import { codeOf, NotArrivedError } from './asset-job.ts';
 import type { Log } from './log.ts';
 

@@ -25,3 +25,4 @@ export {
   type UntrustedText,
   type UsageRow,
 } from './runner.ts';
+export { tagAsset, tagAssetInput } from './tasks/tag-asset.ts';
