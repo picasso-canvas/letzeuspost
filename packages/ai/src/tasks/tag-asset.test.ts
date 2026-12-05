@@ -3,6 +3,7 @@
 // focus point, Zeus 2026-11-25), and the picture as untrusted data, run on the mock provider.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as ai from '../index.ts';
 import { mockProvider, type AiFixture } from '../mock-provider.ts';
 import type { AiImage } from '../provider.ts';
 import { AiOutputError, createRunner, UNTRUSTED_DATA_RULE } from '../runner.ts';
@@ -168,6 +169,12 @@ describe('the tagAsset output', () => {
     ]) {
       expect(accepts({ ...valid, tags: [tag] })).toBe(false);
     }
+  });
+});
+
+describe('@lzp/ai', () => {
+  it('exports the task and its input, for the worker to import by the package’s name', () => {
+    expect(ai).toMatchObject({ tagAsset, tagAssetInput });
   });
 });
 
