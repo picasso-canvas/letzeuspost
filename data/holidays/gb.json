@@ -1,0 +1,30 @@
+{
+  "list": "gb",
+  "country": "GB",
+  "title": "United Kingdom observances",
+  "sources": ["https://www.gov.uk/bank-holidays", "https://www.timeanddate.com/holidays/uk/"],
+  "licence": "Compiled by hand by LetZeusPost from GOV.UK (Open Government Licence v3.0) and a cross-check against timeanddate.com. Only names and dates are taken: they are facts, which copyright does not cover. No text or artwork from the sources is copied. Bank holidays themselves come from the public holiday source; days tied to Easter (Mothering Sunday, Pancake Day) are not here yet.",
+  "days": [
+    { "id": "burns-night", "name": "Burns Night", "on": { "monthDay": "01-25" } },
+    { "id": "valentines-day", "name": "Valentine's Day", "on": { "monthDay": "02-14" } },
+    { "id": "st-davids-day", "name": "St David's Day", "on": { "monthDay": "03-01" } },
+    { "id": "st-patricks-day", "name": "St Patrick's Day", "on": { "monthDay": "03-17" } },
+    { "id": "st-georges-day", "name": "St George's Day", "on": { "monthDay": "04-23" } },
+    {
+      "id": "fathers-day",
+      "name": "Father's Day",
+      "on": { "month": 6, "weekday": "sunday", "nth": 3 }
+    },
+    { "id": "halloween", "name": "Halloween", "on": { "monthDay": "10-31" } },
+    { "id": "bonfire-night", "name": "Bonfire Night", "on": { "monthDay": "11-05" } },
+    {
+      "id": "remembrance-sunday",
+      "name": "Remembrance Sunday",
+      "on": { "month": 11, "weekday": "sunday", "nth": 2 }
+    },
+    { "id": "armistice-day", "name": "Armistice Day", "on": { "monthDay": "11-11" } },
+    { "id": "st-andrews-day", "name": "St Andrew's Day", "on": { "monthDay": "11-30" } },
+    { "id": "christmas-eve", "name": "Christmas Eve", "on": { "monthDay": "12-24" } },
+    { "id": "hogmanay", "name": "Hogmanay", "on": { "monthDay": "12-31" } }
+  ]
+}
