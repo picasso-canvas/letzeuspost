@@ -185,17 +185,17 @@ async function failureOf(run: Promise<void>): Promise<Error> {
   throw new Error('expected the run to fail, and it did not');
 }
 
-const item = (value: unknown, source: string, ref: string | null, confidence = 'found') => ({
-  value,
-  source,
-  ref,
-  at: AT,
-  confidence,
-});
+/** A kit item; `ref` is the asset id, the question, or none (undefined only when the test's asset is missing). */
+const item = (
+  value: unknown,
+  source: string,
+  ref: string | null | undefined,
+  confidence = 'found',
+) => ({ value, source, ref: ref ?? null, at: AT, confidence });
 const typed = (value: unknown) => item(value, 'typed', null);
 
-/** A kit with only these parts filled; every other part empty. */
-const kitWith = (parts: Partial<BrandKit>): BrandKit =>
+/** A kit with only these parts filled, checked by the kit's schema; every other part empty. */
+const kitWith = (parts: Readonly<Record<string, unknown>>): BrandKit =>
   BrandKitSchema.parse({
     identity: {},
     voice: {},
@@ -218,7 +218,7 @@ describe('drafting a kit from the brand’s files and answers', () => {
     expect(profileCall?.images).toHaveLength(2);
     expect(profileCall?.data).toContain(`logo ${String(logo?.id)}`);
     expect(profileCall?.data).toContain(`post screenshot ${String(screenshots[0]?.id)}`);
-    expect(profileCall?.images?.every(({ mediaType }) => mediaType === 'image/webp')).toBe(true);
+    expect(profileCall?.images.every(({ mediaType }) => mediaType === 'image/webp')).toBe(true);
     expect(gets).toEqual([
       { key: copyKey(String(logo?.id)), maxBytes: MAX_DRAFT_IMAGE_BYTES },
       { key: copyKey(String(screenshots[0]?.id)), maxBytes: MAX_DRAFT_IMAGE_BYTES },
@@ -402,7 +402,7 @@ describe('missing pieces (§06)', () => {
     const { run, saved, mock, gets } = setUp({ files: { logo: null, screenshots: [] } });
     await run();
     expect(gets).toEqual([]);
-    expect(mock.calls[1]?.images ?? []).toEqual([]);
+    expect(mock.calls[1]?.images).toEqual([]);
     const draft = saved();
     expect(draft.failed).toEqual([]);
     expect(draft.kit.identity.colors?.extras).toBeUndefined();
@@ -456,7 +456,7 @@ describe('missing pieces (§06)', () => {
       storage: { get: () => Promise.reject(new UploadLimitError('The file is too large.')) },
     });
     await run();
-    expect(mock.calls[1]?.images ?? []).toEqual([]);
+    expect(mock.calls[1]?.images).toEqual([]);
     expect(saved().kit.identity.colors?.extras).toBeUndefined();
   });
 });
