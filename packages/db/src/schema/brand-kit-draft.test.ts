@@ -25,10 +25,10 @@ const grantsToApp = statements.filter(
 describe("a brand's saved answers (decision 1)", () => {
   it('are a JSON column and the day they were given, both empty until the agency answers', () => {
     const { answers, answersOn } = getTableColumns(brand);
-    expect(answers?.getSQLType()).toBe('jsonb');
-    expect(answers?.notNull).toBe(false);
-    expect(answersOn?.getSQLType()).toBe('date');
-    expect(answersOn?.notNull).toBe(false);
+    expect(answers.getSQLType()).toBe('jsonb');
+    expect(answers.notNull).toBe(false);
+    expect(answersOn.getSQLType()).toBe('date');
+    expect(answersOn.notNull).toBe(false);
   });
 
   it('are added, not changed: expand only, safe for the code already running', () => {
@@ -56,7 +56,7 @@ describe('the kit draft (decision 2)', () => {
     expect(scope.map((p) => [p.name, p.for])).toEqual([['workspace_scope', 'all']]);
     expect(JSON.stringify(scope[0]?.using)).toContain(policy);
     expect(JSON.stringify(scope[0]?.withCheck)).toContain(policy);
-    expect(getTableColumns(brandKitDraft).workspaceId?.notNull).toBe(true);
+    expect(getTableColumns(brandKitDraft).workspaceId.notNull).toBe(true);
   });
 
   it('holds the kit, what needs the agency, what failed, the no-logo marker and when it was drafted', () => {
