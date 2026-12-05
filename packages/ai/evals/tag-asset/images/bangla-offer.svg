@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#c62828"/>
+  <g font-family="Kohinoor Bangla, Bangla Sangam MN, Noto Sans Bengali, sans-serif" fill="#ffffff" text-anchor="middle">
+    <text x="400" y="170" font-size="72" font-weight="bold">আজকের অফার</text>
+    <text x="400" y="290" font-size="56">সব খাবারে ২০% ছাড়</text>
+    <text x="400" y="390" font-size="36">শুধু আজ, রাত ১০টা পর্যন্ত</text>
+  </g>
+</svg>

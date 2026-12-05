@@ -2,7 +2,14 @@
 // asset rows in memory and the real image and PDF processing. The rows' own rules (one conditional update, duplicates
 // by hash within a brand, a client's photo left waiting) are packages/db's, checked on Postgres in ./asset.int.test.ts.
 import { createHash, randomUUIDv7 } from 'node:crypto';
-import type { AssetProcessing, AssetToProcess, JobContext, ProcessedFile, Scoped } from '@lzp/db';
+import type {
+  AssetProcessing,
+  AssetToProcess,
+  JobContext,
+  Jobs,
+  ProcessedFile,
+  Scoped,
+} from '@lzp/db';
 import { shortestRetryWindowSeconds } from '@lzp/db';
 import { assetKey, UploadLimitError, type AssetVariant, type Storage } from '@lzp/storage';
 import { UPLOAD_LINK_SECONDS } from '@lzp/storage/signer';
@@ -146,8 +153,34 @@ const deletedThenRejected = (asset: AssetToProcess) => [
   'reject',
 ];
 
-/** The handler on `asset`, with `upload` at its original's key, and every log line recorded. */
-function setUp(asset: AssetToProcess, upload?: Uint8Array) {
+/** A queue in memory: every job sent is recorded, or every send fails with `failure`. */
+function fakeJobs() {
+  const sent: { queue: string; payload: unknown }[] = [];
+  let failure: Error | undefined;
+  const jobs: Pick<Jobs, 'send'> = {
+    send: (queue, payload) => {
+      if (failure !== undefined) return Promise.reject(failure);
+      sent.push({ queue, payload });
+      return Promise.resolve(randomUUIDv7());
+    },
+  };
+  return {
+    jobs,
+    sent,
+    breakWith: (error: Error) => {
+      failure = error;
+    },
+    mend: () => {
+      failure = undefined;
+    },
+  };
+}
+
+/**
+ * The handler on `asset`, with `upload` at its original's key, and every log line recorded; given `queue`, the jobs it
+ * sends go there.
+ */
+function setUp(asset: AssetToProcess, upload?: Uint8Array, queue?: ReturnType<typeof fakeJobs>) {
   const order: string[] = [];
   const bucket = fakeBucket(upload === undefined ? {} : { [originalOf(asset)]: upload }, order);
   const rows = fakeRows(asset, order);
@@ -158,6 +191,7 @@ function setUp(asset: AssetToProcess, upload?: Uint8Array) {
       lines.push({ event, fields });
     },
     processing: () => rows.processing,
+    ...(queue === undefined ? {} : { jobs: queue.jobs }),
   });
   const unused: Scoped = {
     transaction: () => Promise.reject(new Error('the rows are in memory here')),
@@ -350,6 +384,96 @@ describe('the asset job on a PDF', () => {
       "This PDF couldn't be read. Please save it again as a PDF and upload it.",
     ]).toContain(rows.rejected[0]);
   }, 30_000);
+});
+
+describe('the asset job queues the picture’s tagging (#405)', () => {
+  const tagging = (asset: AssetToProcess) => ({
+    queue: 'ai',
+    payload: { workspaceId, brandId: asset.brandId, assetId: asset.id },
+  });
+
+  it('queues tagging on the ai queue, ids only, once a picture is processed', async () => {
+    const asset = newAsset();
+    const queue = fakeJobs();
+    const { rows, run } = setUp(asset, picture(7), queue);
+    await run();
+    expect(rows.state()).toBe('processed');
+    expect(queue.sent).toEqual([tagging(asset)]);
+  });
+
+  it('queues a client’s photo and a document that is a picture too', async () => {
+    for (const asset of [{ ...newAsset(), source: 'client' as const }, newAsset('document')]) {
+      const queue = fakeJobs();
+      const { run } = setUp(asset, picture(8), queue);
+      await run();
+      expect(queue.sent).toEqual([tagging(asset)]);
+    }
+  });
+
+  it('queues nothing for a PDF, a refused file or a missing asset', async () => {
+    const pdf = newAsset('document');
+    const refused = newAsset();
+    const cases = [
+      { asset: pdf, file: textPdf([SECRET_TEXT]), change: {} },
+      { asset: refused, file: Buffer.from(SECRET_TEXT), change: {} },
+      {
+        asset: newAsset(),
+        file: picture(9),
+        change: { payload: { workspaceId, brandId: randomUUIDv7(), assetId: randomUUIDv7() } },
+      },
+    ];
+    for (const { asset, file, change } of cases) {
+      const queue = fakeJobs();
+      const { run } = setUp(asset, file, queue);
+      await run(change);
+      expect(queue.sent).toEqual([]);
+    }
+  });
+
+  it('queues again when a processed asset’s job runs again: the tagging job skips all but a picture', async () => {
+    // The rows say only "processed" for a done asset, PDF or rejected alike; the tagging job's own load tells them apart.
+    const asset = newAsset('document');
+    const queue = fakeJobs();
+    const { run } = setUp(asset, textPdf([SECRET_TEXT]), queue);
+    await run();
+    expect(queue.sent).toEqual([]);
+    await run({ retryCount: 1 });
+    expect(queue.sent).toEqual([tagging(asset)]);
+  });
+
+  it('queues nothing on a try that fails', async () => {
+    const asset = newAsset();
+    const queue = fakeJobs();
+    const { run } = setUp(asset, undefined, queue);
+    await failureOf(run());
+    expect(queue.sent).toEqual([]);
+  });
+
+  it('fails the run with a code only when the queue fails, and queues it on the rerun', async () => {
+    const asset = newAsset();
+    const queue = fakeJobs();
+    const { rows, run, lines } = setUp(asset, picture(10), queue);
+    const broken = new Error(`insert into pgboss.job failed: ${SECRET_TEXT}`);
+    broken.name = 'DatabaseError';
+    queue.breakWith(broken);
+
+    expect((await failureOf(run())).message).toBe('asset job failed (DatabaseError)');
+    expect(rows.state()).toBe('processed');
+    expect(JSON.stringify(lines)).not.toContain(SECRET_TEXT);
+
+    // The row is processed already, so the rerun reads no file again: it only queues the tagging.
+    queue.mend();
+    await run({ retryCount: 1 });
+    expect(queue.sent).toEqual([tagging(asset)]);
+    expect(rows.finished).toHaveLength(1);
+  });
+
+  it('works as before without a queue: the asset is processed and nothing is sent', async () => {
+    const asset = newAsset();
+    const { rows, run } = setUp(asset, picture(11));
+    await run();
+    expect(rows.state()).toBe('processed');
+  });
 });
 
 describe('the asset job when the file or the store fails', () => {

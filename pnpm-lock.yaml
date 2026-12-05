@@ -266,6 +266,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@lzp/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@lzp/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -298,7 +301,11 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  packages/ai: {}
+  packages/ai:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/auth:
     dependencies:
