@@ -1,0 +1,51 @@
+{
+  "list": "us",
+  "country": "US",
+  "title": "United States observances",
+  "sources": [
+    "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/",
+    "https://www.timeanddate.com/holidays/us/"
+  ],
+  "licence": "Compiled by hand by LetZeusPost from the Office of Personnel Management's federal holiday list (a US government work) and a cross-check against timeanddate.com. Only names and dates are taken: they are facts, which copyright does not cover. No text or artwork from the sources is copied. Federal holidays themselves come from the public holiday source.",
+  "days": [
+    { "id": "groundhog-day", "name": "Groundhog Day", "on": { "monthDay": "02-02" } },
+    { "id": "valentines-day", "name": "Valentine's Day", "on": { "monthDay": "02-14" } },
+    { "id": "st-patricks-day", "name": "St. Patrick's Day", "on": { "monthDay": "03-17" } },
+    { "id": "cinco-de-mayo", "name": "Cinco de Mayo", "on": { "monthDay": "05-05" } },
+    {
+      "id": "mothers-day",
+      "name": "Mother's Day",
+      "on": { "month": 5, "weekday": "sunday", "nth": 2 }
+    },
+    { "id": "flag-day", "name": "Flag Day", "on": { "monthDay": "06-14" } },
+    {
+      "id": "fathers-day",
+      "name": "Father's Day",
+      "on": { "month": 6, "weekday": "sunday", "nth": 3 }
+    },
+    {
+      "id": "grandparents-day",
+      "name": "National Grandparents Day",
+      "on": { "month": 9, "weekday": "monday", "nth": 1, "daysAfter": 6 }
+    },
+    { "id": "patriot-day", "name": "Patriot Day", "on": { "monthDay": "09-11" } },
+    { "id": "halloween", "name": "Halloween", "on": { "monthDay": "10-31" } },
+    {
+      "id": "black-friday",
+      "name": "Black Friday",
+      "on": { "month": 11, "weekday": "thursday", "nth": 4, "daysAfter": 1 }
+    },
+    {
+      "id": "small-business-saturday",
+      "name": "Small Business Saturday",
+      "on": { "month": 11, "weekday": "thursday", "nth": 4, "daysAfter": 2 }
+    },
+    {
+      "id": "cyber-monday",
+      "name": "Cyber Monday",
+      "on": { "month": 11, "weekday": "thursday", "nth": 4, "daysAfter": 4 }
+    },
+    { "id": "christmas-eve", "name": "Christmas Eve", "on": { "monthDay": "12-24" } },
+    { "id": "new-years-eve", "name": "New Year's Eve", "on": { "monthDay": "12-31" } }
+  ]
+}

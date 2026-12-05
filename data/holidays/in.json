@@ -1,0 +1,50 @@
+{
+  "list": "in",
+  "country": "IN",
+  "title": "India observances",
+  "sources": ["https://www.india.gov.in", "https://www.timeanddate.com/holidays/india/"],
+  "licence": "Compiled by hand by LetZeusPost from the Government of India's national portal and a cross-check against timeanddate.com. Only names and dates are taken: they are facts, which copyright does not cover. No text or artwork from the sources is copied. Days fixed by the moon (Diwali, Holi, the Eids and others) are not here: they come from the public holiday source.",
+  "days": [
+    { "id": "new-year", "name": "New Year's Day", "on": { "monthDay": "01-01" } },
+    { "id": "national-youth-day", "name": "National Youth Day", "on": { "monthDay": "01-12" } },
+    { "id": "army-day", "name": "Army Day", "on": { "monthDay": "01-15" } },
+    { "id": "republic-day", "name": "Republic Day", "on": { "monthDay": "01-26" } },
+    { "id": "valentines-day", "name": "Valentine's Day", "on": { "monthDay": "02-14" } },
+    { "id": "national-science-day", "name": "National Science Day", "on": { "monthDay": "02-28" } },
+    { "id": "ambedkar-jayanti", "name": "Ambedkar Jayanti", "on": { "monthDay": "04-14" } },
+    {
+      "id": "mothers-day",
+      "name": "Mother's Day",
+      "on": { "month": 5, "weekday": "sunday", "nth": 2 }
+    },
+    {
+      "id": "fathers-day",
+      "name": "Father's Day",
+      "on": { "month": 6, "weekday": "sunday", "nth": 3 }
+    },
+    {
+      "id": "national-doctors-day",
+      "name": "National Doctors' Day",
+      "on": { "monthDay": "07-01" }
+    },
+    {
+      "id": "friendship-day",
+      "name": "Friendship Day",
+      "on": { "month": 8, "weekday": "sunday", "nth": 1 }
+    },
+    { "id": "independence-day", "name": "Independence Day", "on": { "monthDay": "08-15" } },
+    { "id": "national-sports-day", "name": "National Sports Day", "on": { "monthDay": "08-29" } },
+    { "id": "teachers-day", "name": "Teachers' Day", "on": { "monthDay": "09-05" } },
+    { "id": "hindi-diwas", "name": "Hindi Diwas", "on": { "monthDay": "09-14" } },
+    { "id": "gandhi-jayanti", "name": "Gandhi Jayanti", "on": { "monthDay": "10-02" } },
+    { "id": "national-unity-day", "name": "National Unity Day", "on": { "monthDay": "10-31" } },
+    { "id": "childrens-day", "name": "Children's Day", "on": { "monthDay": "11-14" } },
+    { "id": "navy-day", "name": "Navy Day", "on": { "monthDay": "12-04" } },
+    {
+      "id": "national-farmers-day",
+      "name": "National Farmers' Day",
+      "on": { "monthDay": "12-23" }
+    },
+    { "id": "christmas", "name": "Christmas Day", "on": { "monthDay": "12-25" } }
+  ]
+}
