@@ -70,6 +70,15 @@ export {
   type AssetToProcess,
   type ProcessedFile,
 } from './jobs/asset-processing.ts';
+// The `ai` job's tagging of a picture (#405): only empty fields filled, a people answer only ever a yes.
+export {
+  assetTagging,
+  emptyOnly,
+  type AssetTagging,
+  type AssetToTag,
+  type TagFields,
+  type TagSkip,
+} from './asset-tagging.ts';
 export {
   checkPayload,
   JobPayloadError,
