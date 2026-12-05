@@ -37,6 +37,9 @@ export {
 // The app role's rate limiter (#403, §13): a workspace's buckets, in `workspace_rate_limit_hit`.
 export { hitWorkspaceRateLimit, WORKSPACE_RATE_LIMIT_LOCK } from './rate-limits.ts';
 export { workspaceRateLimitHit } from './schema/rate-limits.ts';
+// The AI usage log (#404, §09 Cost): one row per AI call, written by @lzp/ai's runner.
+export { recordAiUsage, type NewAiUsage } from './ai-usage.ts';
+export { aiUsage } from './schema/ai-usage.ts';
 // Jobs (§13, Q7): the queues and how a job sets its workspace live here; the handlers live in apps/worker.
 export {
   createJobs,
@@ -67,6 +70,15 @@ export {
   type AssetToProcess,
   type ProcessedFile,
 } from './jobs/asset-processing.ts';
+// The `ai` job's tagging of a picture (#405): only empty fields filled, a people answer only ever a yes.
+export {
+  assetTagging,
+  emptyOnly,
+  type AssetTagging,
+  type AssetToTag,
+  type TagFields,
+  type TagSkip,
+} from './asset-tagging.ts';
 export {
   checkPayload,
   JobPayloadError,

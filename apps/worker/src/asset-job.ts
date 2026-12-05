@@ -8,7 +8,10 @@
 //      own); any other file is checked and re-encoded as a picture with its two copies (#4, `processImage`), and the
 //      three are written under the asset's keys, the original last;
 //   4. mark it processed (packages/db's `finish`, one conditional update, which also marks a possible duplicate), or
-//      rejected with the refusal's plain message.
+//      rejected with the refusal's plain message;
+//   5. given a queue, a picture this run processed has its tagging sent to the `ai` queue (#405, ./asset-tag-job.ts),
+//      ids only. A failed send fails the run; its rerun finds the asset processed and sends it again, as any rerun of a
+//      done asset does (the tagging job leaves a PDF or a rejected file alone, and calls no model twice).
 // A file that isn't there yet, or a store or database that fails, fails the run and pg-boss retries it; on the last
 // try the asset is rejected with a plain reason. Its upload link has stopped working by then (5 minutes, against the
 // asset queue's 7 or more before the last try), so no file lands after the row is rejected (Cerberus F2 on #439).
@@ -29,6 +32,7 @@ import {
   type AssetProcessing,
   type AssetToProcess,
   type JobHandler,
+  type Jobs,
   type ProcessedFile,
   type Scoped,
   type WorkspaceCtx,
@@ -68,6 +72,8 @@ export interface AssetJobDeps {
   readonly log: Log;
   /** The asset rows of the job's workspace; packages/db's by default. */
   readonly processing?: (db: Scoped) => AssetProcessing;
+  /** The queue the picture's tagging is sent to (#405, ./asset-tag-job.ts); without it, nothing is queued. */
+  readonly jobs?: Pick<Jobs, 'send'>;
 }
 
 /** A file refused for good: `code` goes to the log, `reason` (plain, safe to show) to the row. */
@@ -90,13 +96,16 @@ export class AssetJobError extends Error {
   }
 }
 
-/** The original isn't in the bucket (yet): the upload may still be on its way, so the run is retried. */
-class NotArrivedError extends Error {
+/**
+ * A file the job needs isn't in the bucket (yet): the original may still be on its way, so the run is retried. The
+ * tagging job (./asset-tag-job.ts) throws it too, for a missing copy.
+ */
+export class NotArrivedError extends Error {
   override readonly name = 'NotArrivedError';
 }
 
 /** An error's name when it is a plain word, which says what failed and holds nothing of the file. */
-function codeOf(error: unknown): string {
+export function codeOf(error: unknown): string {
   if (error instanceof NotArrivedError) return 'missing';
   const name = error instanceof Error ? error.name : '';
   return /^[A-Za-z]{1,64}$/.test(name) ? name : 'unknown';
@@ -130,26 +139,32 @@ export function assetJob(deps: AssetJobDeps): JobHandler<'asset'> {
     };
 
     let loaded: AssetToProcess | undefined;
+    /** Whether the picture's tagging is queued once the row is done (step 5). */
+    let toTag = false;
     try {
       const found = await rows.load({ brandId: payload.brandId, assetId: payload.assetId });
       if ('skip' in found) {
         said('asset.skipped', { reason: found.skip });
-        return;
-      }
-      loaded = found.asset;
-      const outcome = await processFile(deps.storage, ctx, loaded);
-      if ('refused' in outcome) {
-        const rejected = await reject(loaded, outcome.reason);
-        said(rejected ? 'asset.rejected' : 'asset.skipped', {
-          reason: rejected ? outcome.refused : 'processed',
-        });
-        return;
-      }
-      const { finished, duplicateOf } = await rows.finish(loaded.id, outcome.file);
-      if (finished) {
-        said('asset.processed', { file: outcome.type, duplicate: duplicateOf !== null });
+        // A rerun of a done asset (whose tagging may not have been queued) queues it again: the rows say only
+        // "processed", for a PDF or a rejected file too, and the tagging job's own load leaves those alone.
+        toTag = found.skip === 'processed';
       } else {
-        said('asset.skipped', { reason: 'processed' });
+        loaded = found.asset;
+        const outcome = await processFile(deps.storage, ctx, loaded);
+        if ('refused' in outcome) {
+          const rejected = await reject(loaded, outcome.reason);
+          said(rejected ? 'asset.rejected' : 'asset.skipped', {
+            reason: rejected ? outcome.refused : 'processed',
+          });
+          return;
+        }
+        const { finished, duplicateOf } = await rows.finish(loaded.id, outcome.file);
+        if (finished) {
+          said('asset.processed', { file: outcome.type, duplicate: duplicateOf !== null });
+          toTag = outcome.type === 'image';
+        } else {
+          said('asset.skipped', { reason: 'processed' });
+        }
       }
     } catch (error) {
       // Rethrown as its code only: a store's or the database's message may hold the key, or the text being saved.
@@ -162,6 +177,16 @@ export function assetJob(deps: AssetJobDeps): JobHandler<'asset'> {
       } else {
         said('asset.retry', { error: code });
       }
+      throw new AssetJobError(code);
+    }
+
+    if (!toTag || deps.jobs === undefined) return;
+    try {
+      await deps.jobs.send('ai', payload);
+    } catch (error) {
+      // The row stays processed and untagged (so it counts as showing people, §10); the rerun queues it again.
+      const code = codeOf(error);
+      said('asset.tag-not-queued', { error: code });
       throw new AssetJobError(code);
     }
   };

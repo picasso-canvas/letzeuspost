@@ -3,15 +3,21 @@
 //
 // The queues: a job is handed to its handler only through `payloadOf` (packages/db's jobs/boss.ts), which refuses a
 // payload with anything but the queue's ids and a job whose group isn't its payload's workspace, and the handler's
-// one database handle is `forWorkspace` on that workspace. The handlers: the worker's `email`, `account-email` and
-// `asset` handlers (apps/worker), run here directly with the job context `createJobs` gives them, not through a queue:
+// one database handle is `forWorkspace` on that workspace. The handlers: the worker's `email`, `account-email`, `asset`
+// and `ai` (the asset's tagging, #405) handlers (apps/worker), run here directly with the job context `createJobs` gives them, not through a queue:
 // every queue already has a services file working it (packages/db's jobs.int.test.ts, the Data journey, apps/worker's),
 // and a handler of this file's on a shared queue would take, and complete, their jobs (Argus F1 on #202). The transport,
-// the renderer and the file store are stand-ins that record what they're asked: a handler that read B's row would ask
-// them to send it, or to read or write B's file.
+// the renderer, the file store and the cost-cap check are stand-ins that record what they're asked, and the model is
+// the mock, which records each call: a handler that read B's row would ask them to send it, to read or write B's file,
+// or to describe B's picture.
 import { randomUUID, randomUUIDv7 } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadEnv } from '../../config/env.ts';
+import { createRunner, mockProvider, type AiScope } from '../../packages/ai/src/index.ts';
+import {
+  tagAssetAnswers,
+  tagAssetRecording,
+} from '../../packages/ai/src/tasks/tag-asset.fixtures.ts';
 import { createAccountEmails } from '../../packages/auth/src/index.ts';
 import {
   asset,
@@ -19,6 +25,7 @@ import {
   emailMessage,
   invitation,
   queueNames,
+  recordAiUsage,
   type Payload,
   type QueueName,
   type Scoped,
@@ -27,7 +34,8 @@ import {
 import { picture } from '../../apps/worker/src/asset-fixtures.ts';
 import { payloadOf } from '../../packages/db/src/jobs/boss.ts';
 import { workspaceOf } from '../../packages/db/src/jobs/queues.ts';
-import { setUpTenancy, text, type Row, type Tenancy } from './fixtures.ts';
+import { assetKey } from '../../packages/storage/src/index.ts';
+import { setUpTenancy, text, type Row, type Tenancy, type WorkspaceRows } from './fixtures.ts';
 import { tenancy } from './tenancy.ts';
 
 let t: Tenancy;
@@ -285,6 +293,21 @@ async function assetHandler() {
   return module.assetJob;
 }
 
+/** apps/worker's `ai` handler, the asset's tagging (#405), loaded by URL as the asset handler is. */
+async function tagHandler() {
+  const module = (await import(
+    new URL('../../apps/worker/src/asset-tag-job.ts', import.meta.url).href
+  )) as {
+    assetTagJob: (deps: {
+      runTask: ReturnType<typeof createRunner>['runTask'];
+      storage: Pick<Files, 'get'>;
+      underCostCap: (scope: AiScope) => Promise<boolean>;
+      log: Delivery['log'];
+    }) => (job: JobRun<Payload<'ai'>>) => Promise<void>;
+  };
+  return module.assetTagJob;
+}
+
 /**
  * A file store in memory, holding `files` by key, that serves any key to any workspace and records each read and
  * write: a handler that reached for B's file would get it, and show here.
@@ -415,6 +438,105 @@ describe('the worker’s handlers', () => {
         .transaction((tx) => tx.select({ id: asset.id, status: asset.status }).from(asset));
       expect(mine).toEqual([{ id: t.a.asset.id, status: 'ready' }]);
       await expectBUntouched();
+    });
+  });
+
+  tenancy('job ai', () => {
+    it('calls no model, checks no cap, reads nothing of B’s and leaves B’s row alone for B’s asset in a job of A’s, on any try', async () => {
+      const assetTagJob = await tagHandler();
+      // B's asset made a processed, untagged picture for this test: what the tagging would act on if it found it.
+      const processed = (id: string) =>
+        t.asOwner(
+          text`update asset set sha256 = coalesce(sha256, ${'ab'.repeat(32)}), perceptual_hash = coalesce(perceptual_hash, ${'cd'.repeat(8)}) where id = ${id}`,
+        );
+      const tagFields = (id: string) =>
+        t.asOwner(
+          text`select description, tags, people_present, consent from asset where id = ${id}`,
+        );
+      await processed(t.b.asset.id);
+      try {
+        const before = await tagFields(t.b.asset.id);
+        expect(before).toEqual([
+          { description: t.b.asset.description, tags: [], people_present: null, consent: false },
+        ]);
+        const copy = (ws: WorkspaceRows, seed: number) => {
+          const key = assetKey(ws.ctx, {
+            brandId: ws.brand.id,
+            assetId: ws.asset.id,
+            variant: '1600',
+          });
+          return [key, picture(seed)] as const;
+        };
+        const [keyB, theirs] = copy(t.b, 43);
+        const [keyA, ours] = copy(t.a, 44);
+        const { store, asked } = recordingFiles(
+          new Map([
+            [keyB, theirs],
+            [keyA, ours],
+          ]),
+        );
+        // The runner on the mock, recording usage as the worker does; one answer, for whichever asset it reaches.
+        const mock = mockProvider([tagAssetRecording('face')]);
+        const runner = createRunner({
+          providers: { anthropic: mock },
+          recordUsage: (ctx, row) => recordAiUsage(t.app, ctx, row),
+        });
+        const capChecked: AiScope[] = [];
+        const handler = assetTagJob({
+          runTask: runner.runTask,
+          storage: store,
+          underCostCap: (scope) => {
+            capChecked.push(scope);
+            return Promise.resolve(true);
+          },
+          log: () => undefined,
+        });
+        const run = (brandId: string, assetId: string, lastAttempt: boolean) =>
+          handler({
+            jobId: randomUUID(),
+            payload: { workspaceId: t.a.ctx.workspaceId, brandId, assetId },
+            db: t.app.forWorkspace(t.a.ctx),
+            retryCount: lastAttempt ? 2 : 0,
+            lastAttempt,
+          });
+
+        // B's asset under B's brand, and under A's: on a first try and on the last, which keeps no error to retry.
+        for (const lastAttempt of [false, true]) {
+          await run(t.b.brand.id, t.b.asset.id, lastAttempt);
+          await run(t.a.brand.id, t.b.asset.id, lastAttempt);
+        }
+        expect(mock.calls).toEqual([]);
+        expect(capChecked).toEqual([]);
+        expect(asked).toEqual([]);
+        expect(await tagFields(t.b.asset.id)).toEqual(before);
+        expect(
+          await t.asOwner(
+            text`select id from ai_usage where workspace_id = ${t.b.ctx.workspaceId}`,
+          ),
+        ).toEqual([]);
+        await expectBUntouched();
+
+        // The same handler does tag A's own asset: the model, the cap and the store would have been asked for B's.
+        await processed(t.a.asset.id);
+        await run(t.a.brand.id, t.a.asset.id, false);
+        expect(mock.calls).toHaveLength(1);
+        expect(capChecked).toEqual([{ workspaceId: t.a.ctx.workspaceId, brandId: t.a.brand.id }]);
+        expect(asked).toEqual([`get ${t.a.ctx.workspaceId} ${keyA}`]);
+        expect(await tagFields(t.a.asset.id)).toEqual([
+          {
+            description: t.a.asset.description,
+            tags: tagAssetAnswers.face.tags,
+            people_present: true,
+            consent: false,
+          },
+        ]);
+        await expectBUntouched();
+      } finally {
+        // Back to the fixture's unprocessed photo, for the blocks that run after this one.
+        await t.asOwner(
+          text`update asset set sha256 = null, perceptual_hash = null where id = ${t.b.asset.id}`,
+        );
+      }
     });
   });
 });
