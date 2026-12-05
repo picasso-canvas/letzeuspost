@@ -93,7 +93,7 @@ describe('the tagAsset prompt', () => {
 });
 
 describe('the tagAsset output', () => {
-  it('accepts every recorded answer: a logo, a food photo, a face photo, the injection sign, a Bangla sign', () => {
+  it('accepts every recorded answer: a logo, a food photo, a face photo, two signs, a person with a sign', () => {
     for (const answer of Object.values(tagAssetAnswers)) expect(accepts(answer)).toBe(true);
   });
 
