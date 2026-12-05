@@ -14,6 +14,32 @@ export {
   type KitVersion,
   type NewBrand,
 } from './brand-kits.ts';
+// A brand's library (#400): a row per file, `waiting` until the `asset` job has processed it.
+export {
+  asset,
+  assetKinds,
+  assetSources,
+  assetStatuses,
+  type AssetKind,
+  type AssetSource,
+  type AssetStatus,
+} from './schema/assets.ts';
+// An upload round (#403): its `waiting` rows and their jobs, under the plan's storage limit.
+export {
+  startUploads,
+  type NewUpload,
+  type QuotaAnswer,
+  type SendAssetJob,
+  type StartedUploads,
+  type StorageUse,
+  type UploadRound,
+} from './uploads.ts';
+// The app role's rate limiter (#403, §13): a workspace's buckets, in `workspace_rate_limit_hit`.
+export { hitWorkspaceRateLimit, WORKSPACE_RATE_LIMIT_LOCK } from './rate-limits.ts';
+export { workspaceRateLimitHit } from './schema/rate-limits.ts';
+// The AI usage log (#404, §09 Cost): one row per AI call, written by @lzp/ai's runner.
+export { recordAiUsage, type NewAiUsage } from './ai-usage.ts';
+export { aiUsage } from './schema/ai-usage.ts';
 // Jobs (§13, Q7): the queues and how a job sets its workspace live here; the handlers live in apps/worker.
 export {
   createJobs,
@@ -34,10 +60,30 @@ export {
   type OutboxEmail,
   type OutboxSkip,
 } from './jobs/email-outbox.ts';
+// The `asset` job's steps (#402): an upload processed or rejected, and marked when it looks like an earlier one.
+export {
+  ASSET_FINISH_LOCK,
+  assetProcessing,
+  DUPLICATE_MAX_BITS,
+  type AssetProcessing,
+  type AssetSkip,
+  type AssetToProcess,
+  type ProcessedFile,
+} from './jobs/asset-processing.ts';
+// The `ai` job's tagging of a picture (#405): only empty fields filled, a people answer only ever a yes.
+export {
+  assetTagging,
+  emptyOnly,
+  type AssetTagging,
+  type AssetToTag,
+  type TagFields,
+  type TagSkip,
+} from './asset-tagging.ts';
 export {
   checkPayload,
   JobPayloadError,
   queueNames,
+  shortestRetryWindowSeconds,
   type Payload,
   type QueueName,
 } from './jobs/queues.ts';

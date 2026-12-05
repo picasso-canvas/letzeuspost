@@ -232,6 +232,9 @@ importers:
       '@lzp/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@lzp/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@lzp/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -263,6 +266,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@lzp/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@lzp/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -275,6 +281,9 @@ importers:
       '@lzp/email':
         specifier: workspace:*
         version: link:../../packages/email
+      '@lzp/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       nodemailer:
         specifier: 10.3.1
         version: 10.3.1
@@ -292,7 +301,11 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  packages/ai: {}
+  packages/ai:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/auth:
     dependencies:
@@ -419,6 +432,12 @@ importers:
       '@lzp/db':
         specifier: workspace:*
         version: link:../db
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@26.6.6)
 
   packages/ui:
     dependencies:
