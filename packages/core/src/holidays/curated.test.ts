@@ -2,17 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { CURATED_LISTS, curatedDays, loadCuratedList, parseCuratedList } from './curated.ts';
 
 /** A list file as the loader reads it, small enough to break one field at a time. */
-const file = () => ({
-  list: 'bd',
-  country: 'BD',
-  title: 'Bangladesh observances',
-  sources: ['https://cabinet.gov.bd'],
-  licence: 'Names and dates only: facts.',
-  days: [
+function file() {
+  const days: { id: string; name: string; nameBn?: string; on: object }[] = [
     { id: 'victory-day', name: 'Victory Day', nameBn: 'বিজয় দিবস', on: { monthDay: '12-16' } },
     { id: 'mothers-day', name: "Mother's Day", on: { month: 5, weekday: 'sunday', nth: 2 } },
-  ],
-});
+  ];
+  return {
+    list: 'bd',
+    country: 'BD',
+    title: 'Bangladesh observances',
+    sources: ['https://cabinet.gov.bd'],
+    licence: 'Names and dates only: facts.',
+    days,
+  };
+}
 
 const dates = (list: ReturnType<typeof loadCuratedList>, from: string, to: string, id: string) =>
   curatedDays(list, { from, to })
