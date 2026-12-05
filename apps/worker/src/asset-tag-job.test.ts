@@ -2,7 +2,7 @@
 // and 8), on the mock provider, with the bucket and the asset row in memory. The row in memory is filled as packages/db's
 // store fills it (its `emptyOnly`: each field only while it is still empty, a people answer only as a yes), so the
 // agency's own description, tags or people answer are never overwritten, the model's "no people" never lifts the
-// consent gate, and a rerun calls no model. asset-tag-job.int.test.ts runs it on the real store and bucket.
+// consent gate, and a rerun calls no model. tests/journeys/brand-ai.int.test.ts runs it on the real store and bucket.
 import { randomUUIDv7 } from 'node:crypto';
 import { createRunner, mockProvider, type AiFixture, type AiScope, type UsageRow } from '@lzp/ai';
 import {
