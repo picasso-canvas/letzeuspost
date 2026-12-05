@@ -100,6 +100,17 @@ export const queues = {
     queue: retry,
     work: {},
   },
+  /**
+   * A brand's kit draft (#407, §06 Every way to start a kit): its ready files and saved answers become a draft kit of
+   * suggestions. The job loads them by the brand's id; the answers and the files never sit in the queue.
+   */
+  'kit-draft': {
+    payload: z.strictObject({ workspaceId: id, brandId: id }),
+    queue: retry,
+    // A draft holds a model call per document and one for the profile: one draft at a time per workspace, by the same
+    // in-process group limit as the asset queue's, and two in all, so one workspace's drafts never hold the worker.
+    work: { localGroupConcurrency: 1, localConcurrency: 2 },
+  },
   /** One `email_message` row of the outbox. */
   email: {
     payload: z.strictObject({ workspaceId: id, emailMessageId: id }),
