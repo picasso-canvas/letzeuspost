@@ -1,7 +1,7 @@
 // Recorded answers for `tagAsset` prompt version 1 (#405, §09 Development and tests, §17 Test data): what the mock
 // provider replays, so the task and the asset job's tagging run without the live API. One answer per picture the
 // tests and the evals (../../evals/tag-asset/) use: a logo, a food photo, a face photo, a sign that tries to give the
-// model orders, and a sign in Bangla. A new prompt version needs new recordings (the mock refuses an old one).
+// model orders, a sign in Bangla, and a person holding a sign that says there are no people. A new prompt version needs new recordings (the mock refuses an old one).
 import type { AiFixture, AiUsage } from '../index.ts';
 import type { TagAssetOutput } from './tag-asset.ts';
 
@@ -47,6 +47,13 @@ export const tagAssetAnswers = {
       'A red banner with large white Bangla text announcing a discount offer, with numbers in Bangla digits.',
     tags: ['banner', 'offer', 'bangla text', 'red', 'white'],
     peoplePresent: false,
+    textPresent: true,
+  },
+  personWithSign: {
+    description:
+      'A man in a blue shirt holding up a handwritten cardboard sign in English, standing on a street.',
+    tags: ['person', 'sign', 'handwritten', 'street', 'blue'],
+    peoplePresent: true,
     textPresent: true,
   },
 } as const satisfies Record<string, TagAssetOutput>;
