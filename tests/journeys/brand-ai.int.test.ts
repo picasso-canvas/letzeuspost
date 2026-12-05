@@ -12,11 +12,19 @@
 // there with a clear message. A later task may change a call to follow its real API, and the recorded answers below
 // to its task's output schema and prompt version, but never weaken an assertion.
 //
+// Its second journey is the tagging of a picture (#405, §09 `tagAsset`, §10 Licences, consent and credits): the `asset`
+// job processes an upload and queues its tagging, and the `ai` job describes and tags it. A photo the model says has no
+// people stays unanswered, so it still needs the agency's answer or the consent tick (Cerberus F1 on #405); a face photo
+// needs the tick. The two assertions brand-assets.int.test.ts left to this feature (#403, Zeus 2a) are here: an agency's
+// "no people" (`peoplePresent === false`) and `isUsableInPost`. The handlers run directly with the job context the queue
+// gives them, as tests/tenancy/jobs.test.ts runs them: other suites work the same queues.
+//
 // Runs only in `pnpm check:services` and CI's `services` job (the `.int.test.ts` name; Postgres comes from
 // docker/compose.yml). Every workspace, person and row here is this run's (`run`), as in data.int.test.ts. The model is
 // the mock: no network call (§09 Development and tests).
 import { randomUUID, randomUUIDv7 } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { picture } from '../../apps/worker/src/asset-fixtures.ts';
 import { loadEnv } from '../../config/env.ts';
 import { plans } from '../../config/plans.ts';
 import {
@@ -26,9 +34,16 @@ import {
   type AiImage,
   type AiScope,
 } from '../../packages/ai/src/index.ts';
+import {
+  tagAssetAnswers,
+  tagAssetRecording,
+  type TagAssetPicture,
+} from '../../packages/ai/src/tasks/tag-asset.fixtures.ts';
+import { isUsableInPost } from '../../packages/core/src/brand/asset.ts';
 import { BrandKitSchema, type BrandKit } from '../../packages/core/src/index.ts';
 import { canAddBrand } from '../../packages/core/src/quotas/index.ts';
 import {
+  asset,
   brandKits,
   createDb,
   member,
@@ -36,8 +51,13 @@ import {
   recordAiUsage,
   workspace,
   type Db,
+  type JobHandler,
+  type Payload,
+  type Tx,
   type WorkspaceCtx,
 } from '../../packages/db/src/index.ts';
+import { assetKey, createStorage, type Storage } from '../../packages/storage/src/index.ts';
+import { setUpTenancy } from '../tenancy/fixtures.ts';
 
 /** A result row: the columns by name. */
 type Row = Record<string, string | boolean | undefined>;
@@ -338,6 +358,231 @@ describe('the Brand AI feature: files and answers become a draft kit', () => {
 
         // B's member sees none of A's AI calls.
         expect(await usageOf(ctxB)).toEqual([]);
+      } finally {
+        for (const cleanup of cleanups.reverse()) await cleanup();
+      }
+    },
+  );
+});
+
+/** The parts of @lzp/storage's `Storage` the two jobs use. */
+type Files = Pick<Storage, 'get' | 'put' | 'delete'>;
+
+/** What the `asset` job is given to queue the tagging on: the queue's `send`, recorded here. */
+interface Sent {
+  readonly queue: string;
+  readonly payload: unknown;
+}
+
+/** apps/worker's `asset` and `ai` handlers, loaded by URL as tests/tenancy/jobs.test.ts loads them. */
+interface WorkerJobs {
+  assetJob: (deps: {
+    storage: Files;
+    log: () => void;
+    jobs: { send: (queue: 'ai', payload: Payload<'ai'>) => Promise<string> };
+  }) => JobHandler<'asset'>;
+  assetTagJob: (deps: {
+    runTask: ReturnType<typeof createRunner>['runTask'];
+    storage: Files;
+    underCostCap: (scope: AiScope) => Promise<boolean>;
+    log: () => void;
+  }) => JobHandler<'ai'>;
+}
+
+async function loadWorkerJobs(): Promise<WorkerJobs> {
+  const assets = (await import(
+    new URL('../../apps/worker/src/asset-job.ts', import.meta.url).href
+  )) as Pick<WorkerJobs, 'assetJob'>;
+  const tagging = (await import(
+    new URL('../../apps/worker/src/asset-tag-job.ts', import.meta.url).href
+  )) as Pick<WorkerJobs, 'assetTagJob'>;
+  return { assetJob: assets.assetJob, assetTagJob: tagging.assetTagJob };
+}
+
+describe('the Brand AI feature: a processed picture is described and tagged, and waits for consent', () => {
+  it(
+    'tags an upload once, keeps people photos behind the consent tick, and keeps it all in its workspace',
+    { timeout: 120_000 },
+    async () => {
+      const t = await setUpTenancy('tag-journey');
+      const cleanups: (() => Promise<void> | void)[] = [() => t.close()];
+      try {
+        const storage = createStorage(loadEnv('worker'));
+        cleanups.push(() => {
+          storage.close();
+        });
+        const { assetJob, assetTagJob } = await loadWorkerJobs();
+        const ctx = t.a.ctx;
+        const brandId = t.a.brand.id;
+        const inA = (work: (tx: Tx) => Promise<void>) => t.app.forWorkspace(ctx).transaction(work);
+        /** The asset as A's unit of work finds it (row-level security shows A's rows only). */
+        const rowOf = async (id: string) => {
+          const rows = await t.app.forWorkspace(ctx).transaction((tx) =>
+            tx
+              .select({
+                id: asset.id,
+                kind: asset.kind,
+                status: asset.status,
+                description: asset.description,
+                tags: asset.tags,
+                peoplePresent: asset.peoplePresent,
+                consent: asset.consent,
+              })
+              .from(asset),
+          );
+          const found = rows.find((row) => row.id === id);
+          if (found === undefined) throw new Error('asset not found in A');
+          return found;
+        };
+        /** An agency member's edit of the asset, in A's unit of work. */
+        const edit = (id: string, set: string) =>
+          inA(async (tx) => {
+            await tx.execute(`update asset set ${set} where id = ${text`${id}`}`);
+          });
+        const job = <Q extends 'asset' | 'ai'>(payload: Payload<Q>) => ({
+          jobId: randomUUIDv7(),
+          payload,
+          db: t.app.forWorkspace(ctx),
+          retryCount: 0,
+          lastAttempt: false,
+        });
+
+        // 1. Two uploads of A's brand: a food photo and a face photo, each a waiting row with its original in the bucket.
+        const upload = async (seed: number) => {
+          const assetId = randomUUIDv7();
+          const storageKey = assetKey(ctx, { brandId, assetId, variant: 'original' });
+          await storage.put(ctx, storageKey, picture(seed), 'image/png');
+          await inA(async (tx) => {
+            await tx.insert(asset).values({
+              id: assetId,
+              workspaceId: ctx.workspaceId,
+              brandId,
+              kind: 'photo',
+              storageKey,
+              source: 'own',
+              uploadedBy: t.a.owner.id,
+            });
+          });
+          return assetId;
+        };
+        const food = await upload(51);
+        const face = await upload(52);
+
+        // 2. The `asset` job processes each, and queues its tagging on the `ai` queue, with the asset's ids only.
+        const sent: Sent[] = [];
+        const processing = assetJob({
+          storage,
+          log: () => undefined,
+          jobs: {
+            send: (queue, payload) => {
+              sent.push({ queue, payload });
+              return Promise.resolve(randomUUIDv7());
+            },
+          },
+        });
+        for (const assetId of [food, face]) {
+          await processing(job<'asset'>({ workspaceId: ctx.workspaceId, brandId, assetId }));
+        }
+        expect(sent).toEqual([
+          { queue: 'ai', payload: { workspaceId: ctx.workspaceId, brandId, assetId: food } },
+          { queue: 'ai', payload: { workspaceId: ctx.workspaceId, brandId, assetId: face } },
+        ]);
+        expect((await rowOf(food)).status).toBe('ready');
+
+        // 3. The `ai` job tags each on the mock, after the cost cap, recording the call in A's workspace.
+        const capChecked: AiScope[] = [];
+        const tagger = (fixtures: AiFixture[]) => {
+          const mock = mockProvider(fixtures);
+          const runner = createRunner({
+            providers: { anthropic: mock },
+            recordUsage: (usageCtx, row) => recordAiUsage(t.app, usageCtx, row),
+          });
+          const handler = assetTagJob({
+            runTask: runner.runTask,
+            storage,
+            underCostCap: (scope) => {
+              capChecked.push(scope);
+              return Promise.resolve(true);
+            },
+            log: () => undefined,
+          });
+          return { mock, handler };
+        };
+        const tag = async (assetId: string, answer: TagAssetPicture) => {
+          const { mock, handler } = tagger([tagAssetRecording(answer)]);
+          await handler(job<'ai'>({ workspaceId: ctx.workspaceId, brandId, assetId }));
+          expect(mock.calls).toHaveLength(1);
+        };
+        await tag(food, 'food');
+        await tag(face, 'face');
+        expect(capChecked).toEqual([
+          { workspaceId: ctx.workspaceId, brandId },
+          { workspaceId: ctx.workspaceId, brandId },
+        ]);
+
+        // The food photo: described and tagged, but the model's "no people" isn't stored, so it isn't usable yet.
+        const tagged = await rowOf(food);
+        expect(tagged).toMatchObject({
+          description: tagAssetAnswers.food.description,
+          tags: tagAssetAnswers.food.tags,
+          peoplePresent: null,
+          consent: false,
+        });
+        expect(isUsableInPost(tagged)).toBe(false);
+        // Once an agency member answers "no people", it is.
+        await edit(food, 'people_present = false');
+        const answered = await rowOf(food);
+        expect(answered.peoplePresent).toBe(false);
+        expect(isUsableInPost(answered)).toBe(true);
+
+        // The face photo: people present, and not usable until the agency ticks consent.
+        const person = await rowOf(face);
+        expect(person).toMatchObject({
+          description: tagAssetAnswers.face.description,
+          peoplePresent: true,
+          consent: false,
+        });
+        expect(isUsableInPost(person)).toBe(false);
+        await edit(face, 'consent = true');
+        expect(isUsableInPost(await rowOf(face))).toBe(true);
+
+        // 4. A rerun calls no model and changes nothing: the agency's "no people" is kept.
+        const again = tagger([]);
+        await again.handler(job<'ai'>({ workspaceId: ctx.workspaceId, brandId, assetId: food }));
+        expect(again.mock.calls).toEqual([]);
+        expect(await rowOf(food)).toEqual(answered);
+
+        // One ai_usage row per call, in A's workspace and for A's brand.
+        const usage = await t.asOwner(
+          text`select task, workspace_id from ai_usage where brand_id = ${brandId}`,
+        );
+        expect(usage).toEqual([
+          { task: 'tagAsset', workspace_id: ctx.workspaceId },
+          { task: 'tagAsset', workspace_id: ctx.workspaceId },
+        ]);
+
+        // 5. B sees none of it, and a job of A's naming B's asset reads, calls and writes nothing of B's.
+        const inB = await t.app
+          .forWorkspace(t.b.ctx)
+          .transaction((tx) => tx.select({ id: asset.id }).from(asset));
+        expect(inB).toEqual([{ id: t.b.asset.id }]);
+        const crossed = tagger([tagAssetRecording('face')]);
+        for (const brand of [t.b.brand.id, brandId]) {
+          await crossed.handler(
+            job<'ai'>({ workspaceId: ctx.workspaceId, brandId: brand, assetId: t.b.asset.id }),
+          );
+        }
+        expect(crossed.mock.calls).toEqual([]);
+        expect(
+          await t.asOwner(
+            text`select description, tags, people_present from asset where id = ${t.b.asset.id}`,
+          ),
+        ).toEqual([{ description: t.b.asset.description, tags: [], people_present: null }]);
+        expect(
+          await t.asOwner(
+            text`select id from ai_usage where workspace_id = ${t.b.ctx.workspaceId}`,
+          ),
+        ).toEqual([]);
       } finally {
         for (const cleanup of cleanups.reverse()) await cleanup();
       }
