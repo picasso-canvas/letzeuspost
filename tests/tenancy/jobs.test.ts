@@ -244,8 +244,6 @@ tenancy('queue kit-draft', () => {
   });
   it('runs a job of A’s naming B’s brand in A, where none of B’s rows can be read or changed', () =>
     expectRunsInA('kit-draft'));
-  it('has the kit draft handler call no model, check no cap, read no file and write no draft for B’s brand in a job of A’s, on any try', () =>
-    expectKitDraftStaysInA());
 });
 
 it('the queues tried above are every queue packages/db has', () => {
@@ -564,6 +562,11 @@ describe('the worker’s handlers', () => {
         );
       }
     });
+  });
+
+  tenancy('job kit-draft', () => {
+    it('calls no model, checks no cap, reads no file and writes no draft for B’s brand in a job of A’s, on any try', () =>
+      expectKitDraftStaysInA());
   });
 });
 
