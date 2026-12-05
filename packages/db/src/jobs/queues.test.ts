@@ -15,7 +15,7 @@ const workspaceId = randomUUIDv7();
 const emailMessageId = randomUUIDv7();
 
 describe('the queues (§13 Jobs)', () => {
-  it("declares §13's five queues, the account emails' queue (#77) and the asset library's (#400)", () => {
+  it("declares §13's five queues, the account emails' queue (#77), the asset library's (#400) and the kit draft's (#407)", () => {
     expect([...queueNames].sort()).toEqual([
       'account-email',
       'ai',
@@ -23,8 +23,39 @@ describe('the queues (§13 Jobs)', () => {
       'email',
       'export',
       'fetch',
+      'kit-draft',
       'render',
     ]);
+  });
+
+  describe('a brand’s kit draft (#407, §06 Every way to start a kit)', () => {
+    const ids = { workspaceId, brandId: randomUUIDv7() };
+
+    it('takes the workspace and the brand, by id, and runs in the workspace', () => {
+      expect(checkPayload('kit-draft', ids)).toEqual(ids);
+      expect(workspaceQueueNames).toContain('kit-draft');
+    });
+
+    it.each([
+      ['the answers', { answers: { sells: 'Tea and snacks' } }],
+      ['an asset', { assetId: randomUUIDv7() }],
+      ['a file name', { name: 'menu.pdf' }],
+      ['a Bangla tone word', { toneWords: ['উষ্ণ'] }],
+    ])('refuses a payload carrying %s', (_, extra) => {
+      expect(() => checkPayload('kit-draft', { ...ids, ...extra })).toThrow(JobPayloadError);
+    });
+
+    it.each([
+      ['no brand', { workspaceId }],
+      ['no workspace', { brandId: ids.brandId }],
+      ['text in an id', { ...ids, brandId: 'Golpo Café' }],
+    ])('refuses a payload with %s', (_, payload) => {
+      expect(() => checkPayload('kit-draft', payload)).toThrow(JobPayloadError);
+    });
+
+    it('drafts one kit at a time per workspace: each draft holds a model call or two', () => {
+      expect(queues['kit-draft'].work).toMatchObject({ localGroupConcurrency: 1 });
+    });
   });
 
   describe('an uploaded asset’s processing (#400, §13 File storage)', () => {
