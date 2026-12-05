@@ -89,6 +89,7 @@ describe('isAllowedExpression', () => {
     'PostgreSQL',
     'OFL-1.1',
     'BlueOak-1.0.0',
+    'Unlicense',
     '(MIT OR GPL-3.0)',
     '(MIT AND ISC)',
     'Apache-2.0 WITH LLVM-exception',
@@ -190,6 +191,11 @@ describe('checkLicences', () => {
 
   it('allows BlueOak-1.0.0 in production dependencies too', () => {
     const all = list([pkg('minimatch', 'BlueOak-1.0.0')]);
+    expect(checkLicences(all, all)).toEqual([]);
+  });
+
+  it('allows Unlicense in production dependencies too (Zeus, 2026-12-05: fast-sha256, through the Anthropic SDK)', () => {
+    const all = list([pkg('fast-sha256', 'Unlicense')]);
     expect(checkLicences(all, all)).toEqual([]);
   });
 
