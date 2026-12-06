@@ -90,12 +90,14 @@ export class AiProviderError extends Error {
 /**
  * A final refusal (§22 Controls 6): the model declined, and so did the fallback the provider asked for. Its message is
  * a plain reason the post can be marked failed with; `category` is the provider's policy category, when it gives one.
+ * `usage` is left out when the provider can't price it (a fallback model with no price ran), so nothing is recorded
+ * at a cost that could be too low.
  */
 export class AiRefusalError extends AiProviderError {
   override readonly name = 'AiRefusalError';
   readonly category: string | null;
 
-  constructor(message: string, options: { usage: AiUsage; category: string | null }) {
+  constructor(message: string, options: { usage: AiUsage | undefined; category: string | null }) {
     super(message, { usage: options.usage });
     this.category = options.category;
   }

@@ -6,8 +6,8 @@ import { ImageRefSchema } from '../../core/src/index.ts';
 import { anthropicProvider, LIVE_AI_FLAG } from './anthropic-provider.ts';
 import { AiProviderError, AiRefusalError, type AiRequest } from './provider.ts';
 import { AiOutputError, createRunner, type TaskDefinition } from './runner.ts';
-import { brandProfile } from './tasks/brand-profile.ts';
-import { extractSource } from './tasks/extract-source.ts';
+import { brandProfileTask } from './tasks/brand-profile.ts';
+import { extractSourceTask } from './tasks/extract-source.ts';
 import { tagAsset } from './tasks/tag-asset.ts';
 
 const API_KEY = 'sk-ant-test-not-a-real-key';
@@ -131,7 +131,7 @@ describe('anthropicProvider: the request', () => {
     await provider.complete(request({ effort: 'medium' }));
     const { url, headers, body } = onlyCall(sent);
 
-    expect(url).toBe('https://api.anthropic.com/v1/messages?beta=true');
+    expect(url).toBe('https://api.anthropic.com/v1/messages');
     expect(body['model']).toBe('claude-opus-5-5');
     // Opus 5.5's thinking can't be turned off: the effort is what's set, never a thinking budget.
     expect(body['thinking']).toBeUndefined();
@@ -141,7 +141,7 @@ describe('anthropicProvider: the request', () => {
         type: 'json_schema',
         schema: expect.objectContaining({
           type: 'object',
-          properties: expect.objectContaining({ asset: expect.any(Object) }),
+          properties: expect.objectContaining({ asset: expect.any(Object) as unknown }) as unknown,
         }) as unknown,
       },
     });
@@ -198,24 +198,42 @@ describe('anthropicProvider: the request', () => {
     ]);
   });
 
-  it('sends the key only as the x-api-key header, and to Anthropic even when ANTHROPIC_BASE_URL says otherwise', async () => {
+  it('sends the key only in the authorization header, and to Anthropic even when ANTHROPIC_BASE_URL says otherwise', async () => {
     vi.stubEnv('ANTHROPIC_BASE_URL', 'https://attacker.example');
     const { provider, sent } = providerOn(message());
     await provider.complete(request());
     const { url, headers, body } = onlyCall(sent);
     expect(url.startsWith('https://api.anthropic.com/')).toBe(true);
-    expect(headers.get('x-api-key')).toBe(API_KEY);
-    expect(headers.get('authorization')).toBeNull();
+    // SDK 1.16.0 sends an API key as a bearer token.
+    expect(headers.get('authorization')).toBe(`Bearer ${API_KEY}`);
+    expect(headers.get('x-api-key')).toBeNull();
     expect(JSON.stringify(body)).not.toContain(API_KEY);
   });
 
   it('turns each task’s own output schema into the structured output format', async () => {
-    for (const task of [tagAsset, extractSource, brandProfile]) {
+    for (const task of [tagAsset, extractSourceTask, brandProfileTask]) {
       const { provider, sent } = providerOn(message());
       await provider.complete(request({ task: task.name, output: task.output }));
       const format = (onlyCall(sent).body['output_config'] as { format: unknown }).format;
-      expect(format, task.name).toMatchObject({ type: 'json_schema', schema: expect.any(Object) });
+      expect(format, task.name).toMatchObject({
+        type: 'json_schema',
+        schema: { type: 'object', properties: expect.any(Object) as unknown },
+      });
     }
+  });
+
+  it('sends a tuple (an image crop) as an array of its item types; the runner’s schema check keeps its length', async () => {
+    const { provider, sent } = providerOn(message());
+    await provider.complete(request());
+    const { format } = onlyCall(sent).body['output_config'] as {
+      format: { schema: { properties: Record<string, unknown> } };
+    };
+    const integer = expect.objectContaining({ type: 'integer' }) as unknown;
+    expect(format.schema.properties['crop']).toMatchObject({
+      type: 'array',
+      items: { anyOf: [integer, integer, integer, integer] },
+    });
+    expect(JSON.stringify(format.schema)).not.toContain('prefixItems');
   });
 
   it('refuses an output schema that isn’t zod, before any call', async () => {
@@ -291,6 +309,29 @@ describe('anthropicProvider: the answer', () => {
     });
   });
 
+  it('keeps a final refusal typed when a fallback model declined too, but gives no usage it can’t price', async () => {
+    const { provider } = providerOn(
+      message({
+        content: [],
+        stopReason: 'refusal',
+        stopDetails: { type: 'refusal', category: null, explanation: null },
+        usage: apiUsage({
+          iterations: [
+            { type: 'message', model: 'claude-opus-5-5' },
+            { type: 'message', model: 'claude-other-1' },
+          ],
+        }),
+      }),
+    );
+    const refusal = provider.complete(request());
+    await expect(refusal).rejects.toBeInstanceOf(AiRefusalError);
+    await expect(refusal).rejects.toMatchObject({
+      message: 'pickImages: the model declined to answer, and so did its fallback',
+      category: null,
+      usage: undefined,
+    });
+  });
+
   it('rejects an answer cut off at the token limit, with its usage', async () => {
     const { provider } = providerOn(
       message({ content: [{ type: 'text', text: '{"asset": "gol' }], stopReason: 'max_tokens' }),
@@ -331,6 +372,16 @@ describe('anthropicProvider: the answer', () => {
       'an answer from a fallback model',
       apiUsage({ iterations: [{ type: 'message' }, { type: 'fallback_message', model: 'x' }] }),
       'pickImages: a fallback model answered, and its tokens have no price in config/models.ts',
+    ],
+    [
+      'tokens from a fallback model that declined',
+      apiUsage({
+        iterations: [
+          { type: 'message', model: 'claude-opus-5-5' },
+          { type: 'message', model: 'claude-other-1' },
+        ],
+      }),
+      'pickImages: claude-other-1 ran as a fallback, and its tokens have no price in config/models.ts',
     ],
   ])('refuses an answer with %s, which it can’t price', async (_, usage, reason) => {
     const { provider } = providerOn(message({ usage }));

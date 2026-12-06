@@ -7,11 +7,12 @@
 // 3. the output is checked with the task's zod schema; a schema failure is retried once, then the task fails with a
 //    plain reason (§09);
 // 4. every call that reached the model is recorded as one ai_usage row: task, model, prompt version, tokens, cost in
-//    micro-dollars, workspace and brand (§09 Cost, §13).
+//    micro-dollars, workspace and brand (§09 Cost, §13); tokens written to the prompt cache are priced only when the
+//    model has a `cacheWrite` price, and refused otherwise (#420).
 //
 // A provider error (a refused call, a missing recording on the mock) isn't retried here: it fails the task, and the
 // job that ran it decides about retrying (§16). If the model ran before the error, its usage is recorded first.
-import { models, prices, type AiTask } from '../../../config/models.ts';
+import { models, prices, type AiTask, type ModelPrice } from '../../../config/models.ts';
 import {
   AiProviderError,
   type AiImage,
@@ -161,8 +162,8 @@ const isCount = (value: number) => Number.isSafeInteger(value) && value >= 0;
  * integer arithmetic, with no float error to round up into an extra micro-dollar.
  *
  * It fails closed with an `AiUsageError`, and the call goes unrecorded, rather than write a cost that could be too
- * low: on counts that aren't whole numbers (only a broken provider sends them), and on any token written to the
- * prompt cache, which costs more than plain input and has no price in config/models.ts yet.
+ * low: on counts that aren't whole numbers (only a broken provider sends them), and on tokens written to the prompt
+ * cache for a model with no `cacheWrite` price in config/models.ts (a write costs more than plain input, #420).
  */
 function costMicroUsd(model: keyof typeof prices, usage: AiUsage): number {
   const { inputTokens, outputTokens, cachedTokens, cacheWriteTokens } = usage;
@@ -171,17 +172,18 @@ function costMicroUsd(model: keyof typeof prices, usage: AiUsage): number {
       `${model}: the provider reported token counts that are not whole numbers`,
     );
   }
-  if (cacheWriteTokens > 0) {
+  const price: ModelPrice = prices[model];
+  if (cacheWriteTokens > 0 && price.cacheWrite === undefined) {
     throw new AiUsageError(
       `${model}: ${String(cacheWriteTokens)} tokens written to the prompt cache have no price in config/models.ts`,
     );
   }
-  const price = prices[model];
   const perThousand = (usdPerMillion: number) => Math.round(usdPerMillion * 1000);
   const thousandths =
     inputTokens * perThousand(price.input) +
     outputTokens * perThousand(price.output) +
-    cachedTokens * perThousand(price.cacheRead);
+    cachedTokens * perThousand(price.cacheRead) +
+    cacheWriteTokens * perThousand(price.cacheWrite ?? 0);
   if (!Number.isSafeInteger(thousandths)) {
     throw new AiUsageError(`${model}: the call's cost is too large`);
   }
@@ -193,6 +195,10 @@ export function createRunner({ providers, recordUsage }: RunnerOptions) {
   async function runTask<Output>(task: TaskDefinition<Output>, input: TaskInput): Promise<Output> {
     const scope = checkedScope(input.scope);
     const config = models[task.name];
+    const webSearch = input.webSearch === true;
+    if (webSearch && !('webSearch' in config)) {
+      throw new Error(`${task.name}: web search is not allowed for this task in config/models.ts`);
+    }
     const images = input.images ?? [];
     const request: AiRequest = {
       task: task.name,
@@ -203,7 +209,7 @@ export function createRunner({ providers, recordUsage }: RunnerOptions) {
       data: dataBlocks(input.data ?? [], images),
       images: images.map(({ image }) => image),
       output: task.output,
-      webSearch: false,
+      webSearch,
     };
     const provider = providers[config.provider];
     const record = (usage: AiUsage) =>

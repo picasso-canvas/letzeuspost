@@ -37,6 +37,19 @@ const modelId = z
 
 const usdPerMillionTokens = z.number().nonnegative();
 
+/**
+ * A model's prices. `cacheWrite` is the 5-minute prompt-cache write (#420, Decision 2), the only cache the provider
+ * asks for; a model without it has every call that writes to the cache refused, not recorded as free.
+ */
+const modelPriceSchema = z.strictObject({
+  input: usdPerMillionTokens,
+  output: usdPerMillionTokens,
+  cacheRead: usdPerMillionTokens,
+  cacheWrite: usdPerMillionTokens.optional(),
+});
+
+export type ModelPrice = z.infer<typeof modelPriceSchema>;
+
 export const modelConfigSchema = z
   .strictObject({
     models: z.record(
@@ -49,14 +62,7 @@ export const modelConfigSchema = z
         webSearch: z.literal('fact-layouts').optional(),
       }),
     ),
-    prices: z.record(
-      modelId,
-      z.strictObject({
-        input: usdPerMillionTokens,
-        output: usdPerMillionTokens,
-        cacheRead: usdPerMillionTokens,
-      }),
-    ),
+    prices: z.record(modelId, modelPriceSchema),
   })
   .refine(
     ({ models, prices }) =>
