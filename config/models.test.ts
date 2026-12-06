@@ -22,7 +22,9 @@ const section09Models = {
 };
 
 // USD per million tokens, checked 2026-11-06 (§09).
-const section09Prices = { 'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 } };
+const section09Prices = {
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+};
 
 const valid = () => ({
   models: structuredClone(section09Models),
