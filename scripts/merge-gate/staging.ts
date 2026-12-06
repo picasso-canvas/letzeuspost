@@ -1,5 +1,5 @@
 import { parseRawDiff, shipRefusals, type RawChange } from '../lib/protected.ts';
-import { readMergeLog } from './reviews.ts';
+import { logMerge, readMergeLog, STATE_DIR } from './reviews.ts';
 
 /** A command runner: stdout on success, a thrown error (with `stderr`) on failure. */
 export type Run = (cmd: string, args: string[]) => string;
@@ -97,7 +97,8 @@ export interface SyncResult {
 
 /**
  * Merges main into staging on GitHub (never the other way outside a batch PR), so builders always start from main's
- * harness. A conflict is reported for Athena to settle; dispatch refuses until staging contains main again.
+ * harness. Safe to call any time: GitHub answers 204 when staging already holds main. A conflict is reported for Athena
+ * to settle; dispatch refuses until staging contains main again.
  */
 export function syncStaging(run: Run, repo: string): SyncResult {
   try {
@@ -134,6 +135,55 @@ export function syncStaging(run: Run, repo: string): SyncResult {
   }
 }
 
+/**
+ * {@link syncStaging}, with the gate's log line written either way (a sync commit not in the log is one the gate didn't
+ * make, and the batch and the audit refuse it). Staging is synced on demand, not after every merge into main (#446):
+ * dispatch and `batch.ts --open` call this; the caller prints the message.
+ */
+export function syncStagingAndLog(run: Run, repo: string, stateDir = STATE_DIR): SyncResult {
+  const result = syncStaging(run, repo);
+  logMerge({ at: new Date().toISOString(), ...result.entry }, stateDir);
+  return result;
+}
+
+/**
+ * When the gate merges main into staging (#446, Cerberus F1): before it judges a builder PR into staging, so that when
+ * main moved the PR is behind staging and has to update, and CI reruns with main's current checks; after a batch, as a
+ * fast-forward. Never after a harness merge: dispatch and `batch.ts --open` sync when they run.
+ */
+export function stagingSyncStep(
+  kind: 'staging' | 'batch' | 'main' | null,
+): 'before' | 'after' | null {
+  if (kind === 'staging') return 'before';
+  return kind === 'batch' ? 'after' : null;
+}
+
+/**
+ * Whether the gate syncs staging before it judges this PR (Cerberus F1 on #447): only a builder PR into staging, and
+ * only while the gate would go on to judge it, so a frozen gate, a closed or a draft PR never makes it write to GitHub.
+ */
+export function syncsBeforeJudging(
+  facts: { paused: string | null; state: string; isDraft: boolean },
+  kind: 'staging' | 'batch' | 'main' | null,
+): boolean {
+  return (
+    stagingSyncStep(kind) === 'before' &&
+    facts.paused?.trim().toLowerCase() === 'false' &&
+    facts.state === 'OPEN' &&
+    !facts.isDraft
+  );
+}
+
+/** Runs a sync and says what happened; `ok` is false when staging doesn't hold main, so the step needing it must stop. */
+export function syncFirst(
+  sync: () => SyncResult,
+  say: { log: (message: string) => void; error: (message: string) => void },
+): SyncResult {
+  const result = sync();
+  (result.ok ? say.log : say.error)(result.message);
+  return result;
+}
+
 /** The `git fetch` of staging dispatch, the batch and the weekly report all use. */
 const FETCH_STAGING = [
   '-c',
@@ -146,18 +196,50 @@ const FETCH_STAGING = [
 ];
 
 /**
- * Why dispatch must not start a builder from staging now, or null: staging must contain current main (main's harness,
- * not an old copy, loads in the builder's session), may differ from main only by gated builder work, and holds no
- * commit that didn't come through the gate. A direct push to staging could otherwise put a hook or an agent file in
- * every builder's session (the free plan has no branch rules).
+ * Why dispatch (or the gate, before it judges a builder PR) must not build on staging now, or null: staging must
+ * contain current main (main's harness, not an old copy, loads in the builder's session), may differ from main only by
+ * gated builder work, and holds no commit that didn't come through the gate. A direct push to staging could otherwise
+ * put a hook or an agent file in every builder's session (the free plan has no branch rules).
+ *
+ * `sync`, when given, merges main into staging. It runs only after the ungated-commit check, so no gate commit goes on
+ * top of a tampered staging, and the check runs again on the staging fetched after the sync, with the log read again
+ * (the sync's own commit is in it now), so a push that landed in between is seen too (Cerberus F2 on #447). With a
+ * `sync`, pass the log as a reader.
  */
-export function stagingRefusal(run: Run, log: readonly StagingLogEntry[]): string | null {
+export function stagingRefusal(
+  run: Run,
+  log: readonly StagingLogEntry[] | (() => readonly StagingLogEntry[]),
+  sync?: () => SyncResult,
+): string | null {
+  const readLog = typeof log === 'function' ? log : () => log;
+  const ungatedNow = (): string[] =>
+    ungatedStagingCommits(
+      run('git', ['log', '--first-parent', '--format=%H', 'origin/main..origin/staging'])
+        .split('\n')
+        .filter((line) => line !== ''),
+      readLog(),
+    );
+  const refuseUngated = (ungated: readonly string[]): string | null => {
+    const problems = stagingProblems([], ungated);
+    return problems.length > 0
+      ? `Refused: staging isn't safe to build on:\n- ${problems.join('\n- ')}`
+      : null;
+  };
   run('git', FETCH_STAGING);
+  const bypass = refuseUngated(ungatedNow());
+  if (bypass !== null) return bypass;
+  if (sync !== undefined) {
+    const synced = sync();
+    if (!synced.ok) return `Refused: ${synced.message}`;
+    run('git', FETCH_STAGING);
+  }
   try {
     run('git', ['merge-base', '--is-ancestor', 'origin/main', 'origin/staging']);
   } catch {
-    return "Refused: staging doesn't contain main (the merge gate merges main into staging after each merge into main; settle that first).";
+    return "Refused: staging doesn't contain main (dispatch merges main into staging before it looks; a sync that failed has to be settled first).";
   }
+  const lateBypass = sync === undefined ? null : refuseUngated(ungatedNow());
+  if (lateBypass !== null) return lateBypass;
   const problems = stagingProblems(
     parseRawDiff(
       run('git', [
@@ -170,12 +252,7 @@ export function stagingRefusal(run: Run, log: readonly StagingLogEntry[]): strin
         'origin/staging',
       ]),
     ),
-    ungatedStagingCommits(
-      run('git', ['log', '--first-parent', '--format=%H', 'origin/main..origin/staging'])
-        .split('\n')
-        .filter((line) => line !== ''),
-      log,
-    ),
+    [],
   );
   return problems.length > 0
     ? `Refused: staging isn't safe to build on:\n- ${problems.join('\n- ')}`

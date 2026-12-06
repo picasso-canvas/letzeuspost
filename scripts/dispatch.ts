@@ -38,7 +38,7 @@ import { readRegularFile } from './lib/safe-read.ts';
 import { stampPath } from '../.claude/hooks/lib/stamp.ts';
 import { REPO } from './merge-gate/collect.ts';
 import { STATE_DIR } from './merge-gate/reviews.ts';
-import { readStagingLog, stagingRefusal } from './merge-gate/staging.ts';
+import { readStagingLog, stagingRefusal, syncStagingAndLog } from './merge-gate/staging.ts';
 import { logBuilderCost } from './lib/cost.ts';
 import {
   BUILDERS_DIR,
@@ -550,9 +550,18 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // Builders work on staging (Zeus, 2026-11-07): it must contain current main and hold only gated work (staging.ts).
-  const stagingRefused = stagingRefusal(run, readStagingLog());
+  // The gate no longer merges main into staging after a harness merge (#446), so stagingRefusal does it, after it has
+  // checked staging for ungated commits (Cerberus F4) and before the rest of its checks. A dry run only looks, so on a
+  // staging that is behind main it reports that refusal.
+  const stagingRefused = stagingRefusal(
+    run,
+    readStagingLog,
+    args.dryRun ? undefined : () => syncStagingAndLog(run, REPO),
+  );
   if (stagingRefused !== null) {
     console.error(stagingRefused);
+    if (args.dryRun)
+      console.error('(a dry run does not sync staging with main; a real dispatch does.)');
     return 1;
   }
   // A review round: the branch must contain current staging and must not change any protected path (its .claude/
