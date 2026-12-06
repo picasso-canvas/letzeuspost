@@ -40,6 +40,9 @@ export { workspaceRateLimitHit } from './schema/rate-limits.ts';
 // The AI usage log (#404, §09 Cost): one row per AI call, written by @lzp/ai's runner.
 export { recordAiUsage, type NewAiUsage } from './ai-usage.ts';
 export { aiUsage } from './schema/ai-usage.ts';
+// The policy event log (#429, §22 Controls 9): one row per policy rule that fired, written by @lzp/ai's qc.
+export { recordPolicyEvent, type NewPolicyEvent } from './policy-event.ts';
+export { policyEvent, policyEventKinds, type PolicyEventKind } from './schema/policy-event.ts';
 // Jobs (§13, Q7): the queues and how a job sets its workspace live here; the handlers live in apps/worker.
 export {
   createJobs,

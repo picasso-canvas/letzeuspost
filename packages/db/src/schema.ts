@@ -8,3 +8,4 @@ export * from './schema/brands.ts';
 export * from './schema/assets.ts';
 export * from './schema/rate-limits.ts';
 export * from './schema/ai-usage.ts';
+export * from './schema/policy-event.ts';

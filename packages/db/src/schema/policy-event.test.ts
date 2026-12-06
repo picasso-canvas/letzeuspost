@@ -86,7 +86,10 @@ describe('the policy_event table', () => {
       `CREATE POLICY "workspace_scope" ON "policy_event" AS PERMISSIVE FOR ALL TO public USING (workspace_id = current_setting('app.workspace_id')::uuid) WITH CHECK (workspace_id = current_setting('app.workspace_id')::uuid);`,
     );
     // Nothing that exists is dropped, renamed, altered or rewritten.
-    expect(text).not.toMatch(/\b(DROP|RENAME|ALTER\s+COLUMN|UPDATE|DELETE\s+FROM|TRUNCATE)\b/i);
+    const statements = text.replace(/^--.*$/gm, '');
+    expect(statements).not.toMatch(
+      /\b(DROP|RENAME|ALTER\s+COLUMN|UPDATE\s+"|DELETE\s+FROM|TRUNCATE|INSERT\s+INTO)\b/i,
+    );
     expect(config.policies.map((policy) => policy.name)).toEqual(['workspace_scope']);
   });
 
