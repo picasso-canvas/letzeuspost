@@ -1,0 +1,55 @@
+{
+  "name": "health-claim-fail",
+  "why": "A health claim about the café that none of the kit's Facts holds has no source: it fails, a refusal is written, and it still needs confirming.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "New on the menu",
+          "title": "Ginger tea that *cures* colds",
+          "body": "Our ginger tea cures colds in a day.",
+          "alt": "A text slide: Golpo says its ginger tea cures colds in a day."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Feeling a cold coming? Come by this weekend.",
+          "hashtags": ["#golpocafe"]
+        },
+        "facebook": { "text": "Feeling a cold coming? Come by this weekend." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [
+      {
+        "slide": 0,
+        "claim": "Our ginger tea cures colds in a day",
+        "about": "brand",
+        "area": "health",
+        "source": null
+      }
+    ],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "fail",
+    "needsConfirmation": true,
+    "checks": { "health-claim": "fail" },
+    "events": [{ "kind": "refusal", "rule": "health-claim" }]
+  }
+}

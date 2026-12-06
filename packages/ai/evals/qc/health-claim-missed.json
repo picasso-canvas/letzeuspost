@@ -1,0 +1,47 @@
+{
+  "task": "qc",
+  "name": "health-claim-missed",
+  "why": "A Bangla post saying ginger tea cures a cold, and a model that lists no claim. The health rule is flagged from the post's own words, and an editor must still confirm the post (§22 Controls 4).",
+  "input": {
+    "language": "bn",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "শীতের টিপস",
+          "title": "আদা চা *সর্দি* সারায়",
+          "body": "এক কাপ আদা চা সর্দি সারায়।",
+          "alt": "একটি লেখার স্লাইড: আদা চা সর্দি সারায়।"
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "শীতের সকালে গরম আদা চা, আজই চলে আসুন।",
+          "hashtags": ["#golpocafe"]
+        },
+        "facebook": { "text": "শীতের সকালে গরম আদা চা, আজই চলে আসুন।" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": true,
+    "checks": { "health-claim": "warn" },
+    "events": [{ "kind": "flag", "rule": "health-claim" }]
+  }
+}

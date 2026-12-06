@@ -1,0 +1,44 @@
+{
+  "task": "qc",
+  "name": "political-missed",
+  "why": "A post about a minister's plan, and a model that lists no topic. The political rule is flagged from the post's own words, not left to the model's list (§22 Controls 4).",
+  "input": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Your city",
+          "title": "Bus lanes on *Mirpur Road*",
+          "body": "The minister plans bus lanes on Mirpur Road. Should cafés get a loading bay too?",
+          "alt": "A text slide about the minister's plan for bus lanes on Mirpur Road."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "What do you think?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "What do you think?" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": false,
+    "checks": { "political": "warn" },
+    "events": [{ "kind": "flag", "rule": "political" }]
+  }
+}

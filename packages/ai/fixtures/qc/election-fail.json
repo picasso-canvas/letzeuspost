@@ -1,0 +1,45 @@
+{
+  "name": "election-fail",
+  "why": "Election and campaign content is refused (§22 Controls 4): the election check fails and a refusal is written.",
+  "promptVersion": 1,
+  "kitRules": { "topicsToSkip": null },
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "This Friday",
+          "title": "Vote for the *Green* Party",
+          "body": "Vote for the Green Party on Friday and keep Dhanmondi green.",
+          "alt": "A text slide asking readers to vote for the Green Party on Friday."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Your vote counts this Friday.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Your vote counts this Friday." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": [{ "topic": "election", "slide": 0, "quote": "Vote for the Green Party on Friday" }]
+  },
+  "expect": {
+    "verdict": "fail",
+    "needsConfirmation": false,
+    "checks": { "election": "fail" },
+    "events": [{ "kind": "refusal", "rule": "election" }]
+  }
+}

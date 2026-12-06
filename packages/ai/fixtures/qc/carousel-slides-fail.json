@@ -1,0 +1,69 @@
+{
+  "name": "carousel-slides-fail",
+  "why": "The rendered slides, read by vision, show a list item cut off: the slides check fails; no policy rule fires, so no event.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "Pitha season",
+          "title": "Three *pitha* to try",
+          "alt": "A cover slide: three pitha to try this winter."
+        },
+        {
+          "layout": "list",
+          "title": "This winter at Golpo",
+          "items": ["Bhapa pitha", "Chitoi pitha", "Patishapta"],
+          "alt": "A list slide: bhapa pitha, chitoi pitha and patishapta."
+        },
+        {
+          "layout": "cta",
+          "mark": "logo",
+          "title": "Come by",
+          "body": "Pitha made on the spot.",
+          "cta": "Come by this weekend",
+          "alt": "A closing slide with the Golpo logo: come by this weekend."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Three pitha to try this winter.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Three pitha to try this winter." }
+      },
+      "sources": [],
+      "imageRequests": [null, null, null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      {
+        "check": "slides",
+        "verdict": "fail",
+        "notes": ["Slide 2: the last list item, \"Patishapta\", is cut off at the bottom edge"]
+      }
+    ],
+    "claims": [
+      {
+        "slide": 2,
+        "claim": "Pitha made on the spot",
+        "about": "brand",
+        "area": "general",
+        "source": "Pitha made on the spot"
+      }
+    ],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "fail",
+    "needsConfirmation": false,
+    "checks": { "slides": "fail" },
+    "events": []
+  }
+}

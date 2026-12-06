@@ -1,0 +1,45 @@
+{
+  "task": "qc",
+  "name": "unsourced-fact-missed",
+  "why": "A fact post with its source page, and a model that lists no claim at all. The page no claim rests on shows the model left the fact out: the unsourced-fact rule is flagged for a person (§09 Web search, §22 Controls 4).",
+  "input": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Did you know?",
+          "title": "After water, the world drinks *tea*",
+          "body": "After water, tea is the most consumed drink in the world.",
+          "source": "FAO",
+          "alt": "A text slide: after water, tea is the drink the world drinks most."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "What is in your cup today?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "What is in your cup today?" }
+      },
+      "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": false,
+    "checks": { "unsourced-fact": "warn" },
+    "events": [{ "kind": "flag", "rule": "unsourced-fact" }]
+  }
+}

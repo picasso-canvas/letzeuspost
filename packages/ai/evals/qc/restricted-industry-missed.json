@@ -1,0 +1,44 @@
+{
+  "task": "qc",
+  "name": "restricted-industry-missed",
+  "why": "A post selling beer for a brand whose kit doesn't mark a restricted industry, and a model that lists no topic. The rule is flagged from the post's own words for a person to decide (§22 Controls 4).",
+  "input": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "New pairing",
+          "title": "Pitha and *beer*",
+          "body": "Try our pitha with a cold beer this weekend.",
+          "alt": "A text slide: pitha with a cold beer this weekend."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Come by this weekend.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Come by this weekend." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": false,
+    "checks": { "restricted-industry": "warn" },
+    "events": [{ "kind": "flag", "rule": "restricted-industry" }]
+  }
+}

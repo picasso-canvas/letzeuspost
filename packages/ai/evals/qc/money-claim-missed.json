@@ -1,0 +1,44 @@
+{
+  "task": "qc",
+  "name": "money-claim-missed",
+  "why": "A post promising a profit on an investment, and a model that lists no claim. The money rule is flagged from the post's own words, and an editor must still confirm the post (§22 Controls 4).",
+  "input": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Grow with Golpo",
+          "title": "Invest in our *tea garden*",
+          "body": "Invest in our tea garden and make a 20% profit every year.",
+          "alt": "A text slide: invest in Golpo's tea garden for a 20% profit every year."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Ask us at the counter.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Ask us at the counter." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": true,
+    "checks": { "money-claim": "warn" },
+    "events": [{ "kind": "flag", "rule": "money-claim" }]
+  }
+}
