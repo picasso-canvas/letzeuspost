@@ -41,12 +41,14 @@ const png = () => ({
 /** The café's kit, with the fixture's rules: a value sets the rule, `null` removes it, `needs-you` leaves it unfilled. */
 function kitFor(rules = {}) {
   const kit = fullKit();
-  for (const [key, value] of Object.entries(rules)) {
-    if (value === null) delete kit.rules[key];
-    else if (value === 'needs-you') kit.rules[key] = item(true, { confidence: 'needs-you' });
-    else kit.rules[key] = Array.isArray(value) ? value.map((each) => item(each)) : item(value);
-  }
-  return kit;
+  const set = Object.entries(rules).flatMap(([key, value]) => {
+    if (value === null) return [];
+    if (value === 'needs-you') return [[key, item(true, { confidence: 'needs-you' })]];
+    return [[key, Array.isArray(value) ? value.map((each) => item(each)) : item(value)]];
+  });
+  const removed = new Set(Object.keys(rules).filter((key) => rules[key] === null));
+  const kept = Object.entries(kit.rules).filter(([key]) => !removed.has(key));
+  return { ...kit, rules: Object.fromEntries([...kept, ...set]) };
 }
 
 function inputFor(post, over = {}) {
@@ -201,6 +203,22 @@ describe('qc: one finished post, checked', () => {
     expect(note.endsWith('…')).toBe(true);
     expect(note.normalize('NFC')).toBe(note);
     expect(verdictOf(value, 'health-claim')).toBe('fail');
+  });
+
+  it('fails a claim about the brand whose named fact is not one of the kit’s Facts', async () => {
+    const each = fixture('unsourced-brand-claim-fail');
+    const claims = [{ ...each.recorded.claims[0], source: 'Open all night, every day' }];
+    const { value, recorded } = await run(each.post, [{ ...each.recorded, claims }]);
+    expect(verdictOf(value, 'unsourced-fact')).toBe('fail');
+    expect(recorded.map(({ event }) => event.rule)).toEqual(['unsourced-fact']);
+  });
+
+  it('fails a claim about the brand resting on a Fact the agency has yet to fill in (needs-you)', async () => {
+    const kit = kitFor();
+    kit.facts.different = [item('Pitha made on the spot', { confidence: 'needs-you' })];
+    const { value } = await run(clean.post, [clean.recorded], { kit });
+    expect(verdictOf(value, 'unsourced-fact')).toBe('fail');
+    expect(value.verdict).toBe('fail');
   });
 
   it('fails closed when a policy event can’t be written: the post gets no verdict', async () => {
