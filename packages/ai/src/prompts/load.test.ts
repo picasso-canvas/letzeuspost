@@ -84,11 +84,41 @@ describe('loadProductRules()', () => {
   ])('carries the studio writing rule: %s', (_, rule) => {
     expect(loadProductRules().text).toMatch(rule);
   });
+
+  // #421, decision of 2026-12-06: the instructions are the product rules and the task; the brand block opens the data.
+  it('says the task follows the rules and the brand block is the first data block', () => {
+    const { text } = loadProductRules();
+    expect(text).toMatch(/after them comes your task/i);
+    expect(text).toMatch(/brand block is the first (untrusted )?data block/i);
+    expect(text).not.toMatch(/after them comes the brand block/i);
+  });
+
+  it('names the real escapes its text is written with', () => {
+    const { text } = loadProductRules();
+    for (const escape of ['`&lt;`', '`&gt;`', '`&amp;`', '`&quot;`']) {
+      expect(text).toContain(escape);
+    }
+  });
 });
 
-describe('loadTaskPrompt(task)', () => {
-  it('refuses a task prompt in packages/ai/prompts that was not written on the product rules', () => {
-    // extractSource's prompt predates the framework: it names no product rules version.
-    expect(() => loadTaskPrompt('extractSource')).toThrow(/rules/);
+describe('loadTaskPrompt(task, fill, dir)', () => {
+  // A prompts folder of its own: product rules version 2, writePost written on them, qc on version 1.
+  const fixtures = new URL('fixtures/', import.meta.url);
+
+  it('loads the task’s prompt file with its version and the product rules it was written on', () => {
+    expect(loadTaskPrompt('writePost', { slides: '10' }, fixtures)).toEqual({
+      task: 'writePost',
+      version: 3,
+      text: 'Write one post of at most 10 slides.',
+      rules: { version: 2, text: 'FIXTURE RULES: write natively.' },
+    });
+  });
+
+  it('refuses a task prompt file written on older product rules', () => {
+    expect(() => loadTaskPrompt('qc', {}, fixtures)).toThrow(/product rules version 1.*version 2/);
+  });
+
+  it('refuses a task with no prompt file', () => {
+    expect(() => loadTaskPrompt('fitFix', {}, fixtures)).toThrow(/fitFix\.md/);
   });
 });
