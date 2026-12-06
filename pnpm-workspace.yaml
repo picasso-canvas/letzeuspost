@@ -12,8 +12,9 @@ minimumReleaseAge: 1440
 # Security overrides: each names the advisory it fixes. Remove when the parent package updates.
 overrides:
   # GHSA-g3hv-75wg-m249 (medium, DoS via globparts amplification), via eslint → @eslint/config-array; 11.0.8 also fixes
-  # GHSA-cf2h-pxjq-68xw (high, quadratic compile time), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate).
-  minimatch@>=7.0.0 <11.0.1: 11.0.8
+  # GHSA-cf2h-pxjq-68xw (high, quadratic compile time), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate);
+  # 11.0.10 also fixes GHSA-3924-r96c-gp9w (low, `__proto__` key poisons the matcher cache).
+  minimatch@>=7.0.0 <11.0.1: 11.0.10
   # vitest and drizzle-kit are optional peers of better-auth: keep dev tools out of the production dependency graph.
   better-auth>vitest: '-'
   better-auth>drizzle-kit: '-'

@@ -170,7 +170,7 @@ Athena only adds a second or third when the weekly report shows room. Any headle
 
 ### Dependency licences
 
-Allowed: MIT, Apache-2.0, BSD, ISC, the PostgreSQL licence, OFL for fonts and **BlueOak-1.0.0** (Zeus, 2026-11-07).
+Allowed: MIT, Apache-2.0, BSD, ISC, the PostgreSQL licence, OFL for fonts, **BlueOak-1.0.0** (Zeus, 2026-11-07) and the **Unlicense** (Zeus, 2026-12-05; [his decision](https://github.com/picasso-canvas/letzeuspost/issues/420#issuecomment-7441054451)).
 **Named exceptions:** LGPL libraries used unchanged as separate shared libraries: libvips (inside sharp; Zeus,
 2026-11-06, §13 A14). **MPL-2.0 for dev-only tools used unchanged:** lightningcss and its platform packages (under
 Vitest; Zeus, 2026-11-07); the check fails if one becomes a production dependency. (HEIC is converted by
