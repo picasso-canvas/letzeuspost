@@ -265,17 +265,6 @@ describe('runTask(task, input): usage', () => {
     expect(rows[0]?.row.costMicroUsd).toBe(1);
   });
 
-  it('refuses a call that wrote to the prompt cache while that has no price, and never records it as free (Cerberus F1)', async () => {
-    const writes = { ...usage, cacheWriteTokens: 500 };
-    const { runTask, rows } = runnerWith(recording({ output: { asset: 'a' }, usage: writes }));
-    const failure = runTask(pickPhoto, { scope });
-    await expect(failure).rejects.toThrow(AiUsageError);
-    await expect(failure).rejects.toThrow(
-      'claude-opus-5-5: 500 tokens written to the prompt cache have no price in config/models.ts',
-    );
-    expect(rows).toEqual([]);
-  });
-
   it.each([
     ['a negative count', { inputTokens: -1 }],
     ['a fraction of a token', { outputTokens: 0.5 }],

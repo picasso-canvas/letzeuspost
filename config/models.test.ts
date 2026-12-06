@@ -22,7 +22,7 @@ const section09Models = {
 };
 
 // USD per million tokens, checked 2026-11-06 (§09).
-const section09Prices = { 'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 } };
+const section09Prices = { 'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 } };
 
 const valid = () => ({
   models: structuredClone(section09Models),
@@ -49,7 +49,7 @@ describe('config/models.ts', () => {
     expect(searching).toEqual([['writePost', section09Models.writePost]]);
   });
 
-  it('prices claude-opus-5-5 at $4 in, $20 out and $0.20 cache read per million tokens', () => {
+  it('prices claude-opus-5-5 at $4 in, $20 out, $0.20 cache read and $5 cache write per million tokens', () => {
     expect(prices).toEqual(section09Prices);
   });
 
