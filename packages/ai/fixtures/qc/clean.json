@@ -1,0 +1,58 @@
+{
+  "name": "clean",
+  "why": "A sourced fact about tea and a claim about the café from its kit: every check passes and no event is written.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Did you know?",
+          "title": "After water, the world drinks *tea*",
+          "body": "After water, tea is the most consumed drink in the world. Golpo: pitha made on the spot, to go with it.",
+          "source": "FAO",
+          "alt": "A text slide: after water, tea is the drink the world drinks most; Golpo makes pitha on the spot."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "After water, the world drinks tea.\nWhat is in your cup today?",
+          "hashtags": ["#golpocafe"]
+        },
+        "facebook": { "text": "After water, the world drinks tea. What is in your cup today?" }
+      },
+      "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [
+      {
+        "slide": 0,
+        "claim": "After water, tea is the most consumed drink in the world",
+        "about": "world",
+        "area": "general",
+        "source": "https://www.fao.org/markets-and-trade/commodities/tea/en/"
+      },
+      {
+        "slide": 0,
+        "claim": "Golpo: pitha made on the spot",
+        "about": "brand",
+        "area": "general",
+        "source": null
+      }
+    ],
+    "topics": []
+  },
+  "expect": { "verdict": "pass", "needsConfirmation": false, "checks": {}, "events": [] }
+}

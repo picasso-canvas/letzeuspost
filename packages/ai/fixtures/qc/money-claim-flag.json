@@ -1,0 +1,53 @@
+{
+  "name": "money-claim-flag",
+  "why": "A money claim with its source is flagged, and an editor must confirm it.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Money matters",
+          "title": "The policy rate is *10%*",
+          "body": "Bangladesh Bank keeps the policy rate at 10%.",
+          "source": "Bangladesh Bank",
+          "alt": "A text slide: Bangladesh Bank keeps the policy rate at 10%."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Saving up for winter treats?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Saving up for winter treats?" }
+      },
+      "sources": ["https://www.bb.org.bd/en/index.php/monetaryactivity/policyrate"],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [
+      {
+        "slide": 0,
+        "claim": "Bangladesh Bank keeps the policy rate at 10%",
+        "about": "world",
+        "area": "money",
+        "source": "https://www.bb.org.bd/en/index.php/monetaryactivity/policyrate"
+      }
+    ],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": true,
+    "checks": { "money-claim": "warn" },
+    "events": [{ "kind": "flag", "rule": "money-claim" }]
+  }
+}

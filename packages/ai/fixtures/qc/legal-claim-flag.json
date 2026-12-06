@@ -1,0 +1,53 @@
+{
+  "name": "legal-claim-flag",
+  "why": "A legal claim with its source is flagged, and an editor must confirm it.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Know your rights",
+          "title": "Short-weighted? *Complain*",
+          "body": "The Consumer Rights Protection Act lets you complain about a short-weighted product.",
+          "source": "Laws of Bangladesh",
+          "alt": "A text slide: the Consumer Rights Protection Act lets you complain about a short-weighted product."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Know your rights as a customer.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Know your rights as a customer." }
+      },
+      "sources": ["http://bdlaws.minlaw.gov.bd/act-1014.html"],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [
+      {
+        "slide": 0,
+        "claim": "The Consumer Rights Protection Act lets you complain about a short-weighted product",
+        "about": "world",
+        "area": "legal",
+        "source": "http://bdlaws.minlaw.gov.bd/act-1014.html"
+      }
+    ],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": true,
+    "checks": { "legal-claim": "warn" },
+    "events": [{ "kind": "flag", "rule": "legal-claim" }]
+  }
+}

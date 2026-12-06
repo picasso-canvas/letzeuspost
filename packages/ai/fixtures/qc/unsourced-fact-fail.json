@@ -1,0 +1,52 @@
+{
+  "name": "unsourced-fact-fail",
+  "why": "A fact about the world whose page is not among the post's sources fails, and a refusal is written.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Tea history",
+          "title": "Tea began in *China*",
+          "body": "Tea was first drunk in China.",
+          "alt": "A text slide: tea was first drunk in China."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Where did your cup of tea begin?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Where did your cup of tea begin?" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [
+      {
+        "slide": 0,
+        "claim": "Tea was first drunk in China",
+        "about": "world",
+        "area": "general",
+        "source": "https://en.wikipedia.org/wiki/Tea"
+      }
+    ],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "fail",
+    "needsConfirmation": false,
+    "checks": { "unsourced-fact": "fail" },
+    "events": [{ "kind": "refusal", "rule": "unsourced-fact" }]
+  }
+}
