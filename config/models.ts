@@ -23,9 +23,11 @@ export const models = {
   learnLessons: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'low' },
 } as const;
 
-// USD per million tokens, checked 2026-11-06 (Anthropic pricing). Dollars per million tokens are micro-dollars per
-// token, the unit §13 stores money in.
-export const prices = { 'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 } } as const;
+// USD per million tokens, checked 2026-11-06 (Anthropic pricing); the 5-minute cache write ($5, 1.25x input) checked
+// 2026-12-05 (#420, Decision 2). Dollars per million tokens are micro-dollars per token, the unit §13 stores money in.
+export const prices = {
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+} as const;
 
 export type AiTask = keyof typeof models;
 
