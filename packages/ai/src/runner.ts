@@ -7,8 +7,8 @@
 // 3. the output is checked with the task's zod schema; a schema failure is retried once, then the task fails with a
 //    plain reason (§09);
 // 4. every call that reached the model is recorded as one ai_usage row: task, model, prompt version, tokens, cost in
-//    micro-dollars, workspace and brand (§09 Cost, §13); tokens written to the prompt cache are priced only when the
-//    model has a `cacheWrite` price, and refused otherwise (#420).
+//    micro-dollars, workspace and brand (§09 Cost, §13); spend with no exact price in config/models.ts is recorded at
+//    an upper bound, never left out (#420, Decision 4).
 //
 // A provider error (a refused call, a missing recording on the mock) isn't retried here: it fails the task, and the
 // job that ran it decides about retrying (§16). If the model ran before the error, its usage is recorded first.
@@ -90,8 +90,8 @@ export class AiOutputError extends Error {
 }
 
 /**
- * The provider reported usage the runner can't price: token counts that aren't whole numbers, or tokens with no price
- * in config/models.ts. The call is refused and not recorded, since any cost written for it could under-count it.
+ * The provider reported usage the runner can't price: counts that aren't whole numbers, or a cost too large to add up
+ * exactly. Only a broken provider sends them; the call is refused and not recorded.
  */
 export class AiUsageError extends Error {
   override readonly name = 'AiUsageError';
@@ -157,33 +157,46 @@ function dataBlocks(data: readonly UntrustedText[], images: readonly UntrustedIm
 const isCount = (value: number) => Number.isSafeInteger(value) && value >= 0;
 
 /**
+ * The price, in USD per million tokens, of a token config/models.ts has no price for (a 1-hour cache write, a fallback
+ * model's token, a cache write on a model without `cacheWrite`): the highest token price in the table, so its cost is
+ * an upper bound (#420, Decision 4).
+ */
+const upperBoundPerMillion = Math.max(
+  ...Object.values(prices).flatMap((price: ModelPrice) => [
+    price.input,
+    price.output,
+    price.cacheRead,
+    price.cacheWrite ?? 0,
+  ]),
+);
+
+/**
  * A call's cost in whole micro-dollars, rounded up so spend is never under-counted. Prices are dollars per million
- * tokens, which are micro-dollars per token; they're taken in thousandths of a micro-dollar so the sum is exact
- * integer arithmetic, with no float error to round up into an extra micro-dollar.
+ * tokens, which are micro-dollars per token (a web search is dollars per search, a million micro-dollars each); they're
+ * taken in thousandths of a micro-dollar so the sum is exact integer arithmetic, with no float error to round up into
+ * an extra micro-dollar. Tokens with no exact price are added at `upperBoundPerMillion`.
  *
- * It fails closed with an `AiUsageError`, and the call goes unrecorded, rather than write a cost that could be too
- * low: on counts that aren't whole numbers (only a broken provider sends them), and on tokens written to the prompt
- * cache for a model with no `cacheWrite` price in config/models.ts (a write costs more than plain input, #420).
+ * It fails closed with an `AiUsageError`, and the call goes unrecorded, only on counts that aren't whole numbers or a
+ * sum too large to be exact: only a broken provider sends them.
  */
 function costMicroUsd(model: keyof typeof prices, usage: AiUsage): number {
   const { inputTokens, outputTokens, cachedTokens, cacheWriteTokens } = usage;
-  if (![inputTokens, outputTokens, cachedTokens, cacheWriteTokens].every(isCount)) {
+  const { webSearches = 0, unpricedTokens = 0 } = usage;
+  const counts = [inputTokens, outputTokens, cachedTokens, cacheWriteTokens];
+  if (![...counts, webSearches, unpricedTokens].every(isCount)) {
     throw new AiUsageError(
       `${model}: the provider reported token counts that are not whole numbers`,
     );
   }
   const price: ModelPrice = prices[model];
-  if (cacheWriteTokens > 0 && price.cacheWrite === undefined) {
-    throw new AiUsageError(
-      `${model}: ${String(cacheWriteTokens)} tokens written to the prompt cache have no price in config/models.ts`,
-    );
-  }
   const perThousand = (usdPerMillion: number) => Math.round(usdPerMillion * 1000);
   const thousandths =
     inputTokens * perThousand(price.input) +
     outputTokens * perThousand(price.output) +
     cachedTokens * perThousand(price.cacheRead) +
-    cacheWriteTokens * perThousand(price.cacheWrite ?? 0);
+    cacheWriteTokens * perThousand(price.cacheWrite ?? upperBoundPerMillion) +
+    unpricedTokens * perThousand(upperBoundPerMillion) +
+    webSearches * perThousand(price.webSearch * 1_000_000);
   if (!Number.isSafeInteger(thousandths)) {
     throw new AiUsageError(`${model}: the call's cost is too large`);
   }

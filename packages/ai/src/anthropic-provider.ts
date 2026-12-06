@@ -5,17 +5,19 @@
 //   only the effort is set, never a thinking budget; forced tool choice isn't used.
 // - Structured output: the task's zod schema becomes the JSON schema the answer must follow. The runner still checks
 //   the answer with the schema and retries a failure once.
-// - The instructions are sent first, with the default 5-minute prompt cache (never the 1-hour one, which has no price);
-//   then the labelled data and the images, in order (vision input).
+// - The instructions are sent first, with the default 5-minute prompt cache (never the 1-hour one, not in the price
+//   table); then the labelled data and the images, in order (vision input).
 // - Server-side refusal fallbacks are on (`fallbacks: "default"`); a final refusal rejects with `AiRefusalError`.
 // - No tool, unless the request asks for web search (only a task whose config line has `webSearch`): then the web
 //   search tool, and only it.
-// - Spend it can't price (1-hour cache writes, web searches, tokens from a fallback model) fails closed: the call is
-//   rejected with no usage rather than recorded at a cost that could be too low (as the runner does, #404).
+// - Spend config/models.ts can't price exactly is reported apart, so the runner records it at an upper bound and the
+//   §22 caps count it (#420, Decision 4): web searches as a count, and the tokens written to the 1-hour cache or used
+//   by any model other than the one asked for (a fallback) as unpriced tokens.
 //
 // It is the only file that imports the SDK, and nothing here uses the SDK's signed-event helper (no-network.test.ts,
-// #486, #487). Builders and tests never make a live call: without a `fetch` stub it starts only with LZP_LIVE_AI=1,
-// and the key is passed in by the caller (from the local .env, which this package never reads).
+// #486, #487). Builders and tests never make a live call: without a `fetch` stub, or given the real global `fetch`, it
+// starts only with LZP_LIVE_AI=1, and the key is passed in by the caller (from the local .env, which this package never
+// reads).
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema';
 import { z } from 'zod';
@@ -34,7 +36,10 @@ export const LIVE_AI_FLAG = 'LZP_LIVE_AI';
 export interface AnthropicProviderOptions {
   /** The API key, from the local .env of whoever runs live; never logged, never sent anywhere but Anthropic. */
   readonly apiKey: string;
-  /** Tests pass a stub; with it, no call leaves the process. Without it, a live call needs LZP_LIVE_AI=1. */
+  /**
+   * Tests pass a stub; with it, no call leaves the process. Without it, or given `globalThis.fetch`, a live call needs
+   * LZP_LIVE_AI=1.
+   */
   readonly fetch?: typeof globalThis.fetch;
   /** Where to read LZP_LIVE_AI; the process environment when left out. */
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -52,37 +57,32 @@ const WEB_SEARCH_TOOL = { type: 'web_search_20250305', name: 'web_search', max_u
 type Message = Anthropic.Beta.Messages.BetaMessage;
 type ContentBlock = Anthropic.Beta.Messages.BetaContentBlock;
 
-/** The usage as the runner records it: cache reads and cache writes apart from plain input. */
-function usageOf({ usage }: Message): AiUsage {
+/**
+ * The usage as the runner records it: cache reads and cache writes apart from plain input, and the spend with no exact
+ * price on top: web searches, and the tokens written to the 1-hour cache or used by a model other than `model` (a
+ * fallback's turns). Those tokens may also be in the top-level counts; counting them twice keeps the cost a bound.
+ */
+function usageOf(model: string, { usage }: Message): AiUsage {
+  const hourCache = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
+  const otherModels = (usage.iterations ?? [])
+    .filter((turn) => !(turn.type === 'message' && (turn.model === null || turn.model === model)))
+    .reduce(
+      (sum, turn) =>
+        sum +
+        turn.input_tokens +
+        turn.output_tokens +
+        turn.cache_read_input_tokens +
+        turn.cache_creation_input_tokens,
+      0,
+    );
   return {
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
     cachedTokens: usage.cache_read_input_tokens ?? 0,
     cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
+    webSearches: usage.server_tool_use?.web_search_requests ?? 0,
+    unpricedTokens: hourCache + otherModels,
   };
-}
-
-/** Why the answer's spend can't be priced from config/models.ts, or null when it can. */
-function unpricedSpend(request: AiRequest, { usage }: Message): string | null {
-  const hourCache = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
-  if (hourCache > 0) {
-    return `${String(hourCache)} tokens were written to the 1-hour cache, which has no price in config/models.ts`;
-  }
-  const searches = usage.server_tool_use?.web_search_requests ?? 0;
-  if (searches > 0) return `${String(searches)} web searches have no price in config/models.ts`;
-  for (const iteration of usage.iterations ?? []) {
-    if (iteration.type === 'fallback_message') {
-      return 'a fallback model answered, and its tokens have no price in config/models.ts';
-    }
-    if (
-      iteration.type === 'message' &&
-      iteration.model != null &&
-      iteration.model !== request.model
-    ) {
-      return `${iteration.model} ran as a fallback, and its tokens have no price in config/models.ts`;
-    }
-  }
-  return null;
 }
 
 /** The answer: the text after the last block that isn't text (thinking, a search), parsed as JSON. */
@@ -129,7 +129,9 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
   const apiKey = options.apiKey.trim();
   if (apiKey === '') throw new Error('The Anthropic provider needs an API key');
   const env = options.env ?? process.env;
-  if (options.fetch === undefined && env[LIVE_AI_FLAG] !== '1') {
+  // The real global fetch passed in as if it were a stub is still a live call.
+  const live = options.fetch === undefined || options.fetch === globalThis.fetch;
+  if (live && env[LIVE_AI_FLAG] !== '1') {
     throw new Error(
       `A live AI call needs ${LIVE_AI_FLAG}=1; builders and tests use the mock provider or a stubbed fetch`,
     );
@@ -197,15 +199,13 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
       throw new AiProviderError(`${task}: ${reason}`, { cause: error });
     }
 
-    const unpriced = unpricedSpend(request, answer);
-    const usage = usageOf(answer);
+    const usage = usageOf(request.model, answer);
     if (answer.stop_reason === 'refusal') {
       throw new AiRefusalError(`${task}: the model declined to answer, and so did its fallback`, {
-        usage: unpriced === null ? usage : undefined,
+        usage,
         category: answer.stop_details?.category ?? null,
       });
     }
-    if (unpriced !== null) throw new AiProviderError(`${task}: ${unpriced}`);
     if (answer.stop_reason !== 'end_turn') {
       throw new AiProviderError(
         `${task}: the answer stopped early (${String(answer.stop_reason)})`,

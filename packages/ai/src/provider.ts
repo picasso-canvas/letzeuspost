@@ -59,12 +59,18 @@ export interface AiRequest {
 /**
  * What a call used, as the provider counts it: cached tokens are the ones read from the prompt cache, cache-write
  * tokens the ones written to it (priced apart from plain input, so a provider reports them apart too).
+ *
+ * Spend config/models.ts can't price exactly is reported on top (#420, Decision 4): `webSearches` are priced per
+ * search, and `unpricedTokens` (tokens written to the 1-hour cache, a fallback model's tokens) at the highest token
+ * price in the table, an upper bound, so the §22 caps still count them. Both are 0 when left out.
  */
 export interface AiUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly cachedTokens: number;
   readonly cacheWriteTokens: number;
+  readonly webSearches?: number;
+  readonly unpricedTokens?: number;
 }
 
 /** A model's answer: its structured output (not yet checked) and the tokens it used. */
@@ -90,14 +96,13 @@ export class AiProviderError extends Error {
 /**
  * A final refusal (§22 Controls 6): the model declined, and so did the fallback the provider asked for. Its message is
  * a plain reason the post can be marked failed with; `category` is the provider's policy category, when it gives one.
- * `usage` is left out when the provider can't price it (a fallback model with no price ran), so nothing is recorded
- * at a cost that could be too low.
+ * `usage` is what both models used, the fallback's tokens as `unpricedTokens`, so the runner records it.
  */
 export class AiRefusalError extends AiProviderError {
   override readonly name = 'AiRefusalError';
   readonly category: string | null;
 
-  constructor(message: string, options: { usage: AiUsage | undefined; category: string | null }) {
+  constructor(message: string, options: { usage: AiUsage; category: string | null }) {
     super(message, { usage: options.usage });
     this.category = options.category;
   }

@@ -1,7 +1,7 @@
 // The cache-write price (#420, Decision 2 on the issue; from #404, Cerberus F1 on #475): config/models.ts prices the
 // 5-minute prompt-cache write for claude-opus-5-5 at $5 per million tokens, so the tokens a call writes to the cache
-// are priced from the real price table (no mock here), not refused. A model without a `cacheWrite` price keeps the
-// refusal (runner-unpriced-cache-write.test.ts).
+// are priced from the real price table (no mock here), not refused. A model without a `cacheWrite` price has them
+// recorded at an upper bound (runner-unpriced-cache-write.test.ts, #420 Decision 4).
 import { describe, expect, it } from 'vitest';
 import { modelConfigSchema, models, prices } from '../../../config/models.ts';
 import { ImageRefSchema } from '../../core/src/index.ts';
