@@ -1,7 +1,9 @@
 // No network call in builder code paths (#404, §09 Development and tests: "builders never call the live API"; §20).
-// Two checks: running tasks on the mock (an answer, a retried answer, a refused answer, a missing recording) opens no
-// connection of any kind; and no file in @lzp/ai's source reaches for the network at all (the Anthropic provider is a
-// later task, so nothing here may import an HTTP client or the Anthropic SDK yet).
+// The checks: running tasks on the mock (an answer, a retried answer, a refused answer, a missing recording) opens no
+// connection of any kind; no file in @lzp/ai's source reaches for the network, except that the Anthropic provider
+// (`anthropic-provider.ts`, #420) is the one file that imports the Anthropic SDK; only the package's index and the
+// provider's own test (on stubbed HTTP) import that file, and no journey does; and nothing mentions the SDK's webhook
+// helper (#420, #486, #487): GHSA-x3ff-w252-2g7j in `@stablelib/ed25519` is accepted only because nothing calls it.
 import dns from 'node:dns';
 import { readdirSync, readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -92,23 +94,89 @@ describe('@lzp/ai source', () => {
     /\bimport\(\s*['"](node:)?(http|https|http2|net|tls|dns|dgram)(\/[^'"]*)?['"]/,
     /\brequire\(\s*['"](node:)?(http|https|http2|net|tls|dns|dgram)(\/[^'"]*)?['"]/,
     /['"](undici|axios|got|node-fetch|ky|ws)['"]/,
-    /['"]@anthropic-ai\//,
     /\bfetch\s*\(/,
     /\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/,
   ];
+  const sdk = /['"]@anthropic-ai\//;
+  /** The one file allowed to import the Anthropic SDK (#420). */
+  const PROVIDER_FILE = 'anthropic-provider.ts';
+  /** The files allowed to import the provider: the package's index (for the app) and its own stubbed-HTTP test. */
+  const providerImporters = ['index.ts', 'anthropic-provider.test.ts'];
+  const importsProvider = /['"]\.{1,2}\/(?:[^'"]*\/)?anthropic-provider(?:\.ts)?['"]/;
 
   it('has files to check', () => {
     expect(sources.map(({ file }) => file)).toEqual(
-      expect.arrayContaining(['index.ts', 'mock-provider.ts', 'provider.ts', 'runner.ts']),
+      expect.arrayContaining([
+        'index.ts',
+        'mock-provider.ts',
+        'provider.ts',
+        'runner.ts',
+        PROVIDER_FILE,
+      ]),
     );
   });
 
-  it('imports no HTTP client, socket, DNS or Anthropic SDK, and calls no fetch', () => {
+  it('imports no HTTP client, socket or DNS, and calls no fetch, in any file, the provider included', () => {
     const found = sources.flatMap(({ file, text }) =>
       network
         .filter((pattern) => pattern.test(text))
         .map((pattern) => `${file}: ${String(pattern)}`),
     );
+    expect(found).toEqual([]);
+  });
+
+  it(`imports the Anthropic SDK only in ${PROVIDER_FILE}`, () => {
+    const importers = sources.filter(({ text }) => sdk.test(text)).map(({ file }) => file);
+    expect(importers).toEqual([PROVIDER_FILE]);
+  });
+
+  it(`imports ${PROVIDER_FILE} only from the package index and its own stubbed-HTTP test`, () => {
+    const importers = sources
+      .filter(({ text }) => importsProvider.test(text))
+      .map(({ file }) => file);
+    expect(importers.sort()).toEqual([...providerImporters].sort());
+  });
+
+  it('has no journey that reaches the Anthropic SDK or the provider: journeys run on the mock', () => {
+    const journeys = join(root, '../../../tests/journeys');
+    const found = readdirSync(journeys, { encoding: 'utf8' })
+      .filter((file) => /\.[cm]?[jt]sx?$/.test(file))
+      .filter((file) => {
+        const text = readFileSync(join(journeys, file), 'utf8');
+        return sdk.test(text) || /anthropic-provider|anthropicProvider/.test(text);
+      });
+    expect(found).toEqual([]);
+  });
+});
+
+/**
+ * The SDK's webhook helper is the only code that reaches `@stablelib/ed25519` (through `standardwebhooks`), an
+ * accepted advisory (GHSA-x3ff-w252-2g7j, #486) only while nothing calls it. Any mention of a webhook in the package's
+ * source is refused: a member access, an index with the name, a destructuring, an import or a client option.
+ */
+const WEBHOOKS = /webhook/i;
+
+describe('the SDK’s webhooks member', () => {
+  it.each([
+    'await client.beta.webhooks.unwrap(body, headers);',
+    "const helper = client.beta['webhooks'];",
+    'const { webhooks } = client.beta;',
+    "import { Webhook } from 'standardwebhooks';",
+    'new Anthropic({ apiKey, webhookKey: secret });',
+    'type Hooks = Anthropic.Beta.Webhooks;',
+  ])('is refused in source: %s', (line) => {
+    expect(WEBHOOKS.test(line)).toBe(true);
+  });
+
+  it('lets the provider’s own use of the SDK through', () => {
+    expect(WEBHOOKS.test('await client.beta.messages.create(params, { signal });')).toBe(false);
+  });
+
+  it('is mentioned by no file in @lzp/ai’s source, the provider included', () => {
+    const root = import.meta.dirname;
+    const found = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !file.endsWith('no-network.test.ts'))
+      .filter((file) => WEBHOOKS.test(readFileSync(join(root, file), 'utf8')));
     expect(found).toEqual([]);
   });
 });

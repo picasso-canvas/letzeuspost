@@ -54,6 +54,11 @@ export interface TaskInput {
   readonly scope: AiScope;
   readonly data?: readonly UntrustedText[];
   readonly images?: readonly UntrustedImage[];
+  /**
+   * Let the model search the web (§09 Web search): the task asks for it on a fact, stat or photo-card post. Refused on
+   * a task whose config/models.ts line has no `webSearch`.
+   */
+  readonly webSearch?: boolean;
 }
 
 /** One call to a model, as the ai_usage row records it (@lzp/db's `recordAiUsage` takes it as it is). */
@@ -198,6 +203,7 @@ export function createRunner({ providers, recordUsage }: RunnerOptions) {
       data: dataBlocks(input.data ?? [], images),
       images: images.map(({ image }) => image),
       output: task.output,
+      webSearch: false,
     };
     const provider = providers[config.provider];
     const record = (usage: AiUsage) =>

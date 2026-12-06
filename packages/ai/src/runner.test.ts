@@ -66,7 +66,30 @@ describe('runTask(task, input): config', () => {
       effort: models.pickImages.effort,
       instructions: pickPhoto.instructions,
       output: ImageRefSchema,
+      webSearch: false,
     });
+  });
+
+  it('asks for web search on a task whose config allows it, only when its input asks (§09 Web search)', async () => {
+    const writePost = { ...pickPhoto, name: 'writePost' as const };
+    const { runTask, mock } = runnerWith({
+      task: 'writePost',
+      promptVersion: 4,
+      responses: [answer({ asset: 'a' }), answer({ asset: 'b' }), answer({ asset: 'c' })],
+    });
+    await runTask(writePost, { scope, webSearch: true });
+    await runTask(writePost, { scope, webSearch: false });
+    await runTask(writePost, { scope });
+    expect(mock.calls.map(({ webSearch }) => webSearch)).toEqual([true, false, false]);
+  });
+
+  it('refuses web search on a task whose config has none, before any call', async () => {
+    const { runTask, mock, rows } = runnerWith(recording(answer({ asset: 'golpo-latte' })));
+    await expect(runTask(pickPhoto, { scope, webSearch: true })).rejects.toThrow(
+      'pickImages: web search is not allowed for this task in config/models.ts',
+    );
+    expect(mock.calls).toEqual([]);
+    expect(rows).toEqual([]);
   });
 });
 
