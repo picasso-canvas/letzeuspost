@@ -21,9 +21,9 @@ const section09Models = {
   learnLessons: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'low' },
 };
 
-// USD per million tokens, checked 2026-11-06 (§09).
+// USD per million tokens, checked 2026-11-06 (§09); the web search is USD per search (#420, Decision 4).
 const section09Prices = {
-  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, webSearch: 0.01 },
 };
 
 const valid = () => ({
@@ -51,7 +51,7 @@ describe('config/models.ts', () => {
     expect(searching).toEqual([['writePost', section09Models.writePost]]);
   });
 
-  it('prices claude-opus-5-5 at $4 in, $20 out, $0.20 cache read and $5 cache write per million tokens', () => {
+  it('prices claude-opus-5-5 at $4 in, $20 out, $0.20 cache read and $5 cache write per million tokens, and $0.01 a web search', () => {
     expect(prices).toEqual(section09Prices);
   });
 
@@ -108,6 +108,15 @@ describe('config/models.ts', () => {
       const missing = valid();
       Reflect.deleteProperty(missing.prices['claude-opus-5-5'], 'cacheRead');
       expect(modelConfigSchema.safeParse(missing).success).toBe(false);
+    });
+
+    it('a model without a web search price, or a negative one (#420, Decision 4)', () => {
+      const missing = valid();
+      Reflect.deleteProperty(missing.prices['claude-opus-5-5'], 'webSearch');
+      expect(modelConfigSchema.safeParse(missing).success).toBe(false);
+      const negative = valid();
+      negative.prices['claude-opus-5-5'].webSearch = -0.01;
+      expect(modelConfigSchema.safeParse(negative).success).toBe(false);
     });
   });
 });

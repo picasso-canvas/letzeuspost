@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImageRefSchema } from '../../core/src/index.ts';
 import { anthropicProvider, LIVE_AI_FLAG } from './anthropic-provider.ts';
 import { AiProviderError, AiRefusalError, type AiRequest } from './provider.ts';
-import { AiOutputError, createRunner, type TaskDefinition } from './runner.ts';
+import { AiOutputError, createRunner, type TaskDefinition, type UsageRow } from './runner.ts';
 import { brandProfileTask } from './tasks/brand-profile.ts';
 import { extractSourceTask } from './tasks/extract-source.ts';
 import { tagAsset } from './tasks/tag-asset.ts';
@@ -35,8 +35,33 @@ interface ApiUsage {
   cache_creation_input_tokens: number | null;
   cache_creation: { ephemeral_5m_input_tokens: number; ephemeral_1h_input_tokens: number } | null;
   server_tool_use: { web_search_requests: number; web_fetch_requests: number } | null;
-  iterations: { type: string; model?: string }[] | null;
+  iterations: ApiIteration[] | null;
 }
+
+/** One entry of `usage.iterations`: a sampling turn (`message`), a fallback model's answer, and so on. */
+interface ApiIteration {
+  type: string;
+  model?: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens: number;
+  cache_creation_input_tokens: number;
+  cache_creation: null;
+}
+
+const iteration = (
+  type: string,
+  model: string | null,
+  tokens: { input: number; output: number; cacheRead?: number; cacheWrite?: number },
+): ApiIteration => ({
+  type,
+  model,
+  input_tokens: tokens.input,
+  output_tokens: tokens.output,
+  cache_read_input_tokens: tokens.cacheRead ?? 0,
+  cache_creation_input_tokens: tokens.cacheWrite ?? 0,
+  cache_creation: null,
+});
 
 const apiUsage = (overrides: Partial<ApiUsage> = {}): ApiUsage => ({
   input_tokens: 1_200,
@@ -257,7 +282,14 @@ describe('anthropicProvider: the answer', () => {
     const { provider } = providerOn(message());
     expect(await provider.complete(request())).toEqual({
       output: { asset: 'golpo-latte' },
-      usage: { inputTokens: 1_200, outputTokens: 800, cachedTokens: 9_000, cacheWriteTokens: 300 },
+      usage: {
+        inputTokens: 1_200,
+        outputTokens: 800,
+        cachedTokens: 9_000,
+        cacheWriteTokens: 300,
+        webSearches: 0,
+        unpricedTokens: 0,
+      },
     });
   });
 
@@ -280,7 +312,14 @@ describe('anthropicProvider: the answer', () => {
     );
     expect(await provider.complete(request())).toEqual({
       output: answer,
-      usage: { inputTokens: 1_200, outputTokens: 800, cachedTokens: 0, cacheWriteTokens: 0 },
+      usage: {
+        inputTokens: 1_200,
+        outputTokens: 800,
+        cachedTokens: 0,
+        cacheWriteTokens: 0,
+        webSearches: 0,
+        unpricedTokens: 0,
+      },
     });
   });
 
@@ -305,11 +344,18 @@ describe('anthropicProvider: the answer', () => {
     await expect(refusal).rejects.toMatchObject({
       message: 'pickImages: the model declined to answer, and so did its fallback',
       category: 'general_harms',
-      usage: { inputTokens: 1_200, outputTokens: 12, cachedTokens: 9_000, cacheWriteTokens: 0 },
+      usage: {
+        inputTokens: 1_200,
+        outputTokens: 12,
+        cachedTokens: 9_000,
+        cacheWriteTokens: 0,
+        webSearches: 0,
+        unpricedTokens: 0,
+      },
     });
   });
 
-  it('keeps a final refusal typed when a fallback model declined too, but gives no usage it can’t price', async () => {
+  it('keeps a final refusal typed when a fallback model declined too, with the fallback’s tokens as unpriced usage (Cerberus F1)', async () => {
     const { provider } = providerOn(
       message({
         content: [],
@@ -317,8 +363,8 @@ describe('anthropicProvider: the answer', () => {
         stopDetails: { type: 'refusal', category: null, explanation: null },
         usage: apiUsage({
           iterations: [
-            { type: 'message', model: 'claude-opus-5-5' },
-            { type: 'message', model: 'claude-other-1' },
+            iteration('message', 'claude-opus-5-5', { input: 1_000, output: 10, cacheRead: 9_000 }),
+            iteration('message', 'claude-other-1', { input: 200, output: 2, cacheWrite: 300 }),
           ],
         }),
       }),
@@ -328,7 +374,7 @@ describe('anthropicProvider: the answer', () => {
     await expect(refusal).rejects.toMatchObject({
       message: 'pickImages: the model declined to answer, and so did its fallback',
       category: null,
-      usage: undefined,
+      usage: { inputTokens: 1_200, outputTokens: 800, unpricedTokens: 502, webSearches: 0 },
     });
   });
 
@@ -353,41 +399,40 @@ describe('anthropicProvider: the answer', () => {
     await expect(failed).rejects.toMatchObject({ usage: undefined });
   });
 
-  // Fail closed, as the runner does for unpriced cache writes (#404, Cerberus F1): spend that could be priced too low
-  // is never recorded as if it were known.
+  // Spend config/models.ts has no price for is reported apart, so the runner records it at an upper bound instead of
+  // refusing the call and recording nothing (Cerberus F1, #420 Decision 4).
   it.each([
     [
-      'tokens written to the 1-hour cache',
+      'tokens written to the 1-hour cache, as tokens with no price',
       apiUsage({
         cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 300 },
       }),
-      'pickImages: 300 tokens were written to the 1-hour cache, which has no price in config/models.ts',
+      { webSearches: 0, unpricedTokens: 300 },
     ],
     [
-      'web searches',
+      'web searches, counted',
       apiUsage({ server_tool_use: { web_search_requests: 2, web_fetch_requests: 0 } }),
-      'pickImages: 2 web searches have no price in config/models.ts',
+      { webSearches: 2, unpricedTokens: 0 },
     ],
     [
-      'an answer from a fallback model',
-      apiUsage({ iterations: [{ type: 'message' }, { type: 'fallback_message', model: 'x' }] }),
-      'pickImages: a fallback model answered, and its tokens have no price in config/models.ts',
-    ],
-    [
-      'tokens from a fallback model that declined',
+      'an answer from a fallback model, its tokens as tokens with no price',
       apiUsage({
         iterations: [
-          { type: 'message', model: 'claude-opus-5-5' },
-          { type: 'message', model: 'claude-other-1' },
+          iteration('message', null, { input: 1_000, output: 10, cacheRead: 9_000 }),
+          iteration('fallback_message', 'claude-other-1', { input: 200, output: 790 }),
         ],
       }),
-      'pickImages: claude-other-1 ran as a fallback, and its tokens have no price in config/models.ts',
+      { webSearches: 0, unpricedTokens: 990 },
     ],
-  ])('refuses an answer with %s, which it can’t price', async (_, usage, reason) => {
+  ])('reports %s', async (_, usage, unpriced) => {
     const { provider } = providerOn(message({ usage }));
-    const unpriced = provider.complete(request());
-    await expect(unpriced).rejects.toThrow(reason);
-    await expect(unpriced).rejects.toMatchObject({ usage: undefined });
+    expect((await provider.complete(request())).usage).toEqual({
+      inputTokens: 1_200,
+      outputTokens: 800,
+      cachedTokens: 9_000,
+      cacheWriteTokens: 300,
+      ...unpriced,
+    });
   });
 });
 
@@ -428,6 +473,95 @@ describe('anthropicProvider: through the runner', () => {
     expect(rows).toHaveLength(2);
   });
 
+  /** Runs pickImages (or writePost, to search) on a provider answering `body`; returns the outcome and the rows. */
+  async function runOn(body: unknown, task: TaskDefinition<{ asset: string }> = pickPhoto) {
+    const http = stubbedHttp(body);
+    const rows: UsageRow[] = [];
+    const { runTask } = createRunner({
+      providers: { anthropic: anthropicProvider({ apiKey: API_KEY, fetch: http.fetch }) },
+      recordUsage: (_ctx, row) => {
+        rows.push(row);
+        return Promise.resolve();
+      },
+    });
+    const outcome = await runTask(task, {
+      scope,
+      data,
+      webSearch: task.name === 'writePost',
+    }).then(
+      (output) => ({ output }),
+      (error: unknown) => ({ error }),
+    );
+    return { outcome, rows };
+  }
+
+  // The tokens priced as usual: 1,200 × 4 + 800 × 20 + 9,000 × 0.2 + 300 × 5 = 4,800 + 16,000 + 1,800 + 1,500.
+  const PRICED = 24_100;
+
+  // Cerberus F1 (#420, Decision 4): spend config/models.ts can't price exactly is recorded at an upper bound, so the
+  // §22 caps count it. Each case leaves one row, at more than 0 and at the exact amount.
+  it.each([
+    [
+      'a final refusal after a fallback model declined too',
+      message({
+        content: [],
+        stopReason: 'refusal',
+        stopDetails: { type: 'refusal', category: 'general_harms', explanation: null },
+        usage: apiUsage({
+          iterations: [
+            iteration('message', 'claude-opus-5-5', { input: 1_000, output: 10, cacheRead: 9_000 }),
+            iteration('message', 'claude-other-1', { input: 200, output: 790, cacheWrite: 300 }),
+          ],
+        }),
+      }),
+      // + the fallback's 1,290 tokens × $20 (the highest token price).
+      PRICED + 25_800,
+    ],
+    [
+      'an answer from a fallback model',
+      message({
+        usage: apiUsage({
+          iterations: [
+            iteration('message', 'claude-opus-5-5', { input: 1_000, output: 10, cacheRead: 9_000 }),
+            iteration('fallback_message', 'claude-other-1', { input: 200, output: 790 }),
+          ],
+        }),
+      }),
+      // + the fallback's 990 tokens × $20.
+      PRICED + 19_800,
+    ],
+    [
+      'a write to the 1-hour cache',
+      message({
+        usage: apiUsage({
+          cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 300 },
+        }),
+      }),
+      // + the 300 tokens again at $20, on top of the $5 they were priced at: $25 a million, above the $8 they cost.
+      PRICED + 6_000,
+    ],
+  ])('records %s at an upper bound', async (_, body, cost) => {
+    const { outcome, rows } = await runOn(body);
+    expect(rows).toEqual([
+      expect.objectContaining({ model: 'claude-opus-5-5', costMicroUsd: cost }),
+    ]);
+    expect(cost).toBeGreaterThan(PRICED);
+    if ('error' in outcome) expect(outcome.error).toBeInstanceOf(AiRefusalError);
+    else expect(outcome.output).toEqual({ asset: 'golpo-latte' });
+  });
+
+  it('records web searches at $0.01 each, on writePost', async () => {
+    const searched = message({
+      usage: apiUsage({ server_tool_use: { web_search_requests: 3, web_fetch_requests: 0 } }),
+    });
+    const { outcome, rows } = await runOn(searched, { ...pickPhoto, name: 'writePost' });
+    expect(outcome).toEqual({ output: { asset: 'golpo-latte' } });
+    // + 3 × 10,000 micro-dollars.
+    expect(rows).toEqual([
+      expect.objectContaining({ task: 'writePost', costMicroUsd: PRICED + 30_000 }),
+    ]);
+  });
+
   it('asks for web search only on a task whose config allows it, when its input asks', async () => {
     const http = stubbedHttp(
       message({ usage: apiUsage({ cache_creation_input_tokens: 0, cache_creation: null }) }),
@@ -462,6 +596,19 @@ describe('anthropicProvider: no live call without the explicit flag', () => {
         `A live AI call needs ${LIVE_AI_FLAG}=1`,
       );
     }
+  });
+
+  it(`refuses the real fetch passed in as a stub unless ${LIVE_AI_FLAG}=1 (Cerberus F2)`, () => {
+    for (const env of [{}, { [LIVE_AI_FLAG]: '0' }]) {
+      expect(
+        () => anthropicProvider({ apiKey: API_KEY, fetch: globalThis.fetch, env }),
+        JSON.stringify(env),
+      ).toThrow(`A live AI call needs ${LIVE_AI_FLAG}=1`);
+    }
+    expect(() =>
+      anthropicProvider({ apiKey: API_KEY, fetch: globalThis.fetch, env: { [LIVE_AI_FLAG]: '1' } }),
+    ).not.toThrow();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
   it('reads the flag from the process environment when none is passed', () => {

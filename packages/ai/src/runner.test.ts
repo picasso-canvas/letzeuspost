@@ -270,6 +270,8 @@ describe('runTask(task, input): usage', () => {
     ['a fraction of a token', { outputTokens: 0.5 }],
     ['no count at all', { cachedTokens: Number.NaN }],
     ['an unsafe integer', { cacheWriteTokens: 2 ** 60 }],
+    ['a fraction of a web search', { webSearches: 0.5 }],
+    ['a negative count of tokens with no price', { unpricedTokens: -1 }],
   ])(
     'fails the task with a plain reason when the provider reports %s (Argus F2)',
     async (_, broken) => {
@@ -282,6 +284,22 @@ describe('runTask(task, input): usage', () => {
       expect(rows).toEqual([]);
     },
   );
+
+  it('adds $0.01 for each web search, 10,000 micro-dollars, to the tokens’ cost (#420, Decision 4)', async () => {
+    const searched = { ...usage, webSearches: 2 };
+    const { runTask, rows } = runnerWith(recording({ output: { asset: 'a' }, usage: searched }));
+    await runTask(pickPhoto, { scope });
+    // 22,600 for the tokens + 2 × 10,000.
+    expect(rows[0]?.row).toMatchObject({ inputTokens: 1_200, costMicroUsd: 42_600 });
+  });
+
+  it('records tokens with no price at the highest token price in config/models.ts, $20 per million, as an upper bound (Cerberus F1)', async () => {
+    const unpriced = { ...usage, unpricedTokens: 301 };
+    const { runTask, rows } = runnerWith(recording({ output: { asset: 'a' }, usage: unpriced }));
+    await runTask(pickPhoto, { scope });
+    // 22,600 for the priced tokens + 301 × 20.
+    expect(rows[0]?.row).toMatchObject({ inputTokens: 1_200, costMicroUsd: 28_620 });
+  });
 
   it('records what a call the provider failed after the model ran used, then fails with its error (Cerberus F2)', async () => {
     const refused = new AiProviderError('the model and its fallback refused', { usage });
