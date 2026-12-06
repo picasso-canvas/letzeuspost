@@ -174,7 +174,14 @@ function ed25519OffPath(lockfile: string): string[] {
   return problems;
 }
 
-/** Tracked source files in apps/ and packages/ that name the webhook helper (the one place the SDK uses ed25519). */
+/**
+ * How source reaches the SDK's webhook helper (the one place it uses ed25519): the package name, `.webhooks`,
+ * `['webhooks']`, or `const { webhooks } = client`. A plain object key (`{ webhooks: true }`) is not a use.
+ */
+const WEBHOOK_HELPER =
+  /standardwebhooks|\.webhooks\b|\[\s*['"`]webhooks['"`]\s*\]|\{[^{}]*\bwebhooks\b[^{}]*\}\s*=(?!=)/;
+
+/** Tracked source files in apps/ and packages/ that use the webhook helper. */
 function webhookUsers(): string[] {
   const root = new URL('..', import.meta.url);
   const files = execFileSync('git', ['ls-files', '-z', '--', 'apps', 'packages'], {
@@ -183,9 +190,7 @@ function webhookUsers(): string[] {
   })
     .split('\0')
     .filter((f) => /\.(ts|tsx|mts|mjs|js|jsx)$/.test(f));
-  return files.filter((f) =>
-    /standardwebhooks|\.webhooks\b/.test(readFileSync(new URL(f, root), 'utf8')),
-  );
+  return files.filter((f) => WEBHOOK_HELPER.test(readFileSync(new URL(f, root), 'utf8')));
 }
 
 describe('GHSA-x3ff-w252-2g7j (@stablelib/ed25519) stays on its accepted path', () => {
@@ -215,6 +220,27 @@ describe('GHSA-x3ff-w252-2g7j (@stablelib/ed25519) stays on its accepted path', 
 
   it('no source file calls the SDK webhook helper', () => {
     expect(webhookUsers()).toEqual([]);
+  });
+
+  it('the webhook pattern catches every way to reach the helper, and not a plain object key', () => {
+    for (const code of [
+      "import { Webhook } from 'standardwebhooks';",
+      'await client.webhooks.unwrap(body, headers);',
+      "const w = client['webhooks'];",
+      'const w = client[ "webhooks" ];',
+      'const { webhooks } = client;',
+      'const { messages, webhooks: hooks } = new Anthropic();',
+      'let { webhooks } = sdk;',
+    ])
+      expect(WEBHOOK_HELPER.test(code), code).toBe(true);
+    for (const code of [
+      'const config = { webhooks: true };',
+      'return { webhooks: [], ok: 1 };',
+      'if ({ webhooks } == other) {}',
+      'const webhooksUrl = process.env.WEBHOOKS_URL;',
+      'billing.webhooksSecret',
+    ])
+      expect(WEBHOOK_HELPER.test(code), code).toBe(false);
   });
 });
 
