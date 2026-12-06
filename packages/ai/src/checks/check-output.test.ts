@@ -95,13 +95,14 @@ describe('caption length', () => {
   });
 
   it('counts Bangla digits like any character', () => {
-    expect(run(caption('১'.repeat(2200)))).toEqual([]);
-    expect(codes(run(caption('১'.repeat(2201))))).toEqual(['caption-too-long']);
+    expect(run(caption('ক১'.repeat(1100)))).toEqual([]);
+    expect(codes(run(caption('ক১'.repeat(1100) + '১')))).toEqual(['caption-too-long']);
   });
 
   it('counts a link as 23 on X, however long, and allows 280', () => {
     const link = 'https://golpo.example/a/very/long/path/that/goes/on';
-    expect(run(caption('a'.repeat(256) + ` ${link}`), 'x')).toEqual([]); // 256 + space + 23 = 280
+    const onX = (text: string) => post({ captions: { x: { text } } });
+    expect(run(onX('a'.repeat(256) + ` ${link}`), 'x')).toEqual([]); // 256 + space + 23 = 280
     expect(
       codes(run(post({ captions: { x: { text: `${'a'.repeat(257)} ${link}` } } }), 'x')),
     ).toEqual(['caption-too-long']);
@@ -199,12 +200,16 @@ describe("the kit's banned words", () => {
     expect(banned(caption('We love CCC and 50 off'))).toEqual([]);
   });
 
-  it('treats composed and decomposed Bangla (ড় as one or two code points) as the same word', () => {
-    const decomposed = kitWith({ avoid: ['বড়'] });
-    const composed = caption('বডড়');
-    expect(
-      run(composed, 'instagram', decomposed).filter((problem) => problem.code === 'banned-word'),
-    ).toHaveLength(1);
+  it('treats composed and decomposed Bangla (ড় as one code point or two) as the same word', () => {
+    const asTwo = String.fromCodePoint(0x09a1, 0x09bc);
+    const asOne = String.fromCodePoint(0x09dc);
+    for (const [word, used] of [
+      [asTwo, asOne],
+      [asOne, asTwo],
+    ] as const) {
+      const found = run(caption(`বাড়ি ব${used}ি`), 'instagram', kitWith({ avoid: [`ব${word}ি`] }));
+      expect(found.filter((problem) => problem.code === 'banned-word')).toHaveLength(1);
+    }
   });
 
   it('looks in slides, alt text, hashtags, titles and sources', () => {
@@ -422,6 +427,8 @@ describe('personal data that is not in the kit', () => {
       'Open 10:00-22:00, Sat-Thu',
       'Rated 4.8 by 12,500 people',
       'ঘরোয়া ১২৩৪৫ টাকা',
+      'Sizes 38 40 42 44 46',
+      'সাইজ ৩৮ ৪০ ৪২ ৪৪ ৪৬',
     ]) {
       expect(personal(text), text).toEqual([]);
     }
@@ -455,5 +462,21 @@ describe('several problems at once', () => {
       }),
     );
     expect(codes(problems)).toEqual(['caption-too-long', 'link-not-allowed', 'personal-phone']);
+  });
+});
+
+describe('long and hostile text', () => {
+  // A check that took longer than a pass over the text would time the test out, so each finishes in the default 5 s.
+  it.each([
+    ['digits and spaces', '1 '.repeat(30000)],
+    ['one long word', 'a'.repeat(60000)],
+    ['dots', 'a.'.repeat(30000)],
+    ['at signs', 'a@'.repeat(30000)],
+    ['hashes', '#a'.repeat(30000)],
+    ['slashes', 'http://a/'.repeat(7000)],
+    ['hyphens', '-'.repeat(60000)],
+    ['Bangla conjuncts', 'ক্ষ'.repeat(20000)],
+  ])('is checked in one pass: %s', (_name, text) => {
+    expect(run(caption(text)).length).toBeGreaterThan(0);
   });
 });

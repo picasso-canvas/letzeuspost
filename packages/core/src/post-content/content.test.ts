@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slides } from '../post/test-fixtures.ts';
+import { omit, slides } from '../post/test-fixtures.ts';
 import { PostContentSchema, type PostContent } from './content.ts';
 
 const content = {
@@ -31,7 +31,7 @@ describe('PostContentSchema', () => {
   });
 
   it('refuses a slide with no alt text', () => {
-    const { alt: _alt, ...noAlt } = slides.cover;
+    const noAlt = omit(slides.cover, 'alt');
     expect(issuePaths({ ...content, slides: [noAlt, slides.cta] })).toContain('slides.0.alt');
   });
 
@@ -49,8 +49,7 @@ describe('PostContentSchema', () => {
   });
 
   it.each(['slides', 'captions', 'sources', 'imageRequests'])('is refused without %s', (key) => {
-    const { [key]: _removed, ...rest } = content as Record<string, unknown>;
-    expect(PostContentSchema.safeParse(rest).success).toBe(false);
+    expect(PostContentSchema.safeParse(omit(content, key)).success).toBe(false);
   });
 
   it('refuses an image request count that differs from the slide count', () => {
