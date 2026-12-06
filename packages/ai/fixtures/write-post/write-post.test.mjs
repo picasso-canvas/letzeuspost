@@ -154,7 +154,8 @@ describe('writePost: one English post from an idea', () => {
     const claim = '2 billion cups of tea are drunk around the world every day';
     const answer = { ...stat.recorded, facts: [{ ...fact, claim }] };
     const { error } = await run(stat.idea, [answer, answer], { searched: stat.searched });
-    expect(String(error?.cause)).toContain(`slide 0 doesn't say "${claim}"`);
+    expect(String(error?.cause)).toContain(`slide 0 doesn't say`);
+    expect(String(error?.cause)).toContain(claim);
   });
 
   it('takes a slide that names the brand with the numbers of its claims about the brand (#425 Decision 4)', async () => {

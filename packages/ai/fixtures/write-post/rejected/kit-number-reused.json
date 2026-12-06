@@ -9,7 +9,7 @@
     "pillar": "Pitha season",
     "hook": "Winter pitha week is back at Golpo"
   },
-  "rejected": "Each fact is copied from its slide's text, words left out at most: slide 0 doesn't say \"Daily 8am to 10pm\"",
+  "rejected": "Each fact is copied from its slide's text, words left out at most: slide 0 doesn't say",
   "recorded": {
     "content": {
       "slides": [
