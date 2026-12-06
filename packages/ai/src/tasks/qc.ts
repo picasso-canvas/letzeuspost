@@ -61,6 +61,11 @@ export const POLICY_RULES = [
 export const QC_CHECKS = [...MODEL_CHECKS, 'output', ...POLICY_RULES] as const;
 /** The policy event log's limit on a note, in characters (`policy_event_note_check`). */
 export const MAX_NOTE = 2000;
+/**
+ * The most a rendered slide may weigh: §08's JPEG limit (`MAX_JPEG_BYTES` in `@lzp/render`), 5 MB in decimal bytes,
+ * which is also the model's limit for one image. A bigger slide is refused before the call.
+ */
+export const MAX_SLIDE_BYTES = 5 * 1000 * 1000;
 
 export const VERDICTS = ['pass', 'warn', 'fail'] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -416,6 +421,9 @@ export async function qc(
     throw new Error(
       `qc: the post has ${String(content.slides.length)} slides and ${String(input.slides.length)} rendered`,
     );
+  }
+  if (input.slides.some(({ image }) => image.bytes.byteLength > MAX_SLIDE_BYTES)) {
+    throw new Error(`qc reads rendered slides of up to ${String(MAX_SLIDE_BYTES)} bytes`);
   }
   const { kit, kitVersion } = input.brand;
   const call: Call = { content, kit, networks: post.networks };
