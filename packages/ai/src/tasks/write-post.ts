@@ -15,10 +15,18 @@
 // - slides only of the idea's layout, a cover or a call to action;
 // - pictures are left for `pickImages`: the model never names an asset (another brand's, say);
 // - a testimonial or quote is the one the agency supplied, trimmed at most (§07; product rules: never invent a quote);
-// - facts (§09 Web search): a claim about the brand rests on the kit's Facts (or the agency's own idea, for an offer's
-//   price or day, §07), never on the web; a fact about the world comes from a web search, its page listed in
-//   `sources`, and never names the brand; every source is cited; every number on a fact, stat, photo-card or offer
-//   slide is part of a fact listed for that slide.
+// - facts (§09 Web search): a claim about the brand is copied from one of the kit's Facts (or the agency's own idea,
+//   for an offer's price or day, §07), words left out at most, never from the web or from two facts at once (#425,
+//   Decision 3); a fact about the world comes from a web search, its page listed in `sources`, and never names the
+//   brand; every source is cited;
+// - every number in every slide's text and in every caption is part of a listed fact: one for that slide, for a slide
+//   (a step's own numbers and the supplied quote's aside), and one for any slide, for a caption (#425, Decision 2).
+//
+// Those checks can't tell what a claim means: a claim cut down from a fact can still say something the fact doesn't.
+// QC (§09 The tasks) reads the post for meaning before it reaches the client.
+//
+// Then the runner checks the answer against the pages the call's web searches returned (`checkSources`, #425,
+// Decision 1): every fact's page and every source is one of them, so a page can't get its own link cited by naming it.
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { networks, type Network, type NetworkName } from '../../../../config/networks.ts';
@@ -35,7 +43,7 @@ import { checkOutput } from '../checks/index.ts';
 import { buildPrompt } from '../prompts/build.ts';
 import { loadProductRules, parseTaskPrompt, type TaskPrompt } from '../prompts/load.ts';
 import type { AiScope } from '../runner.ts';
-import { line, nonBlank, normalised, restsOn, type RunTask } from './shared.ts';
+import { line, nonBlank, normalised, type RunTask } from './shared.ts';
 
 /** §09 Web search: the layouts whose posts may search the web. */
 export const FACT_LAYOUTS = ['fact', 'stat', 'photocard'] as const satisfies readonly LayoutName[];
@@ -45,12 +53,12 @@ export const MAX_EXAMPLES = 5;
 export const PICK_LATER = 'pick-later';
 
 const MAX_FACTS = 30;
-/** Slides whose numbers are facts: a sourced fact or stat (§07), an offer's prices and dates (from the brief or kit). */
-const NUMBERED: ReadonlySet<LayoutName> = new Set(['fact', 'stat', 'photocard', 'offer']);
 /** Slide fields whose numbers aren't claims: the name of a source, a photo's credit. */
 const NOT_CLAIMS: ReadonlySet<string> = new Set(['layout', 'source', 'photoCredit']);
 /** A number as written: digits in any script, with `.` or `,` between groups (`1,200`, `2.5`). */
 const NUMBER = /\p{Nd}+(?:[.,]\p{Nd}+)*/gu;
+/** A link: its digits are part of an address, not a claim (a caption may link a source, §07). */
+const LINK = /https?:\/\/\S+/giu;
 
 const isFactLayout = (layout: LayoutName) =>
   (FACT_LAYOUTS as readonly LayoutName[]).includes(layout);
@@ -199,13 +207,39 @@ function promptKit({ identity, voice, facts, rules }: BrandKit): unknown {
 const brandNames = ({ identity: { name, nameBn, shortName } }: BrandKit): string[] =>
   stringsOf(valuesOf([name, nameBn, shortName]));
 
-/** The kit's Facts as text: what a claim about the brand may rest on (a price's check date is no claim). */
+/**
+ * The kit's Facts as text, one string per fact: what a claim about the brand is copied from. A price is one fact, what
+ * it's for then the amount (its check date is no claim).
+ */
 function kitFacts({ facts }: BrandKit): string[] {
   const { prices, ...rest } = facts;
   const priced = (prices ?? [])
     .filter(({ confidence }) => confidence !== 'needs-you')
-    .flatMap(({ value }) => [value.what, value.price]);
+    .map(({ value }) => `${value.what} ${value.price}`);
   return [...stringsOf(valuesOf(rest)), ...priced];
+}
+
+/** The kit's own hashtags, as a caption may use them. */
+const kitHashtags = ({ voice }: BrandKit): Set<string> =>
+  new Set(stringsOf(valuesOf(voice.hashtags ?? [])).map(normalised));
+
+/** A text's words: runs of letters, their marks (Bangla vowel signs) and digits, in any script. */
+const wordsOf = (text: string): string[] => normalised(text).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+/**
+ * Whether `claim` is copied from `source` (#425, Decision 3): its words, apart from any in `free`, are the source's
+ * own words in the source's order, some perhaps left out. Never a word added or moved, so never a claim pieced
+ * together from two facts (`shared.ts`'s `restsOn` takes any of the words of all its sources, in any order).
+ */
+function copiedFrom(claim: string, source: string, free: ReadonlySet<string> = new Set()): boolean {
+  const words = wordsOf(claim).filter((word) => !free.has(word));
+  const from = wordsOf(source);
+  let next = 0;
+  for (const word of words) {
+    next = from.indexOf(word, next) + 1;
+    if (next === 0) return false;
+  }
+  return words.length > 0;
 }
 
 /** Whether `text` holds `name`, as whole words. */
@@ -216,7 +250,15 @@ const mentions = (text: string, name: string) =>
       .trim()} `,
   );
 
-const numbersOf = (text: string): string[] => text.match(NUMBER) ?? [];
+/** The numbers a text states, leaving out the digits of a link. */
+const numbersOf = (text: string): string[] => text.replace(LINK, ' ').match(NUMBER) ?? [];
+
+/** Every string in `value`, however deep (a list's items, a question's options, a meme's panels), with its path. */
+function textsOf(value: unknown, path: PropertyKey[]): { path: PropertyKey[]; text: string }[] {
+  if (typeof value === 'string') return [{ path, text: value }];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, entry]) => textsOf(entry, [...path, key]));
+}
 
 /** Every picture in a slide (an object with an asset), with the path to it. */
 function picturesOf(
@@ -237,9 +279,24 @@ interface Call {
   readonly idea: z.infer<typeof WritePostIdeaSchema>;
   readonly kit: BrandKit;
   readonly webSearch: boolean;
+  /** The numbers in the quote the agency supplied (a customer's "regular since 2021"): its words, not the model's. */
+  readonly supplied: readonly string[];
 }
 
-/** The slide checks: its layout, its pictures, a supplied quote, and that a fact layout states a fact. */
+/** Every number in `texts` that isn't `allowed`, as an issue saying `where` it is. */
+function unlisted(
+  texts: readonly { path: PropertyKey[]; text: string }[],
+  allowed: ReadonlySet<string>,
+  where: string,
+): Issue[] {
+  return texts.flatMap(({ path, text }) =>
+    numbersOf(text)
+      .filter((number) => !allowed.has(number))
+      .map((number) => ({ path, message: `${where}: ${number} isn't` })),
+  );
+}
+
+/** The slide checks: its layout, its pictures, a supplied quote, that a fact layout states a fact, and its numbers. */
 function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call: Call): Issue[] {
   const { idea } = call;
   const issues: Issue[] = [];
@@ -275,7 +332,7 @@ function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call:
     const supplied = idea.quote;
     const said = slide.quote;
     const by = slide.layout === 'testimonial' ? slide.customer : slide.person;
-    if (supplied === undefined || !restsOn(said, supplied.text)) {
+    if (supplied === undefined || !copiedFrom(said, supplied.text)) {
       issues.push({
         path: [...at, 'quote'],
         message:
@@ -297,30 +354,53 @@ function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call:
     });
   }
 
-  if (NUMBERED.has(slide.layout)) {
-    const listed = new Set(
-      answer.facts.filter((fact) => fact.slide === index).flatMap((fact) => numbersOf(fact.claim)),
-    );
-    for (const [key, value] of Object.entries(slide)) {
-      if (NOT_CLAIMS.has(key) || typeof value !== 'string') continue;
-      for (const number of numbersOf(value)) {
-        if (!listed.has(number)) {
-          issues.push({
-            path: [...at, key],
-            message: `Every number on a ${slide.layout} slide is part of a fact listed for it, with its source: ${number} isn't`,
-          });
-        }
-      }
-    }
-  }
+  // Decision 2: every number in the slide's text, alt text included, is part of a fact listed for this slide; a step's
+  // own numbers (`n` of `of`) and the supplied quote's aren't claims.
+  const allowed = new Set([
+    ...answer.facts.filter((fact) => fact.slide === index).flatMap((fact) => numbersOf(fact.claim)),
+    ...Object.values(slide).flatMap((value) => (typeof value === 'number' ? [String(value)] : [])),
+    ...call.supplied,
+  ]);
+  const texts = Object.entries(slide).flatMap(([key, value]) =>
+    NOT_CLAIMS.has(key) ? [] : textsOf(value, [...at, key]),
+  );
+  issues.push(
+    ...unlisted(
+      texts,
+      allowed,
+      `Every number on a ${slide.layout} slide is part of a fact listed for it, with its source`,
+    ),
+  );
   return issues;
+}
+
+/**
+ * Decision 2: every number in a caption (its text, its title, a hashtag the kit doesn't have) is part of a fact listed
+ * for one of the slides: a caption states no fact the slides don't.
+ */
+function captionIssues({ content, facts }: WritePostAnswer, { kit, supplied }: Call): Issue[] {
+  const allowed = new Set([...facts.flatMap((fact) => numbersOf(fact.claim)), ...supplied]);
+  const own = kitHashtags(kit);
+  return Object.entries(content.captions).flatMap(([network, caption]) => {
+    const at = ['content', 'captions', network];
+    const texts = textsOf(caption, at).filter(
+      ({ path, text }) => !(path[at.length] === 'hashtags' && own.has(normalised(text))),
+    );
+    return unlisted(
+      texts,
+      allowed,
+      'Every number in a caption is part of a fact listed for the post',
+    );
+  });
 }
 
 /** The fact checks (§09 Web search): where each fact came from, and that every source is cited. */
 function factIssues({ content, facts }: WritePostAnswer, { idea, kit, webSearch }: Call): Issue[] {
   const issues: Issue[] = [];
   const names = brandNames(kit);
-  const known = [...kitFacts(kit), idea.hook, ...names];
+  // Decision 3: each claim is copied from one fact (or the agency's own hook); it may name the brand anywhere.
+  const known = [...kitFacts(kit), idea.hook];
+  const free = new Set(names.flatMap(wordsOf));
   facts.forEach((fact, index) => {
     const at = ['facts', index];
     if (fact.slide >= content.slides.length) {
@@ -330,10 +410,10 @@ function factIssues({ content, facts }: WritePostAnswer, { idea, kit, webSearch 
       });
     }
     if (fact.about === 'brand') {
-      if (!restsOn(fact.claim, ...known)) {
+      if (!known.some((source) => copiedFrom(fact.claim, source, free))) {
         issues.push({
           path: [...at, 'claim'],
-          message: `A claim about the brand comes only from the kit's Facts, and they don't say "${fact.claim}"`,
+          message: `A claim about the brand is copied from one of the kit's Facts, words left out at most, and none says "${fact.claim}"`,
         });
       }
       return;
@@ -380,8 +460,27 @@ function answerIssues(answer: WritePostAnswer, call: Call): Issue[] {
   return [
     ...output,
     ...answer.content.slides.flatMap((slide, index) => slideIssues(slide, index, answer, call)),
+    ...captionIssues(answer, call),
     ...factIssues(answer, call),
   ];
+}
+
+/**
+ * Decision 1, run by the runner after the output schema: every fact's page and every source is a page one of this
+ * call's web searches returned (as the provider read them from the search results, never from the answer).
+ */
+function unsearched(
+  { content, facts }: WritePostAnswer,
+  searchedUrls: readonly string[],
+): string | undefined {
+  const searched = new Set(searchedUrls);
+  const cited = new Set([
+    ...facts.flatMap((fact) => (fact.about === 'world' ? [fact.url] : [])),
+    ...content.sources,
+  ]);
+  const planted = [...cited].filter((url) => !searched.has(url));
+  if (planted.length === 0) return undefined;
+  return `Every fact's source is a page this post's web searches returned: ${planted.map((url) => `${url} isn't`).join('; ')}`;
 }
 
 /** Writes one English post from the idea; rejects with the runner's errors, or before any call on a bad input. */
@@ -403,7 +502,10 @@ export async function writePost(runTask: RunTask, input: WritePostInput): Promis
   });
 
   const webSearch = isFactLayout(idea.layout);
-  const call: Call = { idea, kit, webSearch };
+  const { quote } = idea;
+  const supplied =
+    quote === undefined ? [] : [quote.text, quote.by, quote.detail].flatMap(numbersOf);
+  const call: Call = { idea, kit, webSearch, supplied };
   const output = WritePostAnswerSchema.superRefine((answer, ctx) => {
     for (const { path, message } of answerIssues(answer, call)) {
       ctx.addIssue({ code: 'custom', path, message });
@@ -420,5 +522,5 @@ export async function writePost(runTask: RunTask, input: WritePostInput): Promis
     request: JSON.stringify({ language: 'en', ...idea, webSearch }),
     webSearch,
   });
-  return await runTask(built.definition, built.input);
+  return await runTask({ ...built.definition, checkSources: unsearched }, built.input);
 }
