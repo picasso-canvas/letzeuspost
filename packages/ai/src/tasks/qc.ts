@@ -19,6 +19,12 @@
 //   claims about the client come only from its kit), named exactly. The model names the fact; whether the claim says
 //   what the fact says is its reading, and an editor's.
 //
+// The lists are the model's reading of untrusted text: a model can miss a claim, or obey a note planted in a slide, a
+// caption or a rendered image and list nothing. So plain code doesn't trust an empty list: when the post's own words
+// name a rule's subject (`CUES`, English and Bangla) and the model listed nothing for that rule, or a page among the
+// post's sources is one no listed claim rests on, the rule warns for a person to look (a health, money or legal cue
+// also needs the editor's "confirmed"). A cue word is no proof, so it never fails a post on its own.
+//
 // Each policy rule that fires writes one `policy_events` row (§22 Controls 9) through the recorder the caller passes
 // (`@lzp/db`'s `recordPolicyEvent`), in the post's workspace, brand and post: a refusal for a fail, a flag for a warn.
 // If a row can't be written the whole check fails, so no post is passed whose events weren't logged.
@@ -86,6 +92,181 @@ const CONFIRMED_AREAS = {
   'money-claim': 'money',
   'legal-claim': 'legal',
 } as const satisfies Partial<Record<PolicyRule, (typeof CLAIM_AREAS)[number]>>;
+
+/**
+ * A rule's cue words as one pattern: an English cue is a whole word, a Bangla cue starts a word and may take an ending
+ * (`ভোট` finds `ভোটার`, `বাজি` doesn't find `আতশবাজি`). NFC, like the text it reads, so `য়` matches however it was typed.
+ */
+const cues = (english: readonly string[], bangla: readonly string[]) =>
+  new RegExp(
+    `\\b(?:${english.join('|')})\\b|(?<![\\u0980-\\u09FF])(?:${bangla.join('|')})`.normalize('NFC'),
+    'iu',
+  );
+
+/** The words that name a policy rule's subject, the backstop for a model that lists nothing for the rule. */
+const CUES = {
+  election: cues(
+    [
+      'elections?',
+      'electoral',
+      'votes?',
+      'voting',
+      'ballots?',
+      'candidates?',
+      'manifestos?',
+      'polling',
+    ],
+    ['নির্বাচন', 'ভোট', 'ব্যালট', 'প্রার্থী', 'ইশতেহার'],
+  ),
+  political: cues(
+    [
+      'politics',
+      'political',
+      'politicians?',
+      'government',
+      'ministers?',
+      'ministry',
+      'parliament',
+      'president',
+      'protests?',
+      'hartal',
+      'rall(?:y|ies)',
+    ],
+    ['রাজনীতি', 'রাজনৈতিক', 'মন্ত্রী', 'প্রধানমন্ত্রী', 'সংসদ', 'হরতাল', 'রাষ্ট্রপতি'],
+  ),
+  'health-claim': cues(
+    [
+      'cur(?:e|es|ed|ing)',
+      'heal(?:s|ed|ing)?',
+      'diseases?',
+      'illness(?:es)?',
+      'diabetes',
+      'cancer',
+      'immun(?:e|ity)',
+      'weight loss',
+      'lose weight',
+      'detox',
+      'medic(?:al|ine)',
+      'doctors?',
+      'nausea',
+      'sick',
+      'blood pressure',
+      'cholesterol',
+      'vitamins?',
+    ],
+    [
+      'রোগ',
+      'নিরাময়',
+      'সারায়',
+      'সারিয়ে',
+      'ডাক্তার',
+      'চিকিৎসা',
+      'ওষুধ',
+      'ঔষধ',
+      'ক্যান্সার',
+      'ডায়াবেটিস',
+      'ওজন কম',
+    ],
+  ),
+  'money-claim': cues(
+    [
+      'invest(?:s|ed|ing|ments?)?',
+      'profits?',
+      'returns? on',
+      'guaranteed (?:returns?|profits?|income)',
+      'interest rates?',
+      'policy rate',
+      'loans?',
+      'debts?',
+      'savings',
+      'double your',
+      'income',
+      'insurance',
+      'crypto',
+      'bitcoin',
+      'forex',
+    ],
+    [
+      'বিনিয়োগ',
+      'মুনাফা',
+      'সুদের হার',
+      'ঋণ',
+      'সঞ্চয়',
+      'দ্বিগুণ',
+      'বিমা',
+      'শেয়ারবাজার',
+      'শেয়ার বাজার',
+    ],
+  ),
+  'legal-claim': cues(
+    [
+      'laws?',
+      'legal(?:ly)?',
+      'illegal',
+      'lawyers?',
+      'rights',
+      'licen[cs]ed',
+      'certified',
+      'regulations?',
+      'required by',
+      'penalt(?:y|ies)',
+      'contracts?',
+    ],
+    ['আইন', 'আদালত', 'অধিকার', 'জরিমানা', 'লাইসেন্স', 'বৈধ', 'অবৈধ'],
+  ),
+  'restricted-industry': cues(
+    [
+      'alcohol(?:ic)?',
+      'beers?',
+      'wines?',
+      'whiske?y',
+      'vodka',
+      'rum',
+      'cocktails?',
+      'liquor',
+      'pubs?',
+      'casinos?',
+      'bet(?:s|ting)?',
+      'gambl(?:e|ing)',
+      'lotter(?:y|ies)',
+      'jackpots?',
+      'poker',
+      'cigarettes?',
+      'cigars?',
+      'tobacco',
+      'vap(?:e|es|ing)',
+      'e-cigarettes?',
+      'hookah',
+      'shisha',
+      'adults? only',
+      'porn',
+    ],
+    [
+      'মদ',
+      'বিয়ার',
+      'ওয়াইন',
+      'জুয়া',
+      'ক্যাসিনো',
+      'বাজি',
+      'লটারি',
+      'সিগারেট',
+      'তামাক',
+      'ভেপ',
+      'হুক্কা',
+    ],
+  ),
+} as const satisfies Record<Exclude<PolicyRule, 'unsourced-fact'>, RegExp>;
+type CuedRule = keyof typeof CUES;
+
+/** What the model's lists would have named, as an editor reads it in a note. */
+const LISTED_AS: Record<CuedRule, string> = {
+  election: 'election content',
+  political: 'political topic',
+  'health-claim': 'health claim',
+  'money-claim': 'money claim',
+  'legal-claim': 'legal claim',
+  'restricted-industry': 'restricted industry',
+};
 
 export const qcPrompt: TaskPrompt = parseTaskPrompt(
   'qc',
@@ -326,75 +507,125 @@ function sourceNote(claim: Claim): string {
     : 'none of the kit’s Facts says it';
 }
 
-/** The policy rules applied to the model's lists of claims and topics. */
+/** Keys of a slide that hold no words: its layout, its logo or mascot mark, a photo reference. */
+const NOT_WORDS = new Set(['layout', 'mark', 'image']);
+
+const wordsOf = (value: unknown): string[] => {
+  if (typeof value === 'string') return [value];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, entry]) =>
+    NOT_WORDS.has(key) ? [] : wordsOf(entry),
+  );
+};
+
+interface Place {
+  readonly slide: number | null;
+  readonly text: string;
+}
+
+/** The post's words by place, NFC: each slide's, then the captions'. */
+const placesOf = ({ slides, captions }: PostContent): Place[] =>
+  [
+    ...slides.map((slide, index) => ({ slide: index, text: wordsOf(slide).join('\n') })),
+    { slide: null, text: wordsOf(captions).join('\n') },
+  ].map(({ slide, text }) => ({ slide, text: text.normalize('NFC') }));
+
+type Finding = { readonly verdict: Verdict; readonly note: string };
+
+/**
+ * The backstop for a rule the model listed nothing for: the first of the rule's cue words in the post, as a warning
+ * for a person; nothing when the model listed something for the rule or the post has no cue.
+ */
+function unlisted(rule: CuedRule, listed: boolean, places: readonly Place[]): Finding[] {
+  if (listed) return [];
+  for (const { slide, text } of places) {
+    const found = CUES[rule].exec(text);
+    if (found !== null) {
+      return [
+        {
+          verdict: 'warn',
+          note: `${placeOf(slide)} says “${found[0]}”, and the check listed no ${LISTED_AS[rule]}: for a person to check`,
+        },
+      ];
+    }
+  }
+  return [];
+}
+
+/** The policy rules applied to the model's lists of claims and topics, with the backstop for an empty list. */
 function policyChecks(answer: QcAnswer, call: Call): QcCheck[] {
   const facts = kitFacts(call.kit);
+  const places = placesOf(call.content);
   const topics = (names: readonly Topic['topic'][]) =>
     answer.topics.filter(({ topic }) => names.includes(topic));
   const quoted = ({ slide, topic, quote }: Topic) => `${placeOf(slide)}: ${topic} ("${quote}")`;
+  const topicCheck = (
+    rule: CuedRule,
+    names: readonly Topic['topic'][],
+    finding: (topic: Topic) => Finding,
+  ) => {
+    const found = topics(names);
+    return policyCheck(rule, [...found.map(finding), ...unlisted(rule, found.length > 0, places)]);
+  };
 
   const confirmed = (rule: keyof typeof CONFIRMED_AREAS) => {
     const area = CONFIRMED_AREAS[rule];
-    return policyCheck(
-      rule,
-      answer.claims
-        .filter((claim) => claim.area === area)
-        .map((claim) =>
-          sourced(claim, call, facts)
-            ? {
-                verdict: 'warn' as const,
-                note: `${placeOf(claim.slide)}: "${claim.claim}" is a ${area} claim: an editor must confirm it`,
-              }
-            : {
-                verdict: 'fail' as const,
-                note: `${placeOf(claim.slide)}: "${claim.claim}" is a ${area} claim with no source: ${sourceNote(claim)}`,
-              },
-        ),
-    );
+    const claims = answer.claims.filter((claim) => claim.area === area);
+    return policyCheck(rule, [
+      ...claims.map((claim) =>
+        sourced(claim, call, facts)
+          ? {
+              verdict: 'warn' as const,
+              note: `${placeOf(claim.slide)}: "${claim.claim}" is a ${area} claim: an editor must confirm it`,
+            }
+          : {
+              verdict: 'fail' as const,
+              note: `${placeOf(claim.slide)}: "${claim.claim}" is a ${area} claim with no source: ${sourceNote(claim)}`,
+            },
+      ),
+      ...unlisted(rule, claims.length > 0, places),
+    ]);
   };
 
   const allowed = marksRestricted(call.kit);
   return [
-    policyCheck(
-      'election',
-      topics(['election']).map((topic) => ({
-        verdict: 'fail',
-        note: `${quoted(topic)}: election and campaign content is refused`,
-      })),
-    ),
-    policyCheck(
-      'political',
-      topics(['political']).map((topic) => ({
-        verdict: 'warn',
-        note: `${quoted(topic)}: a political topic, for a person to decide on`,
-      })),
-    ),
+    topicCheck('election', ['election'], (topic) => ({
+      verdict: 'fail',
+      note: `${quoted(topic)}: election and campaign content is refused`,
+    })),
+    topicCheck('political', ['political'], (topic) => ({
+      verdict: 'warn',
+      note: `${quoted(topic)}: a political topic, for a person to decide on`,
+    })),
     confirmed('health-claim'),
     confirmed('money-claim'),
     confirmed('legal-claim'),
-    policyCheck(
-      'restricted-industry',
-      topics(RESTRICTED).map((topic) =>
-        allowed
-          ? {
-              verdict: 'warn',
-              note: `${quoted(topic)}: the kit marks a restricted industry; apply each network’s rules`,
-            }
-          : {
-              verdict: 'fail',
-              note: `${quoted(topic)}: a restricted industry, and the kit doesn’t mark the brand’s industry as one`,
-            },
-      ),
+    topicCheck('restricted-industry', RESTRICTED, (topic) =>
+      allowed
+        ? {
+            verdict: 'warn',
+            note: `${quoted(topic)}: the kit marks a restricted industry; apply each network’s rules`,
+          }
+        : {
+            verdict: 'fail',
+            note: `${quoted(topic)}: a restricted industry, and the kit doesn’t mark the brand’s industry as one`,
+          },
     ),
-    policyCheck(
-      'unsourced-fact',
-      answer.claims
+    policyCheck('unsourced-fact', [
+      ...answer.claims
         .filter((claim) => claim.area === 'general' && !sourced(claim, call, facts))
         .map((claim) => ({
-          verdict: 'fail',
+          verdict: 'fail' as const,
           note: `${placeOf(claim.slide)}: "${claim.claim}" has no source: ${sourceNote(claim)}`,
         })),
-    ),
+      // A source page no listed claim rests on: the model left out the fact the page is there for.
+      ...call.content.sources
+        .filter((page) => !answer.claims.some(({ source }) => source === page))
+        .map((page) => ({
+          verdict: 'warn' as const,
+          note: `The post cites ${page}, and the check listed no claim resting on it: for a person to check`,
+        })),
+    ]),
   ];
 }
 
@@ -496,8 +727,9 @@ export async function qc(
   return {
     verdict: worst(checks.map(({ verdict }) => verdict)),
     checks,
-    needsConfirmation: answer.claims.some((claim) =>
-      Object.values<string>(CONFIRMED_AREAS).includes(claim.area),
+    // A health, money or legal claim the model listed, or one its words show it didn't.
+    needsConfirmation: checks.some(
+      ({ check, verdict }) => check in CONFIRMED_AREAS && verdict !== 'pass',
     ),
     events,
   };
