@@ -196,7 +196,10 @@ describe('writePost: what reaches the model', () => {
       expect(data).toContain(text);
     }
     expect(data).toMatch(/<untrusted-data label="brand block, kit version 3">/);
-    expect(data).toMatch(/<untrusted-data label="request">[\s\S]*"language":"en"/);
+    // The runner escapes the data, quotes included.
+    expect(data).toMatch(
+      /<untrusted-data label="request">[\s\S]*&quot;language&quot;:&quot;en&quot;/,
+    );
   });
 
   it('sends no timestamps, asset keys or reviewers’ emails from the kit', async () => {
