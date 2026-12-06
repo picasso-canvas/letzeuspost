@@ -1,0 +1,37 @@
+{
+  "name": "offer",
+  "why": "An offer: the price is the kit's own (a claim about the brand from its Facts), the day comes from the agency's hook.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "offer",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "Bhapa pitha this weekend"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "offer",
+          "badge": "This weekend",
+          "title": "Bhapa pitha, fresh off the steam",
+          "details": "Pitha made on the spot. Terms apply.",
+          "price": "৳60",
+          "cta": "Come by this weekend",
+          "alt": "An offer slide: bhapa pitha for ৳60 this weekend."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Bhapa pitha, fresh off the steam.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Bhapa pitha, fresh off the steam. Come by this weekend!" }
+      },
+      "sources": [],
+      "imageRequests": [{ "description": "A plate of bhapa pitha with steam rising" }]
+    },
+    "facts": [
+      { "about": "brand", "slide": 0, "claim": "Bhapa pitha ৳60" },
+      { "about": "brand", "slide": 0, "claim": "Pitha made on the spot" }
+    ]
+  }
+}

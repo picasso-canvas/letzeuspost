@@ -1,0 +1,36 @@
+{
+  "name": "list",
+  "why": "A tips list with no facts: items of at most 8 words, no web search.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "list",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "Ways to enjoy pitha season with friends"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "list",
+          "title": "Four ways to enjoy pitha season",
+          "items": [
+            "Share a plate with friends",
+            "Pair it with milk tea",
+            "Try a new kind each visit",
+            "Bring your family along"
+          ],
+          "alt": "A list of four ways to enjoy pitha season with friends and family."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Pitha tastes better shared.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Pitha tastes better shared. Which one is yours?" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": []
+  }
+}

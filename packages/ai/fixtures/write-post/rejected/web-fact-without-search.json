@@ -1,0 +1,43 @@
+{
+  "name": "web-fact-without-search",
+  "why": "A list post (no web search) states a fact about the world: only fact, stat and photo-card posts may.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "list",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "Ways to enjoy pitha season with friends"
+  },
+  "rejected": "fact, stat and photo-card posts",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "list",
+          "title": "Pitha season, by the numbers",
+          "items": [
+            "Tea is the top drink after water",
+            "Pair it with milk tea",
+            "Share a plate with friends"
+          ],
+          "alt": "A list about pitha season."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Pitha tastes better shared.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Pitha tastes better shared." }
+      },
+      "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "Tea is the most consumed drink in the world after water",
+        "url": "https://www.fao.org/markets-and-trade/commodities/tea/en/"
+      }
+    ]
+  }
+}

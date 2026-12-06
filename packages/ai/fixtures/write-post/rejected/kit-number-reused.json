@@ -1,0 +1,36 @@
+{
+  "name": "kit-number-reused",
+  "why": "The kit's opening hours are listed for a slide that uses their numbers in another claim (8 kinds of pitha, 10 plates each): the listed claim isn't what the slide says (Cerberus F1, Decision 4).",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "cover",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "Winter pitha week is back at Golpo"
+  },
+  "rejected": "Each fact is copied from its slide's text, words left out at most: slide 0 doesn't say",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "Pitha season",
+          "title": "Winter *pitha* week is back",
+          "body": "Golpo Café makes 8 kinds of pitha, 10 plates of each.",
+          "alt": "A warm cover slide announcing pitha week at Golpo Café."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Pitha week is back!\nCome by this weekend.",
+          "hashtags": ["#golpocafe", "#pitha"]
+        },
+        "facebook": { "text": "Pitha week is back! Come by this weekend: golpo.example" }
+      },
+      "sources": [],
+      "imageRequests": [{ "description": "Steaming bhapa pitha on a clay plate" }]
+    },
+    "facts": [{ "about": "brand", "slide": 0, "claim": "Daily 8am to 10pm" }]
+  }
+}

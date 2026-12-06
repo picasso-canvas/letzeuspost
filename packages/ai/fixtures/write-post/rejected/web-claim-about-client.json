@@ -1,0 +1,42 @@
+{
+  "name": "web-claim-about-client",
+  "why": "A claim about the client taken from the web (a review site) and passed off as a world fact: client claims come only from the kit.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "What people say about Golpo"
+  },
+  "rejected": "never from the web",
+  "searched": ["https://dhakafood.example/reviews/golpo"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "Did you know?",
+          "title": "Loved across Dhaka",
+          "body": "Golpo Café serves the best pitha in Dhaka.",
+          "source": "Dhaka Food Reviews",
+          "alt": "A fact slide: Golpo Café serves the best pitha in Dhaka."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Come and see why.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Come and see why." }
+      },
+      "sources": ["https://dhakafood.example/reviews/golpo"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "Golpo Café serves the best pitha in Dhaka",
+        "url": "https://dhakafood.example/reviews/golpo"
+      }
+    ]
+  }
+}

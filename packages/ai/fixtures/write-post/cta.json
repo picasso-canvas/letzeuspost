@@ -1,0 +1,42 @@
+{
+  "name": "cta",
+  "why": "A carousel that opens with a cover and closes with a call to action; the hours and place are the kit's Facts.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "carousel",
+    "layout": "cta",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "Invite regulars to visit this weekend"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "Regulars",
+          "title": "Your table is *waiting*",
+          "alt": "A cover slide: your table is waiting."
+        },
+        {
+          "layout": "cta",
+          "mark": "logo",
+          "title": "See you this weekend",
+          "body": "Open daily 8am to 10pm in Dhanmondi.",
+          "cta": "Come by this weekend",
+          "alt": "The Golpo Café logo: open daily 8am to 10pm in Dhanmondi. Come by this weekend."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Your table is waiting.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Your table is waiting. See you this weekend!" }
+      },
+      "sources": [],
+      "imageRequests": [{ "description": "A cosy corner table at the café" }, null]
+    },
+    "facts": [
+      { "about": "brand", "slide": 1, "claim": "Daily 8am to 10pm" },
+      { "about": "brand", "slide": 1, "claim": "Dhanmondi" }
+    ]
+  }
+}

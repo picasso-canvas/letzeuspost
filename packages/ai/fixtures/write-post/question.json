@@ -1,0 +1,36 @@
+{
+  "name": "question",
+  "why": "A community question: one question slide with text options; answers come in the comments.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "question",
+    "layout": "question",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "Which pitha do people love most?"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "question",
+          "kicker": "Pitha season",
+          "question": "Which pitha do you love most?",
+          "options": [
+            { "text": "Bhapa pitha" },
+            { "text": "Chitoi pitha" },
+            { "text": "Patishapta" }
+          ],
+          "alt": "A question: which pitha do you love most? Bhapa, chitoi or patishapta."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Tell us in the comments!", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Bhapa, chitoi or patishapta? Tell us in the comments!" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": []
+  }
+}

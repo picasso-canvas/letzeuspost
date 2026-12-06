@@ -226,6 +226,76 @@ describe('runTask(task, input): output', () => {
     expect(rows).toHaveLength(2);
   });
 
+  describe('a task that checks its sources against the pages its web searches returned (#425 Decision 1)', () => {
+    const writePost: TaskDefinition<{ asset: string }> = {
+      ...pickPhoto,
+      name: 'writePost',
+      checkSources: ({ asset }, searchedUrls) =>
+        searchedUrls.includes(asset) ? undefined : `${asset} is not a page a search returned`,
+    };
+    const searched = (asset: string, searchedUrls?: string[]): AiResponse => ({
+      ...answer({ asset }),
+      ...(searchedUrls === undefined ? {} : { searchedUrls }),
+    });
+    const recorded = (...responses: AiResponse[]): AiFixture => ({
+      task: 'writePost',
+      promptVersion: 4,
+      responses,
+    });
+
+    it('passes each call the URLs its own searches returned, and returns an answer that passes', async () => {
+      const { runTask } = runnerWith(
+        recorded(searched('https://a.example/', ['https://a.example/', 'https://b.example/'])),
+      );
+      expect(await runTask(writePost, { scope, webSearch: true })).toEqual({
+        asset: 'https://a.example/',
+      });
+    });
+
+    it('retries an answer the check refuses, with the second call’s URLs only', async () => {
+      const { runTask, mock, rows } = runnerWith(
+        recorded(
+          searched('https://b.example/', ['https://a.example/']),
+          searched('https://b.example/', ['https://b.example/']),
+        ),
+      );
+      expect(await runTask(writePost, { scope, webSearch: true })).toEqual({
+        asset: 'https://b.example/',
+      });
+      expect(mock.calls).toHaveLength(2);
+      expect(rows).toHaveLength(2);
+    });
+
+    it('fails with the check’s reason after a second refusal; a call that searched nothing gives the check no URLs', async () => {
+      const { runTask, mock } = runnerWith(
+        recorded(
+          searched('https://planted.example/', ['https://a.example/']),
+          searched('https://planted.example/'),
+        ),
+      );
+      const failure = runTask(writePost, { scope, webSearch: true });
+      await expect(failure).rejects.toThrow(AiOutputError);
+      await expect(failure).rejects.toMatchObject({
+        cause: 'https://planted.example/ is not a page a search returned',
+      });
+      expect(mock.calls).toHaveLength(2);
+    });
+
+    it('never runs the check on an answer that fails the schema', async () => {
+      let checked = 0;
+      const counting: TaskDefinition<{ asset: string }> = {
+        ...writePost,
+        checkSources: () => {
+          checked += 1;
+          return undefined;
+        },
+      };
+      const { runTask } = runnerWith(recorded(answer({}), answer({ asset: 'ok' })));
+      expect(await runTask(counting, { scope })).toEqual({ asset: 'ok' });
+      expect(checked).toBe(1);
+    });
+  });
+
   it('doesn’t retry a call the provider refused, and records nothing for it', async () => {
     const { runTask, mock, rows } = runnerWith();
     await expect(runTask(pickPhoto, { scope })).rejects.toThrow(MissingFixtureError);

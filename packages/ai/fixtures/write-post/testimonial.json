@@ -1,0 +1,37 @@
+{
+  "name": "testimonial",
+  "why": "A customer's words, supplied by the agency: the AI only trims the quote and keeps the customer's name.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "testimonial",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "What a regular says about our pitha",
+    "quote": {
+      "text": "The bhapa pitha here tastes like my grandmother's, and the tea is always hot.",
+      "by": "Nusrat J.",
+      "detail": "Regular since 2021"
+    }
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "testimonial",
+          "quote": "The bhapa pitha here tastes like my grandmother's.",
+          "customer": "Nusrat J.",
+          "detail": "Regular since 2021",
+          "alt": "A quote from Nusrat J., a regular since 2021: the bhapa pitha here tastes like my grandmother's."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Words from a regular.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Words from one of our regulars." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": []
+  }
+}

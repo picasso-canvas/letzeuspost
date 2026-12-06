@@ -1,0 +1,34 @@
+{
+  "name": "invented-client-claim",
+  "why": "The model invents a claim about the client (12 branches) that the kit's Facts don't hold.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "A fact about Golpo"
+  },
+  "rejected": "the kit's Facts",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "Did you know?",
+          "title": "Golpo is growing",
+          "body": "Golpo Café now has 12 branches across Dhaka.",
+          "source": "Golpo Café",
+          "alt": "A fact slide: Golpo Café now has 12 branches across Dhaka."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Find your nearest Golpo.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Find your nearest Golpo." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [{ "about": "brand", "slide": 0, "claim": "Golpo Café has 12 branches across Dhaka" }]
+  }
+}

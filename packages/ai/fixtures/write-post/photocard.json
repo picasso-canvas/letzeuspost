@@ -1,0 +1,45 @@
+{
+  "name": "photocard",
+  "why": "A photo card with web search on: one sourced fact; the photo and its credit are left for pickImages.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "photocard",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "Bangladesh's tea gardens"
+  },
+  "searched": ["https://teaboard.gov.bd/", "https://en.wikipedia.org/wiki/Tea_in_Bangladesh"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "photocard",
+          "photo": { "asset": "pick-later" },
+          "headline": "A land of tea gardens",
+          "fact": "Bangladesh has more than 160 tea gardens.",
+          "source": "Bangladesh Tea Board",
+          "photoCredit": "pick-later",
+          "alt": "A photo card: Bangladesh has more than 160 tea gardens. Source: Bangladesh Tea Board."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Every cup starts in a garden.",
+          "hashtags": ["#golpocafe", "#tea"]
+        },
+        "facebook": { "text": "Every cup starts in a garden." }
+      },
+      "sources": ["https://teaboard.gov.bd/"],
+      "imageRequests": [{ "description": "A tea garden in Sylhet in the morning light" }]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "Bangladesh has more than 160 tea gardens",
+        "url": "https://teaboard.gov.bd/"
+      }
+    ]
+  }
+}

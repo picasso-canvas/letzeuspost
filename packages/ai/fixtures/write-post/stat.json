@@ -1,0 +1,40 @@
+{
+  "name": "stat",
+  "why": "A stat post with web search on: the big number is part of a listed fact with its address in sources.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "stat",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "How much tea the world drinks"
+  },
+  "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "stat",
+          "number": "2 billion",
+          "label": "cups of tea drunk around the world every day",
+          "source": "Tea Advisory Panel",
+          "alt": "A big number: 2 billion cups of tea are drunk around the world every day."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Add yours to the count.", "hashtags": ["#golpocafe", "#tea"] },
+        "facebook": { "text": "Add yours to the count today." }
+      },
+      "sources": ["https://www.teaadvisorypanel.com/tea-facts"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "2 billion cups of tea drunk around the world every day",
+        "url": "https://www.teaadvisorypanel.com/tea-facts"
+      }
+    ]
+  }
+}

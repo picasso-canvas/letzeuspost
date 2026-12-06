@@ -1,0 +1,42 @@
+{
+  "name": "unlisted-source",
+  "why": "A fact from the web whose page isn't in sources: every fact on a slide has its source URL in sources.",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "A fact about tea to go with winter pitha"
+  },
+  "rejected": "in sources",
+  "searched": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "Did you know?",
+          "title": "After water, the world drinks *tea*",
+          "body": "Tea is the most drunk drink on earth after water.",
+          "source": "FAO",
+          "alt": "A fact slide: after water, tea is the drink the world drinks most."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "What's in your cup today?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "What's in your cup today?" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "After water, tea is the most consumed drink in the world",
+        "url": "https://www.fao.org/markets-and-trade/commodities/tea/en/"
+      }
+    ]
+  }
+}

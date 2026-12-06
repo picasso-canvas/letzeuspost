@@ -9,7 +9,7 @@
 //   table); then the labelled data and the images, in order (vision input).
 // - Server-side refusal fallbacks are on (`fallbacks: "default"`); a final refusal rejects with `AiRefusalError`.
 // - No tool, unless the request asks for web search (only a task whose config line has `webSearch`): then the web
-//   search tool, and only it.
+//   search tool, and only it; the answer then carries the address of every page the searches returned (#425).
 // - Spend config/models.ts can't price exactly is reported apart, so the runner records it at an upper bound and the
 //   §22 caps count it (#420, Decision 4): web searches as a count, and the tokens written to the 1-hour cache or used
 //   by any model other than the one asked for (a fallback) as unpriced tokens.
@@ -98,6 +98,19 @@ function outputOf(content: readonly ContentBlock[]): unknown {
     // Not JSON: no output, so the runner's schema check fails and retries the call once.
     return undefined;
   }
+}
+
+/**
+ * The address of every page the web searches returned, each once, in order: only from the search tool's result blocks
+ * (#425, Decision 1), never from the model's text, so a page can't get its own link cited by naming it.
+ */
+function searchedUrlsOf(content: readonly ContentBlock[]): string[] {
+  const urls = content.flatMap((block) =>
+    block.type === 'web_search_tool_result' && Array.isArray(block.content)
+      ? block.content.map((result) => result.url)
+      : [],
+  );
+  return [...new Set(urls)];
 }
 
 /**
@@ -212,7 +225,11 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
         { usage },
       );
     }
-    return { output: outputOf(answer.content), usage };
+    return {
+      output: outputOf(answer.content),
+      usage,
+      ...(request.webSearch ? { searchedUrls: searchedUrlsOf(answer.content) } : {}),
+    };
   }
 
   return { complete };
