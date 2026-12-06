@@ -1,0 +1,40 @@
+{
+  "name": "bn-kit-number-reused",
+  "why": "A Bangla claim names the kit's opening hours and reuses one of their numbers to say something else (8 kinds of pitha): its numbers aren't all of the fact's (#426 Cerberus F1, Decision 1).",
+  "promptVersion": 4,
+  "language": "bn",
+  "idea": {
+    "kind": "single",
+    "layout": "text",
+    "networks": ["facebook"],
+    "pillar": "Pitha season",
+    "hook": "Winter pitha week is back at Golpo"
+  },
+  "rejected": "states every number of the fact it rests on and no other",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "পিঠা উৎসব",
+          "title": "শীতের *পিঠা*",
+          "body": "প্রতিদিন ৮ রকমের পিঠা, সবই চুলা থেকে গরম।",
+          "alt": "লেখা: শীতের পিঠা। প্রতিদিন ৮ রকমের পিঠা।"
+        }
+      ],
+      "captions": {
+        "facebook": { "text": "পিঠা উৎসব শুরু! এই সপ্তাহে চলে আসুন।" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "প্রতিদিন ৮ রকমের পিঠা",
+        "fact": "Daily 8am to 10pm"
+      }
+    ]
+  }
+}

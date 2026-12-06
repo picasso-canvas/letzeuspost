@@ -1,0 +1,42 @@
+{
+  "name": "bn-brand-suffix-world-number",
+  "why": "A Bangla caption names the client with a suffix and no hyphen (গল্প ক্যাফেতে) next to a number about the world, as if the client poured the world's tea (#426 Argus F1; #425 Decision 4).",
+  "promptVersion": 4,
+  "language": "bn",
+  "idea": {
+    "kind": "single",
+    "layout": "stat",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "How much tea the world drinks"
+  },
+  "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
+  "rejected": "A caption that names the brand holds only numbers from claims about the brand: 200 isn't",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "stat",
+          "number": "২০০ কোটি",
+          "label": "কাপ চা পান হয় সারা বিশ্বে, প্রতিদিন",
+          "source": "Tea Advisory Panel",
+          "alt": "বড় সংখ্যা: সারা বিশ্বে প্রতিদিন ২০০ কোটি কাপ চা পান হয়।"
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "আপনার কাপটাও যোগ করুন।", "hashtags": ["#golpocafe", "#চা"] },
+        "facebook": { "text": "গল্প ক্যাফেতে প্রতিদিন ২০০ কোটি কাপ চা।" }
+      },
+      "sources": ["https://www.teaadvisorypanel.com/tea-facts"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "২০০ কোটি কাপ চা পান হয় সারা বিশ্বে প্রতিদিন",
+        "url": "https://www.teaadvisorypanel.com/tea-facts"
+      }
+    ]
+  }
+}

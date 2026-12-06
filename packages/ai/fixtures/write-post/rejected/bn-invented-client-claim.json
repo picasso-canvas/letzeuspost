@@ -1,0 +1,42 @@
+{
+  "name": "bn-invented-client-claim",
+  "why": "A Bangla claim with no number invents something about the client (the best tea in Dhaka) and names a kit fact in English it doesn't say: a number-free claim needs a Bangla form of its fact, and the kit has none (#426 Cerberus F1, Decision 1).",
+  "promptVersion": 4,
+  "language": "bn",
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "A fact about Golpo"
+  },
+  "rejected": "with no number is copied from a fact written in its own script",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "জানেন কি?",
+          "title": "গল্প ক্যাফের চা",
+          "body": "গল্প ক্যাফের চা ধানমন্ডির সবার প্রিয় চা।",
+          "source": "গল্প ক্যাফে",
+          "alt": "তথ্য: গল্প ক্যাফের চা ধানমন্ডির সবার প্রিয় চা।"
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "এক কাপ হয়ে যাক?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "এক কাপ হয়ে যাক? চলে আসুন।" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "গল্প ক্যাফের চা ধানমন্ডির সবার প্রিয় চা",
+        "fact": "Pitha and tea"
+      }
+    ]
+  }
+}

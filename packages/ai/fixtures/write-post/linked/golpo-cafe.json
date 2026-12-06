@@ -1,7 +1,7 @@
 {
   "name": "golpo-cafe",
   "brand": "Golpo Café",
-  "why": "A type-only post in both languages from one idea: each states the kit's facts its own way, the Bangla one in আপনি (as the kit's examples write), Bangla digits and the brand's Bangla hashtag.",
+  "why": "A type-only post in both languages from one idea: each states the kit's facts its own way, the Bangla one in আপনি (as the kit's examples write), Bangla digits and the brand's Bangla hashtag. The Bangla post states only the kit's hours, all their numbers: the kit holds its number-free facts in English alone, so a Bangla post can't list them (#426 Decision 1).",
   "promptVersion": 4,
   "lessons": ["Editors keep Bangla captions to two short lines"],
   "idea": {
@@ -44,8 +44,8 @@
           "layout": "text",
           "kicker": "শীতের সকাল",
           "title": "ভোরের *পিঠা*",
-          "body": "প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা। সকাল ৮টায় দরজা খোলে, আড্ডা চলে সারাদিন।",
-          "alt": "লেখা: ভোরের পিঠা। প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা, সকাল ৮টায় দরজা খোলে।"
+          "body": "শীতের সকালে গরম পিঠা আর এক কাপ চা। দরজা খোলা সকাল ৮টা থেকে রাত ১১টা, প্রতিদিন।",
+          "alt": "লেখা: ভোরের পিঠা। শীতের সকালে গরম পিঠা আর এক কাপ চা, দরজা খোলা সকাল ৮টা থেকে রাত ১১টা, প্রতিদিন।"
         }
       ],
       "captions": {
@@ -65,13 +65,7 @@
       {
         "about": "brand",
         "slide": 0,
-        "claim": "প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা",
-        "fact": "Pitha made fresh every morning, on the spot"
-      },
-      {
-        "about": "brand",
-        "slide": 0,
-        "claim": "সকাল ৮টায় দরজা খোলে",
+        "claim": "দরজা খোলা সকাল ৮টা থেকে রাত ১১টা, প্রতিদিন",
         "fact": "8 am to 11 pm, every day"
       }
     ]

@@ -112,12 +112,47 @@ describe('writePost: one English post from an idea', () => {
     const { value, error, mock } = await run(fixture.idea, [fixture.recorded, fixture.recorded], {
       kit: kitFor(fixture),
       searched: fixture.searched,
+      language: fixture.language,
     });
     expect(value).toBeUndefined();
     expect(error).toBeInstanceOf(AiOutputError);
     expect(String(error.cause)).toContain(fixture.rejected);
     // Refused, retried once, refused again.
     expect(mock.calls).toHaveLength(2);
+  });
+
+  it('reads the brand’s name with a Bangla suffix, hyphen or none, as naming the brand (#426 Argus F1)', async () => {
+    const suffixed = rejected.find((fixture) => fixture.name === 'bn-brand-suffix-world-number');
+    for (const text of [
+      'গল্প ক্যাফেতে প্রতিদিন ২০০ কোটি কাপ চা।',
+      'গল্পক্যাফের প্রতিদিন ২০০ কোটি কাপ চা।',
+      'Golpoতে প্রতিদিন ২০০ কোটি কাপ চা।',
+      'Golpo-তে প্রতিদিন ২০০ কোটি কাপ চা।',
+    ]) {
+      const { content } = suffixed.recorded;
+      const answer = {
+        ...suffixed.recorded,
+        content: { ...content, captions: { ...content.captions, facebook: { text } } },
+      };
+      const { error } = await run(suffixed.idea, [answer, answer], {
+        searched: suffixed.searched,
+        language: 'bn',
+      });
+      expect(String(error?.cause), text).toContain(suffixed.rejected);
+    }
+    // Not the name: another word that starts with its letters, and the world's number in a caption without the name.
+    for (const text of ['গল্পের মতো, প্রতিদিন ২০০ কোটি কাপ চা।', 'প্রতিদিন ২০০ কোটি কাপ চা।']) {
+      const { content } = suffixed.recorded;
+      const answer = {
+        ...suffixed.recorded,
+        content: { ...content, captions: { ...content.captions, facebook: { text } } },
+      };
+      const { error } = await run(suffixed.idea, [answer], {
+        searched: suffixed.searched,
+        language: 'bn',
+      });
+      expect(error, text).toBeUndefined();
+    }
   });
 
   it('takes a second answer that passes after a first that invents a claim about the client', async () => {

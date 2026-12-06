@@ -1,7 +1,7 @@
 {
   "name": "ironline-studio",
   "brand": "Ironline Studio",
-  "why": "A list post in both languages: the brand has no Bangla name, so the Bangla post keeps Ironline as it is written, and it says তুমি because the editors' lesson asks for it.",
+  "why": "A list post in both languages: the brand has no Bangla name, so the Bangla post keeps Ironline as it is written, and it says তুমি because the editors' lesson asks for it. Its list holds the kit's facts with numbers, each with all of its fact's numbers: the coach and the free first class are in the kit in English alone, with no number, so a Bangla post can't list them (#426 Decision 1).",
   "promptVersion": 4,
   "lessons": ["Use তুমি, not আপনি, in Bangla posts"],
   "idea": {
@@ -47,12 +47,8 @@
         {
           "layout": "list",
           "title": "ছোট ক্লাস, পুরো মনোযোগ",
-          "items": [
-            "এক ক্লাসে সর্বোচ্চ ১২ জন",
-            "প্রতিটি ক্লাসে পাশে থাকেন একজন প্রশিক্ষক",
-            "প্রথম ক্লাস বিনামূল্যে"
-          ],
-          "alt": "তালিকা: ছোট ক্লাস, পুরো মনোযোগ। এক ক্লাসে সর্বোচ্চ ১২ জন, পাশে একজন প্রশিক্ষক, প্রথম ক্লাস বিনামূল্যে।"
+          "items": ["এক ক্লাসে সর্বোচ্চ ১২ জন", "মাসিক সদস্যপদ $১৪৯", "যাত্রা শুরু ২০১৮ সালে"],
+          "alt": "তালিকা: ছোট ক্লাস, পুরো মনোযোগ। এক ক্লাসে সর্বোচ্চ ১২ জন, মাসিক সদস্যপদ $১৪৯, যাত্রা শুরু ২০১৮ সালে।"
         }
       ],
       "captions": {
@@ -74,14 +70,14 @@
       {
         "about": "brand",
         "slide": 0,
-        "claim": "প্রতিটি ক্লাসে পাশে থাকেন একজন প্রশিক্ষক",
-        "fact": "A coach on the floor for every class"
+        "claim": "মাসিক সদস্যপদ $১৪৯",
+        "fact": "Monthly membership $149"
       },
       {
         "about": "brand",
         "slide": 0,
-        "claim": "প্রথম ক্লাস বিনামূল্যে",
-        "fact": "First class Free"
+        "claim": "যাত্রা শুরু ২০১৮ সালে",
+        "fact": "2018"
       }
     ]
   }

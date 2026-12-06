@@ -70,6 +70,8 @@ async function run(fixture, language, outputs, over = {}) {
 }
 
 const golpo = linked.find((fixture) => fixture.name === 'golpo-cafe');
+/** Golpo's Bangla claim of its opening hours, "8 am to 11 pm, every day" in the kit. */
+const hours = golpo.bn.facts.find((fact) => fact.fact === '8 am to 11 pm, every day');
 
 /** Golpo's Bangla answer with its slide, captions or facts changed. */
 const golpoBn = ({ slide = {}, captions = {}, facts }) => ({
@@ -186,6 +188,13 @@ describe('writePost: one Bangla post, written natively', () => {
     expect(text).toMatch(/never a translation/u);
   });
 
+  it('tells the model how a Bangla claim rests on its fact: all of its numbers, its words in the same script, or left out', () => {
+    const { text } = writePostPrompt;
+    expect(text).toMatch(/all of its numbers and no other/u);
+    expect(text).toMatch(/written in Bangla[^\n]*word for word/u);
+    expect(text).toMatch(/has no number[^\n]*leave it out/u);
+  });
+
   it('sends the brand block that sets the form of address: its examples, notes and lessons', async () => {
     const ironline = linked.find((fixture) => fixture.name === 'ironline-studio');
     const { mock } = await run(ironline, 'bn', [ironline.bn]);
@@ -196,8 +205,8 @@ describe('writePost: one Bangla post, written natively', () => {
 
   it('refuses Latin digits in Bangla text, on a slide or in a caption', async () => {
     const onSlide = golpoBn({
-      slide: { body: 'প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা। সকাল 8টায় দরজা খোলে।' },
-      facts: [golpo.bn.facts[0], { ...golpo.bn.facts[1], claim: 'সকাল 8টায় দরজা খোলে' }],
+      slide: { body: 'শীতের সকালে গরম পিঠা। দরজা খোলা সকাল 8টা থেকে রাত ১১টা, প্রতিদিন।' },
+      facts: [{ ...hours, claim: 'দরজা খোলা সকাল 8টা থেকে রাত ১১টা, প্রতিদিন' }],
     });
     expect(await refusedBn(onSlide)).toContain('Bangla digits');
     const inCaption = golpoBn({ captions: { facebook: { text: 'সকাল 8টা থেকে আমরা তৈরি।' } } });
@@ -221,21 +230,67 @@ describe('writePost: one Bangla post, written natively', () => {
   });
 
   it('refuses a Bangla claim about the brand that names no fact of the kit', async () => {
-    const [first, second] = golpo.bn.facts;
-    const unnamed = Object.fromEntries(Object.entries(first).filter(([key]) => key !== 'fact'));
-    expect(pathsOf(await refusedBn(golpoBn({ facts: [unnamed, second] })))).toEqual([
-      'facts.0.fact',
-    ]);
-    const invented = golpoBn({ facts: [{ ...first, fact: 'Open 24 hours' }, second] });
+    const unnamed = Object.fromEntries(Object.entries(hours).filter(([key]) => key !== 'fact'));
+    expect(pathsOf(await refusedBn(golpoBn({ facts: [unnamed] })))).toEqual(['facts.0.fact']);
+    const invented = golpoBn({ facts: [{ ...hours, fact: 'Open 24 hours' }] });
     expect(await refusedBn(invented)).toContain("names one of the kit's Facts");
   });
 
   it('refuses a Bangla claim about the brand with a number its fact doesn’t have', async () => {
     const answer = golpoBn({
-      slide: { body: 'প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা। সকাল ৭টায় দরজা খোলে।' },
-      facts: [golpo.bn.facts[0], { ...golpo.bn.facts[1], claim: 'সকাল ৭টায় দরজা খোলে' }],
+      slide: { body: 'শীতের সকালে গরম পিঠা। দরজা খোলা সকাল ৭টা থেকে রাত ১১টা, প্রতিদিন।' },
+      facts: [{ ...hours, claim: 'দরজা খোলা সকাল ৭টা থেকে রাত ১১টা, প্রতিদিন' }],
     });
-    expect(await refusedBn(answer)).toContain('only numbers of the fact');
+    expect(pathsOf(await refusedBn(answer))).toContain('facts.0.claim');
+  });
+
+  it('refuses a Bangla claim that states only some of its fact’s numbers: ৮ রকমের পিঠা over the hours (Cerberus F1)', async () => {
+    for (const [body, claim] of [
+      ['শীতের সকালে গরম পিঠা। দরজা খোলা সকাল ৮টা থেকে, প্রতিদিন।', 'দরজা খোলা সকাল ৮টা থেকে'],
+      ['প্রতিদিন ৮ রকমের পিঠা, সবই গরম।', 'প্রতিদিন ৮ রকমের পিঠা'],
+    ]) {
+      const answer = golpoBn({ slide: { body, alt: body }, facts: [{ ...hours, claim }] });
+      expect(await refusedBn(answer), claim).toContain(
+        'states every number of the fact it rests on and no other',
+      );
+    }
+  });
+
+  it('refuses a Bangla claim with no number over a fact the kit writes only in English (Cerberus F1)', async () => {
+    const answer = golpoBn({
+      slide: {
+        body: 'প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা। দরজা খোলা সকাল ৮টা থেকে রাত ১১টা, প্রতিদিন।',
+      },
+      facts: [
+        {
+          about: 'brand',
+          slide: 0,
+          claim: 'প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা',
+          fact: 'Pitha made fresh every morning, on the spot',
+        },
+        hours,
+      ],
+    });
+    const cause = await refusedBn(answer);
+    expect(pathsOf(cause)).toEqual(['facts.0.claim']);
+    expect(cause).toContain('with no number is copied from a fact written in its own script');
+  });
+
+  it('takes a Bangla claim copied from a fact the kit writes in Bangla, and refuses one that adds a word', async () => {
+    const kit = kitOf('Golpo Café');
+    kit.facts.different.push({ ...kit.facts.different[0], value: 'প্রতিদিন ভোরে টাটকা পিঠা' });
+    const fresh = (said) =>
+      golpoBn({
+        slide: { body: `${said}। দরজা খোলা সকাল ৮টা থেকে রাত ১১টা, প্রতিদিন।` },
+        facts: [{ about: 'brand', slide: 0, claim: said, fact: 'প্রতিদিন ভোরে টাটকা পিঠা' }, hours],
+      });
+    const copied = fresh('প্রতিদিন ভোরে টাটকা পিঠা');
+    const { value, error } = await run(golpo, 'bn', [copied], { kit });
+    expect(error).toBeUndefined();
+    expect(value).toEqual(copied);
+    const added = await refusedBn(fresh('প্রতিদিন ভোরে দারুণ টাটকা পিঠা'), kit);
+    expect(pathsOf(added)).toEqual(['facts.0.claim']);
+    expect(added).toContain("copied from its fact's own words");
   });
 
   it('reads a number by its value, whatever its digits: ৮ on the slide is the 8 of the kit’s hours', async () => {
