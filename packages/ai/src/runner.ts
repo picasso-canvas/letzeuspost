@@ -4,8 +4,9 @@
 // 1. config/models.ts names the task's provider, model and effort (switching a model is a one-line change there);
 // 2. the untrusted inputs (file text, client answers, page facts, images) reach the model only as labelled data blocks
 //    after the task's instructions, escaped so a planted closing tag stays inside its block (§22 Controls 1);
-// 3. the output is checked with the task's zod schema; a schema failure is retried once, then the task fails with a
-//    plain reason (§09);
+// 3. the output is checked with the task's zod schema, then, for a task that cites web pages, against the pages the
+//    call's web searches returned (#425, Decision 1); a failure is retried once, then the task fails with a plain
+//    reason (§09);
 // 4. every call that reached the model is recorded as one ai_usage row: task, model, prompt version, tokens, cost in
 //    micro-dollars, workspace and brand (§09 Cost, §13); spend with no exact price in config/models.ts is recorded at
 //    an upper bound, never left out (#420, Decision 4).
@@ -31,6 +32,12 @@ export interface TaskDefinition<Output> {
   /** The stable part of the prompt: no timestamps, ids or user text, so it stays byte-identical and cached (§09). */
   readonly instructions: string;
   readonly output: OutputSchema<Output>;
+  /**
+   * For a task that cites web pages (#425, Decision 1): checks an answer that passed `output` against the address of
+   * every page this call's web searches returned (none, when it searched nothing). Returns the plain reason to refuse
+   * it, or `undefined`. A refusal counts as a schema failure: retried once, then the task fails with the reason.
+   */
+  readonly checkSources?: (output: Output, searchedUrls: readonly string[]) => string | undefined;
 }
 
 /** Text the product didn't write (a file, an answer, a page, a comment), with a short label saying what it is. */
@@ -256,8 +263,13 @@ export function createRunner({ providers, recordUsage }: RunnerOptions) {
       // Recorded before the output is checked: a call whose answer is refused still cost its tokens.
       await record(response.usage);
       const checked = task.output.safeParse(response.output);
-      if (checked.success) return checked.data;
-      reason = checked.error.message;
+      if (!checked.success) {
+        reason = checked.error.message;
+        continue;
+      }
+      const refused = task.checkSources?.(checked.data, response.searchedUrls ?? []);
+      if (refused === undefined) return checked.data;
+      reason = refused;
     }
     throw new AiOutputError(`${task.name}: the answer did not have the expected shape, twice`, {
       cause: reason,

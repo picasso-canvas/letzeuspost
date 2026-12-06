@@ -77,6 +77,11 @@ export interface AiUsage {
 export interface AiResponse {
   readonly output: unknown;
   readonly usage: AiUsage;
+  /**
+   * On a call that could search the web: the address of every page its searches returned, each once, as the search
+   * tool gave them, never as the model wrote them (#425, Decision 1). A task checks the sources it cites against them.
+   */
+  readonly searchedUrls?: readonly string[];
 }
 
 /**
