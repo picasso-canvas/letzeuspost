@@ -1,7 +1,7 @@
 {
   "name": "kit-number-reused",
   "why": "The kit's opening hours are listed for a slide that uses their numbers in another claim (8 kinds of pitha, 10 plates each): the listed claim isn't what the slide says (Cerberus F1, Decision 4).",
-  "promptVersion": 3,
+  "promptVersion": 4,
   "idea": {
     "kind": "single",
     "layout": "cover",

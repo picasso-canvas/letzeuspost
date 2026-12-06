@@ -1,5 +1,5 @@
-// `writePost` (#425, §09 The tasks, Web search, Learning per brand; §22 Controls 1, 2, 3 and 7): writes one English
-// post from an idea. It reads the idea, the brand's kit and lessons, the layout fields and network rules of §07, and
+// `writePost` (#425, #426, §09 The tasks, Native Bangla, Web search, Learning per brand; §22 Controls 1, 2, 3 and 7):
+// writes one post, in English or Bangla, from an idea. It reads the idea, the brand's kit and lessons, the layout fields and network rules of §07, and
 // the brand's latest approved posts of the same layout (at most 5, none yet is fine). It returns the post content
 // (`PostContentSchema`: slides, a caption per network, sources, an image request per slide) and the list of the facts
 // its slides state, each with where it came from.
@@ -29,6 +29,16 @@
 //
 // Then the runner checks the answer against the pages the call's web searches returned (`checkSources`, #425,
 // Decision 1): every fact's page and every source is one of them, so a page can't get its own link cited by naming it.
+//
+// A post is in one language (§07), English or Bangla (#426, §09 Native Bangla). A Bangla post is written natively from
+// the idea and the kit, never translated: no task translates, and a linked pair (`writeLinkedPair`, §09 How a batch
+// runs step 3) is two calls from the same idea and kit, neither seeing the other's answer. Numbers are read by their
+// value whatever their digits (৪০ is 40). In a Bangla post:
+// - a claim about the brand can't be copied word for word from the kit's Facts, which may be in English: it names the
+//   fact it rests on (`fact`, copied whole from the kit's Facts or the agency's hook) and states only that fact's
+//   numbers; what it says is read for meaning by QC and the Bangla judge;
+// - slides and captions write numbers in Bangla digits (০–৯), apart from a link, the kit's own hashtags and the words
+//   of the agency's supplied quote.
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { networks, type Network, type NetworkName } from '../../../../config/networks.ts';
@@ -45,7 +55,10 @@ import { checkOutput } from '../checks/index.ts';
 import { buildPrompt } from '../prompts/build.ts';
 import { loadProductRules, parseTaskPrompt, type TaskPrompt } from '../prompts/load.ts';
 import type { AiScope } from '../runner.ts';
-import { line, nonBlank, normalised, type RunTask } from './shared.ts';
+import { language, line, nonBlank, normalised, type RunTask } from './shared.ts';
+
+/** The language a post is written in (§07: one per post). */
+export type Language = z.infer<typeof language>;
 
 /** §09 Web search: the layouts whose posts may search the web. */
 export const FACT_LAYOUTS = ['fact', 'stat', 'photocard'] as const satisfies readonly LayoutName[];
@@ -61,6 +74,9 @@ const NOT_CLAIMS: ReadonlySet<string> = new Set(['layout', 'source', 'photoCredi
 const NUMBER = /\p{Nd}+(?:[.,]\p{Nd}+)*/gu;
 /** A link: its digits are part of an address, not a claim (a caption may link a source, §07). */
 const LINK = /https?:\/\/\S+/giu;
+/** A number in Latin digits, which Bangla text doesn't use (§09 Native Bangla). */
+const LATIN_NUMBER = /[0-9]+(?:[.,][0-9]+)*/gu;
+const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
 
 const isFactLayout = (layout: LayoutName) =>
   (FACT_LAYOUTS as readonly LayoutName[]).includes(layout);
@@ -132,24 +148,39 @@ export const WritePostIdeaSchema = z
 
 export type WritePostIdea = z.input<typeof WritePostIdeaSchema>;
 
-/** A fact a slide states: about the brand (from the kit's Facts) or about the world (from a page found on the web). */
-const ClaimSchema = z.discriminatedUnion('about', [
-  z.strictObject({ about: z.literal('brand'), slide: z.int().min(0), claim: line }),
-  z.strictObject({
-    about: z.literal('world'),
-    slide: z.int().min(0),
-    claim: line,
-    url: z.url({ protocol: /^https?$/ }).max(2000),
-  }),
-]);
-
-/** What the model answers: the post content, and the facts its slides state. */
-export const WritePostAnswerSchema = z.strictObject({
-  content: PostContentSchema,
-  facts: z.array(ClaimSchema).max(MAX_FACTS),
+/** A fact about the world, from a page found on the web. */
+const WorldClaimSchema = z.strictObject({
+  about: z.literal('world'),
+  slide: z.int().min(0),
+  claim: line,
+  url: z.url({ protocol: /^https?$/ }).max(2000),
 });
 
-export type WritePostAnswer = z.infer<typeof WritePostAnswerSchema>;
+/** A claim about the brand: in English copied from the kit's Facts, in Bangla naming the fact it rests on. */
+const BrandClaimSchema = z.strictObject({
+  about: z.literal('brand'),
+  slide: z.int().min(0),
+  claim: line,
+});
+const BanglaBrandClaimSchema = BrandClaimSchema.extend({ fact: line });
+
+/** What the model answers, per language: the post content, and the facts its slides state. */
+export const WritePostAnswerSchemas = {
+  en: z.strictObject({
+    content: PostContentSchema,
+    facts: z
+      .array(z.discriminatedUnion('about', [BrandClaimSchema, WorldClaimSchema]))
+      .max(MAX_FACTS),
+  }),
+  bn: z.strictObject({
+    content: PostContentSchema,
+    facts: z
+      .array(z.discriminatedUnion('about', [BanglaBrandClaimSchema, WorldClaimSchema]))
+      .max(MAX_FACTS),
+  }),
+} as const satisfies Record<Language, z.ZodType>;
+
+export type WritePostAnswer = z.infer<(typeof WritePostAnswerSchemas)[Language]>;
 
 export interface WritePostInput {
   readonly scope: AiScope;
@@ -160,9 +191,18 @@ export interface WritePostInput {
     readonly kit: BrandKit;
     readonly lessons: readonly string[];
   };
-  /** The brand's most recent approved posts of the idea's layout, newest first: at most 5, none is fine. */
-  readonly examples: readonly { readonly scope: AiScope; readonly content: PostContent }[];
+  /**
+   * The brand's most recent approved posts of the idea's layout in the post's language, newest first: at most 5, none
+   * is fine.
+   */
+  readonly examples: readonly Example[];
   readonly idea: WritePostIdea;
+  readonly language: Language;
+}
+
+interface Example {
+  readonly scope: AiScope;
+  readonly content: PostContent;
 }
 
 interface KitItem {
@@ -252,8 +292,13 @@ const mentions = (text: string, name: string) =>
       .trim()} `,
   );
 
-/** The numbers a text states, leaving out the digits of a link. */
-const numbersOf = (text: string): string[] => text.replace(LINK, ' ').match(NUMBER) ?? [];
+/** A number's digits as Latin digits, so a number reads the same in Bangla and English text (৪০ is 40). */
+const byValue = (number: string): string =>
+  number.replace(/[০-৯]/gu, (digit) => String(BANGLA_DIGITS.indexOf(digit)));
+
+/** The numbers a text states, by value, leaving out the digits of a link. */
+const numbersOf = (text: string): string[] =>
+  (text.replace(LINK, ' ').match(NUMBER) ?? []).map(byValue);
 
 interface Text {
   readonly path: PropertyKey[];
@@ -309,8 +354,11 @@ interface Call {
   readonly webSearch: boolean;
   /** The numbers in the quote the agency supplied (a customer's "regular since 2021"): its words, not the model's. */
   readonly supplied: readonly string[];
+  /** The supplied quote's words as the agency wrote them (its digits too), or nothing. */
+  readonly quoted: string;
   /** The brand's names, from the kit. */
   readonly names: readonly string[];
+  readonly language: Language;
 }
 
 /** Every number in `texts` that isn't `allowed`, as an issue saying `where` it is. */
@@ -448,6 +496,59 @@ function captionIssues(
   });
 }
 
+/**
+ * A Bangla claim about the brand (#426): the fact it names is one of `known` (the kit's Facts and the hook), copied
+ * whole, and the claim states only that fact's numbers.
+ */
+function namedFactIssues(
+  claim: string,
+  named: string,
+  known: readonly string[],
+  at: PropertyKey[],
+): Issue[] {
+  const source = known.find((entry) => normalised(entry) === normalised(named));
+  if (source === undefined) {
+    return [
+      {
+        path: [...at, 'fact'],
+        message: `A claim about the brand names one of the kit's Facts, copied whole, and none is "${named}"`,
+      },
+    ];
+  }
+  const numbers = new Set(numbersOf(source));
+  return numbersOf(claim)
+    .filter((number) => !numbers.has(number))
+    .map((number) => ({
+      path: [...at, 'claim'],
+      message: `A claim about the brand states only numbers of the fact it rests on: "${named}" doesn't have ${number}`,
+    }));
+}
+
+/**
+ * §09 Native Bangla: a Bangla post's slides and captions write numbers in Bangla digits. A link, the kit's own
+ * hashtags and the supplied quote's numbers as the agency wrote them are left as they are.
+ */
+function latinDigitIssues({ content }: WritePostAnswer, { kit, quoted }: Call): Issue[] {
+  const own = kitHashtags(kit);
+  const theirs = new Set(quoted.match(LATIN_NUMBER) ?? []);
+  const slides = content.slides.flatMap((slide, index) =>
+    claimFields(slide, ['content', 'slides', index]).flatMap(({ texts }) => texts),
+  );
+  const captions = Object.entries(content.captions).flatMap(([network, caption]) =>
+    textsOf(caption, ['content', 'captions', network]).filter(
+      ({ path, text }) => !(path.includes('hashtags') && own.has(normalised(text))),
+    ),
+  );
+  return [...slides, ...captions].flatMap(({ path, text }) =>
+    (text.replace(LINK, ' ').match(LATIN_NUMBER) ?? [])
+      .filter((number) => !theirs.has(number))
+      .map((number) => ({
+        path,
+        message: `A Bangla post writes its numbers in Bangla digits (০–৯): ${number} isn't`,
+      })),
+  );
+}
+
 /** The fact checks (§09 Web search): where each fact came from, and that every source is cited. */
 function factIssues(
   { content, facts }: WritePostAnswer,
@@ -473,7 +574,11 @@ function factIssues(
       });
     }
     if (fact.about === 'brand') {
-      if (!known.some((source) => copiedFrom(fact.claim, source, free))) {
+      // A Bangla claim names its fact (the Bangla schema requires it, the English one refuses it).
+      const named = 'fact' in fact ? fact.fact : undefined;
+      if (typeof named === 'string') {
+        issues.push(...namedFactIssues(fact.claim, named, known, at));
+      } else if (!known.some((source) => copiedFrom(fact.claim, source, free))) {
         issues.push({
           path: [...at, 'claim'],
           message: `A claim about the brand is copied from one of the kit's Facts, words left out at most, and none says "${fact.claim}"`,
@@ -525,6 +630,7 @@ function answerIssues(answer: WritePostAnswer, call: Call): Issue[] {
     ...answer.content.slides.flatMap((slide, index) => slideIssues(slide, index, answer, call)),
     ...captionIssues(answer, call),
     ...factIssues(answer, call),
+    ...(call.language === 'bn' ? latinDigitIssues(answer, call) : []),
   ];
 }
 
@@ -546,7 +652,10 @@ function unsearched(
   return `Every fact's source is a page this post's web searches returned: ${planted.map((url) => `${url} isn't`).join('; ')}`;
 }
 
-/** Writes one English post from the idea; rejects with the runner's errors, or before any call on a bad input. */
+/**
+ * Writes one post from the idea, in `input.language`; rejects with the runner's errors, or before any call on a bad
+ * input.
+ */
 export async function writePost(runTask: RunTask, input: WritePostInput): Promise<WritePostAnswer> {
   const idea = WritePostIdeaSchema.parse(input.idea);
   const { kit, kitVersion, lessons } = input.brand;
@@ -565,11 +674,13 @@ export async function writePost(runTask: RunTask, input: WritePostInput): Promis
   });
 
   const webSearch = isFactLayout(idea.layout);
+  const { language } = input;
   const { quote } = idea;
-  const supplied =
-    quote === undefined ? [] : [quote.text, quote.by, quote.detail].flatMap(numbersOf);
-  const call: Call = { idea, kit, webSearch, supplied, names: brandNames(kit) };
-  const output = WritePostAnswerSchema.superRefine((answer, ctx) => {
+  const quoted = quote === undefined ? '' : [quote.text, quote.by, quote.detail].join('\n');
+  const supplied = numbersOf(quoted);
+  const call: Call = { idea, kit, webSearch, supplied, quoted, names: brandNames(kit), language };
+  const schema: z.ZodType<WritePostAnswer> = WritePostAnswerSchemas[language];
+  const output = schema.superRefine((answer, ctx) => {
     for (const { path, message } of answerIssues(answer, call)) {
       ctx.addIssue({ code: 'custom', path, message });
     }
@@ -582,8 +693,28 @@ export async function writePost(runTask: RunTask, input: WritePostInput): Promis
       label: `approved example ${String(index + 1)}`,
       text: JSON.stringify({ slides: content.slides, captions: content.captions }),
     })),
-    request: JSON.stringify({ language: 'en', ...idea, webSearch }),
+    request: JSON.stringify({ language, ...idea, webSearch }),
     webSearch,
   });
   return await runTask({ ...built.definition, checkSources: unsearched }, built.input);
+}
+
+/** A linked pair's input: one idea and brand, and the approved examples of each language. */
+export interface WriteLinkedPairInput extends Omit<WritePostInput, 'examples' | 'language'> {
+  readonly examples: Readonly<Record<Language, readonly Example[]>>;
+}
+
+/**
+ * Writes a linked EN + BN pair (§09 How a batch runs step 3): two writePost calls from the same idea and kit, each in
+ * its own language. Both start before either answers, so neither prompt can hold the other's text.
+ */
+export async function writeLinkedPair(
+  runTask: RunTask,
+  { examples, ...input }: WriteLinkedPairInput,
+): Promise<Record<Language, WritePostAnswer>> {
+  const [en, bn] = await Promise.all([
+    writePost(runTask, { ...input, examples: examples.en, language: 'en' }),
+    writePost(runTask, { ...input, examples: examples.bn, language: 'bn' }),
+  ]);
+  return { en, bn };
 }

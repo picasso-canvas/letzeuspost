@@ -47,6 +47,7 @@ const inputFor = (idea, over = {}) => ({
   brand: { scope, kitVersion: 3, kit: over.kit ?? fullKit(), lessons: over.lessons ?? LESSONS },
   examples: over.examples ?? [],
   idea,
+  language: over.language ?? 'en',
 });
 
 const usage = { inputTokens: 1_000, outputTokens: 500, cachedTokens: 0, cacheWriteTokens: 0 };

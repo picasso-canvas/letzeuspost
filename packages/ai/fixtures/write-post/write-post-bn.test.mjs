@@ -90,6 +90,9 @@ async function refusedBn(answer, kit) {
   return String(error.cause);
 }
 
+/** The paths of the issues in a refused answer's cause (a JSON list of zod issues), as `a.0.b`. */
+const pathsOf = (cause) => JSON.parse(cause).map((issue) => issue.path.join('.'));
+
 /** The XML escape the runner applies to data. */
 const escapedXml = (text) =>
   text.replace(
@@ -97,12 +100,15 @@ const escapedXml = (text) =>
     (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char],
   );
 
-/** Every string in a value, however deep. */
+/** Fields that hold a name from a fixed list (`about: "brand"`, `layout: "text"`), not text the model wrote. */
+const NAMES = new Set(['about', 'layout']);
+
+/** Every string the model wrote in a value, however deep. */
 const stringsIn = (value) =>
   typeof value === 'string'
     ? [value]
     : typeof value === 'object' && value !== null
-      ? Object.values(value).flatMap(stringsIn)
+      ? Object.entries(value).flatMap(([key, entry]) => (NAMES.has(key) ? [] : stringsIn(entry)))
       : [];
 
 /** The sentences of a text: what a translation step maps one by one. */
@@ -175,8 +181,8 @@ describe('writePost: one Bangla post, written natively', () => {
     expect(text).toContain('### Writing in Bangla');
     expect(text).toMatch(/form of address the brand block sets[^\n]*আপনি or তুমি/u);
     expect(text).toContain('Bangla digits (০–৯)');
-    expect(text).toMatch(/`nameBn`[^\n]*own spelling/u);
-    expect(text).toMatch(/common Bangla word[^\n]*unless the brand’s own examples/u);
+    expect(text).toMatch(/own spelling[^\n]*`nameBn`/u);
+    expect(text).toMatch(/common Bangla word[^\n]*unless the brand's own examples/u);
     expect(text).toMatch(/never a translation/u);
   });
 
@@ -195,7 +201,7 @@ describe('writePost: one Bangla post, written natively', () => {
     });
     expect(await refusedBn(onSlide)).toContain('Bangla digits');
     const inCaption = golpoBn({ captions: { facebook: { text: 'সকাল 8টা থেকে আমরা তৈরি।' } } });
-    expect(await refusedBn(inCaption)).toContain('captions.facebook.text');
+    expect(pathsOf(await refusedBn(inCaption))).toEqual(['content.captions.facebook.text']);
   });
 
   it('takes Latin digits in a link and in the kit’s own hashtags', async () => {
@@ -216,8 +222,10 @@ describe('writePost: one Bangla post, written natively', () => {
 
   it('refuses a Bangla claim about the brand that names no fact of the kit', async () => {
     const [first, second] = golpo.bn.facts;
-    const { fact: _left, ...unnamed } = first;
-    expect(await refusedBn(golpoBn({ facts: [unnamed, second] }))).toContain('facts.0.fact');
+    const unnamed = Object.fromEntries(Object.entries(first).filter(([key]) => key !== 'fact'));
+    expect(pathsOf(await refusedBn(golpoBn({ facts: [unnamed, second] })))).toEqual([
+      'facts.0.fact',
+    ]);
     const invented = golpoBn({ facts: [{ ...first, fact: 'Open 24 hours' }, second] });
     expect(await refusedBn(invented)).toContain("names one of the kit's Facts");
   });

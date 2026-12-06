@@ -1,7 +1,7 @@
 {
   "name": "unlisted-number",
   "why": "The stat slide's number (3 billion) is in no fact the post lists, so it has no source.",
-  "promptVersion": 3,
+  "promptVersion": 4,
   "idea": {
     "kind": "single",
     "layout": "stat",
