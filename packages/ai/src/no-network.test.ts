@@ -1,8 +1,8 @@
 // No network call in builder code paths (#404, §09 Development and tests: "builders never call the live API"; §20).
 // The checks: running tasks on the mock (an answer, a retried answer, a refused answer, a missing recording) opens no
 // connection of any kind; no file in @lzp/ai's source reaches for the network, except that the Anthropic provider
-// (`anthropic-provider.ts`, #420) is the one file that imports the Anthropic SDK; only the package's index and the
-// provider's own test (on stubbed HTTP) import that file, and no journey does; and nothing mentions the SDK's webhook
+// (`anthropic-provider.ts`, #420) is the one file that imports the Anthropic SDK; only the provider's own test (on
+// stubbed HTTP) imports that file, and no journey does; and nothing mentions the SDK's webhook
 // helper (#420, #486, #487): GHSA-x3ff-w252-2g7j in `@stablelib/ed25519` is accepted only because nothing calls it.
 import dns from 'node:dns';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -100,8 +100,11 @@ describe('@lzp/ai source', () => {
   const sdk = /['"]@anthropic-ai\//;
   /** The one file allowed to import the Anthropic SDK (#420). */
   const PROVIDER_FILE = 'anthropic-provider.ts';
-  /** The files allowed to import the provider: the package's index (for the app) and its own stubbed-HTTP test. */
-  const providerImporters = ['index.ts', 'anthropic-provider.test.ts'];
+  /**
+   * The files allowed to import the provider: only its own stubbed-HTTP test. The package's index doesn't export it
+   * yet (#420): the app that runs it live is wired up in a later task.
+   */
+  const providerImporters = ['anthropic-provider.test.ts'];
   const importsProvider = /['"]\.{1,2}\/(?:[^'"]*\/)?anthropic-provider(?:\.ts)?['"]/;
 
   it('has files to check', () => {
@@ -130,7 +133,7 @@ describe('@lzp/ai source', () => {
     expect(importers).toEqual([PROVIDER_FILE]);
   });
 
-  it(`imports ${PROVIDER_FILE} only from the package index and its own stubbed-HTTP test`, () => {
+  it(`imports ${PROVIDER_FILE} only from its own stubbed-HTTP test`, () => {
     const importers = sources
       .filter(({ text }) => importsProvider.test(text))
       .map(({ file }) => file);

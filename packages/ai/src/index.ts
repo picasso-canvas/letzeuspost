@@ -14,11 +14,6 @@ export {
 } from './provider.ts';
 export { MissingFixtureError, mockProvider, type AiFixture } from './mock-provider.ts';
 export {
-  anthropicProvider,
-  LIVE_AI_FLAG,
-  type AnthropicProviderOptions,
-} from './anthropic-provider.ts';
-export {
   AiOutputError,
   AiUsageError,
   createRunner,
