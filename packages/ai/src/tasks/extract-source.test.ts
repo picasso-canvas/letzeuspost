@@ -62,7 +62,9 @@ describe('extractSourceTask', () => {
       'output',
       'promptVersion',
       'task',
+      'webSearch',
     ]);
+    expect(mock.calls[0]?.webSearch).toBe(false);
   });
 });
 

@@ -1,7 +1,8 @@
 // The provider interface (#404, §09 Model and provider config: "the code talks to a provider interface, so another
 // provider can be added later without touching the pipeline"). The runner (./runner.ts) builds an `AiRequest` from
 // config/models.ts and the task; a provider sends it to a model and returns the structured output and the tokens it
-// used. Builders and tests use the mock (./mock-provider.ts); the Anthropic provider is a later task.
+// used. Builders and tests use the mock (./mock-provider.ts); the app uses the Anthropic provider
+// (./anthropic-provider.ts, #420), which makes a live call only with LZP_LIVE_AI=1.
 import type { AiTask } from '../../../config/models.ts';
 
 export type { AiTask };
@@ -48,17 +49,28 @@ export interface AiRequest {
   readonly images: readonly AiImage[];
   /** The output's shape (structured output, §09: every task returns structured output). */
   readonly output: OutputSchema<unknown>;
+  /**
+   * Whether the model may search the web (§09 Web search: fact, stat and photo-card posts only). The runner sets it
+   * only for a task whose config/models.ts line has `webSearch`, when the task's input asks for it.
+   */
+  readonly webSearch: boolean;
 }
 
 /**
  * What a call used, as the provider counts it: cached tokens are the ones read from the prompt cache, cache-write
  * tokens the ones written to it (priced apart from plain input, so a provider reports them apart too).
+ *
+ * Spend config/models.ts can't price exactly is reported on top (#420, Decision 4): `webSearches` are priced per
+ * search, and `unpricedTokens` (tokens written to the 1-hour cache, a fallback model's tokens) at the highest token
+ * price in the table, an upper bound, so the §22 caps still count them. Both are 0 when left out.
  */
 export interface AiUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly cachedTokens: number;
   readonly cacheWriteTokens: number;
+  readonly webSearches?: number;
+  readonly unpricedTokens?: number;
 }
 
 /** A model's answer: its structured output (not yet checked) and the tokens it used. */
@@ -72,12 +84,27 @@ export interface AiResponse {
  * provider gives what it used as `usage`, and the runner records it before passing the error on: it cost tokens.
  */
 export class AiProviderError extends Error {
-  override readonly name = 'AiProviderError';
+  override readonly name: string = 'AiProviderError';
   readonly usage: AiUsage | undefined;
 
   constructor(message: string, options: { usage?: AiUsage; cause?: unknown } = {}) {
     super(message, { cause: options.cause });
     this.usage = options.usage;
+  }
+}
+
+/**
+ * A final refusal (§22 Controls 6): the model declined, and so did the fallback the provider asked for. Its message is
+ * a plain reason the post can be marked failed with; `category` is the provider's policy category, when it gives one.
+ * `usage` is what both models used, the fallback's tokens as `unpricedTokens`, so the runner records it.
+ */
+export class AiRefusalError extends AiProviderError {
+  override readonly name = 'AiRefusalError';
+  readonly category: string | null;
+
+  constructor(message: string, options: { usage: AiUsage; category: string | null }) {
+    super(message, { usage: options.usage });
+    this.category = options.category;
   }
 }
 

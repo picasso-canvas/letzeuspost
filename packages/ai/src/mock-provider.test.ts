@@ -16,6 +16,7 @@ function request(task: AiRequest['task'], promptVersion: number): AiRequest {
     data: '',
     images: [],
     output: { safeParse: (value) => ({ success: true, data: value }) },
+    webSearch: false,
   };
 }
 

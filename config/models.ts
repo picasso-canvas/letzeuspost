@@ -23,9 +23,12 @@ export const models = {
   learnLessons: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'low' },
 } as const;
 
-// USD per million tokens, checked 2026-11-06 (Anthropic pricing). Dollars per million tokens are micro-dollars per
-// token, the unit §13 stores money in.
-export const prices = { 'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2 } } as const;
+// USD per million tokens, checked 2026-11-06 (Anthropic pricing); the 5-minute cache write ($5, 1.25x input) checked
+// 2026-12-05 (#420, Decision 2). Dollars per million tokens are micro-dollars per token, the unit §13 stores money in.
+// `webSearch` is USD per search ($10 per 1,000, #420, Decision 4).
+export const prices = {
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, webSearch: 0.01 },
+} as const;
 
 export type AiTask = keyof typeof models;
 
@@ -36,6 +39,21 @@ const modelId = z
   .refine((id) => !/-\d{8}$/.test(id), 'Model ids are never date-suffixed (§09)');
 
 const usdPerMillionTokens = z.number().nonnegative();
+
+/**
+ * A model's prices. `cacheWrite` is the 5-minute prompt-cache write (#420, Decision 2), the only cache the provider
+ * asks for; a model without it has the tokens a call writes to the cache recorded at the highest token price in the
+ * table, an upper bound, never as free (#420, Decision 4). `webSearch` is USD per search, not per million tokens.
+ */
+const modelPriceSchema = z.strictObject({
+  input: usdPerMillionTokens,
+  output: usdPerMillionTokens,
+  cacheRead: usdPerMillionTokens,
+  cacheWrite: usdPerMillionTokens.optional(),
+  webSearch: z.number().nonnegative(),
+});
+
+export type ModelPrice = z.infer<typeof modelPriceSchema>;
 
 export const modelConfigSchema = z
   .strictObject({
@@ -49,14 +67,7 @@ export const modelConfigSchema = z
         webSearch: z.literal('fact-layouts').optional(),
       }),
     ),
-    prices: z.record(
-      modelId,
-      z.strictObject({
-        input: usdPerMillionTokens,
-        output: usdPerMillionTokens,
-        cacheRead: usdPerMillionTokens,
-      }),
-    ),
+    prices: z.record(modelId, modelPriceSchema),
   })
   .refine(
     ({ models, prices }) =>

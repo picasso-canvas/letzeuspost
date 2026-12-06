@@ -66,7 +66,30 @@ describe('runTask(task, input): config', () => {
       effort: models.pickImages.effort,
       instructions: pickPhoto.instructions,
       output: ImageRefSchema,
+      webSearch: false,
     });
+  });
+
+  it('asks for web search on a task whose config allows it, only when its input asks (§09 Web search)', async () => {
+    const writePost = { ...pickPhoto, name: 'writePost' as const };
+    const { runTask, mock } = runnerWith({
+      task: 'writePost',
+      promptVersion: 4,
+      responses: [answer({ asset: 'a' }), answer({ asset: 'b' }), answer({ asset: 'c' })],
+    });
+    await runTask(writePost, { scope, webSearch: true });
+    await runTask(writePost, { scope, webSearch: false });
+    await runTask(writePost, { scope });
+    expect(mock.calls.map(({ webSearch }) => webSearch)).toEqual([true, false, false]);
+  });
+
+  it('refuses web search on a task whose config has none, before any call', async () => {
+    const { runTask, mock, rows } = runnerWith(recording(answer({ asset: 'golpo-latte' })));
+    await expect(runTask(pickPhoto, { scope, webSearch: true })).rejects.toThrow(
+      'pickImages: web search is not allowed for this task in config/models.ts',
+    );
+    expect(mock.calls).toEqual([]);
+    expect(rows).toEqual([]);
   });
 });
 
@@ -242,22 +265,13 @@ describe('runTask(task, input): usage', () => {
     expect(rows[0]?.row.costMicroUsd).toBe(1);
   });
 
-  it('refuses a call that wrote to the prompt cache while that has no price, and never records it as free (Cerberus F1)', async () => {
-    const writes = { ...usage, cacheWriteTokens: 500 };
-    const { runTask, rows } = runnerWith(recording({ output: { asset: 'a' }, usage: writes }));
-    const failure = runTask(pickPhoto, { scope });
-    await expect(failure).rejects.toThrow(AiUsageError);
-    await expect(failure).rejects.toThrow(
-      'claude-opus-5-5: 500 tokens written to the prompt cache have no price in config/models.ts',
-    );
-    expect(rows).toEqual([]);
-  });
-
   it.each([
     ['a negative count', { inputTokens: -1 }],
     ['a fraction of a token', { outputTokens: 0.5 }],
     ['no count at all', { cachedTokens: Number.NaN }],
     ['an unsafe integer', { cacheWriteTokens: 2 ** 60 }],
+    ['a fraction of a web search', { webSearches: 0.5 }],
+    ['a negative count of tokens with no price', { unpricedTokens: -1 }],
   ])(
     'fails the task with a plain reason when the provider reports %s (Argus F2)',
     async (_, broken) => {
@@ -270,6 +284,22 @@ describe('runTask(task, input): usage', () => {
       expect(rows).toEqual([]);
     },
   );
+
+  it('adds $0.01 for each web search, 10,000 micro-dollars, to the tokens’ cost (#420, Decision 4)', async () => {
+    const searched = { ...usage, webSearches: 2 };
+    const { runTask, rows } = runnerWith(recording({ output: { asset: 'a' }, usage: searched }));
+    await runTask(pickPhoto, { scope });
+    // 22,600 for the tokens + 2 × 10,000.
+    expect(rows[0]?.row).toMatchObject({ inputTokens: 1_200, costMicroUsd: 42_600 });
+  });
+
+  it('records tokens with no price at the highest token price in config/models.ts, $20 per million, as an upper bound (Cerberus F1)', async () => {
+    const unpriced = { ...usage, unpricedTokens: 301 };
+    const { runTask, rows } = runnerWith(recording({ output: { asset: 'a' }, usage: unpriced }));
+    await runTask(pickPhoto, { scope });
+    // 22,600 for the priced tokens + 301 × 20.
+    expect(rows[0]?.row).toMatchObject({ inputTokens: 1_200, costMicroUsd: 28_620 });
+  });
 
   it('records what a call the provider failed after the model ran used, then fails with its error (Cerberus F2)', async () => {
     const refused = new AiProviderError('the model and its fallback refused', { usage });
