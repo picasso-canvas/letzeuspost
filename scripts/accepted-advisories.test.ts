@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -142,6 +143,104 @@ describe('GHSA-fc5q-39xc-vjpf (picomatch) stays on its accepted path', () => {
     ).concat('\n  some-runtime-lib@1.0.0:\n    dependencies:\n      picomatch: 4.0.7\n');
     expect(viaRuntime).not.toBe(LOCKFILE);
     expect(reachedAtRuntime(viaRuntime).has('picomatch')).toBe(true);
+  });
+});
+
+/** What keeps GHSA-x3ff-w252-2g7j's ignore from covering more than Zeus accepted; empty when the path is unchanged. */
+function ed25519OffPath(lockfile: string): string[] {
+  const graph = edges(lockfile);
+  const dependents = (name: string): string[] =>
+    graph.filter((e) => e.to === name).map((e) => `${e.from} ${e.group}`);
+  const problems: string[] = [];
+  if (dependents('@stablelib/ed25519').length === 0)
+    problems.push(
+      '@stablelib/ed25519 is gone: remove its ignore from osv-scanner.toml and this test',
+    );
+  else if (
+    JSON.stringify(dependents('@stablelib/ed25519')) !==
+    JSON.stringify(['standardwebhooks dependencies'])
+  )
+    problems.push(`@stablelib/ed25519 is used by ${dependents('@stablelib/ed25519').join(', ')}`);
+  if (
+    JSON.stringify(dependents('standardwebhooks')) !==
+    JSON.stringify(['@anthropic-ai/sdk dependencies'])
+  )
+    problems.push(`standardwebhooks is used by ${dependents('standardwebhooks').join(', ')}`);
+  if (
+    JSON.stringify(dependents('@anthropic-ai/sdk')) !==
+    JSON.stringify(['importer:packages/ai dependencies'])
+  )
+    problems.push(`@anthropic-ai/sdk is used by ${dependents('@anthropic-ai/sdk').join(', ')}`);
+  return problems;
+}
+
+/**
+ * How source reaches the SDK's webhook helper (the one place it uses ed25519): the package name, `.webhooks`,
+ * `['webhooks']`, or `const { webhooks } = client`. A plain object key (`{ webhooks: true }`) is not a use.
+ */
+const WEBHOOK_HELPER =
+  /standardwebhooks|\.webhooks\b|\[\s*['"`]webhooks['"`]\s*\]|\{[^{}]*\bwebhooks\b[^{}]*\}\s*=(?!=)/;
+
+/** Tracked source files in apps/ and packages/ that use the webhook helper. */
+function webhookUsers(): string[] {
+  const root = new URL('..', import.meta.url);
+  const files = execFileSync('git', ['ls-files', '-z', '--', 'apps', 'packages'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter((f) => /\.(ts|tsx|mts|mjs|js|jsx)$/.test(f));
+  return files.filter((f) => WEBHOOK_HELPER.test(readFileSync(new URL(f, root), 'utf8')));
+}
+
+describe('GHSA-x3ff-w252-2g7j (@stablelib/ed25519) stays on its accepted path', () => {
+  it('is accepted in osv-scanner.toml', () => {
+    expect(OSV_CONFIG).toContain('id = "GHSA-x3ff-w252-2g7j"');
+  });
+
+  it('comes only through standardwebhooks, the Anthropic SDK and packages/ai', () => {
+    expect(all.some((e) => e.to === '@stablelib/ed25519')).toBe(true);
+    expect(ed25519OffPath(LOCKFILE)).toEqual([]);
+  });
+
+  it('catches the package arriving another way, and the SDK used from another workspace package', () => {
+    const viaOther = `${LOCKFILE}\n  some-runtime-lib@1.0.0:\n    dependencies:\n      '@stablelib/ed25519': 1.0.3\n`;
+    expect(ed25519OffPath(viaOther)).toEqual([
+      '@stablelib/ed25519 is used by standardwebhooks dependencies, some-runtime-lib dependencies',
+    ]);
+    const sdkElsewhere = LOCKFILE.replace(
+      /(\n {2}packages\/ui:\n {4}dependencies:\n)/,
+      "$1      '@anthropic-ai/sdk':\n        specifier: 1.16.0\n        version: 1.16.0\n",
+    );
+    expect(sdkElsewhere).not.toBe(LOCKFILE);
+    expect(ed25519OffPath(sdkElsewhere)).toEqual([
+      '@anthropic-ai/sdk is used by importer:packages/ai dependencies, importer:packages/ui dependencies',
+    ]);
+  });
+
+  it('no source file calls the SDK webhook helper', () => {
+    expect(webhookUsers()).toEqual([]);
+  });
+
+  it('the webhook pattern catches every way to reach the helper, and not a plain object key', () => {
+    for (const code of [
+      "import { Webhook } from 'standardwebhooks';",
+      'await client.webhooks.unwrap(body, headers);',
+      "const w = client['webhooks'];",
+      'const w = client[ "webhooks" ];',
+      'const { webhooks } = client;',
+      'const { messages, webhooks: hooks } = new Anthropic();',
+      'let { webhooks } = sdk;',
+    ])
+      expect(WEBHOOK_HELPER.test(code), code).toBe(true);
+    for (const code of [
+      'const config = { webhooks: true };',
+      'return { webhooks: [], ok: 1 };',
+      'if ({ webhooks } == other) {}',
+      'const webhooksUrl = process.env.WEBHOOKS_URL;',
+      'billing.webhooksSecret',
+    ])
+      expect(WEBHOOK_HELPER.test(code), code).toBe(false);
   });
 });
 
