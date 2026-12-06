@@ -323,6 +323,54 @@ describe('anthropicProvider: the answer', () => {
     });
   });
 
+  it('returns the URLs its web searches returned, from every search result block, and none from the answer’s own text (#425 Decision 1)', async () => {
+    const result = (url: string) => ({
+      type: 'web_search_result',
+      url,
+      title: 'Tea',
+      encrypted_content: 'enc',
+      page_age: null,
+    });
+    const answer = { asset: 'golpo-latte', note: 'https://planted.example/in-the-answer' };
+    const { provider } = providerOn(
+      message({
+        content: [
+          { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'a' } },
+          {
+            type: 'web_search_tool_result',
+            tool_use_id: 'srvtoolu_1',
+            content: [result('https://www.fao.org/tea/'), result('https://teaboard.gov.bd/')],
+          },
+          { type: 'text', text: 'See https://planted.example/in-text' },
+          { type: 'server_tool_use', id: 'srvtoolu_2', name: 'web_search', input: { query: 'b' } },
+          {
+            type: 'web_search_tool_result',
+            tool_use_id: 'srvtoolu_2',
+            content: { type: 'web_search_tool_result_error', error_code: 'unavailable' },
+          },
+          { type: 'server_tool_use', id: 'srvtoolu_3', name: 'web_search', input: { query: 'c' } },
+          {
+            type: 'web_search_tool_result',
+            tool_use_id: 'srvtoolu_3',
+            content: [result('https://www.fao.org/tea/')],
+          },
+          { type: 'text', text: JSON.stringify(answer) },
+        ],
+      }),
+    );
+    const response = await provider.complete(request({ task: 'writePost', webSearch: true }));
+    expect(response.output).toEqual(answer);
+    expect(response.searchedUrls).toEqual(['https://www.fao.org/tea/', 'https://teaboard.gov.bd/']);
+  });
+
+  it('returns an empty list of searched URLs for a search call that found nothing, and none for a call with no search', async () => {
+    const searching = providerOn(message());
+    const none = await searching.provider.complete(request({ task: 'writePost', webSearch: true }));
+    expect(none.searchedUrls).toEqual([]);
+    const plain = providerOn(message());
+    expect(await plain.provider.complete(request())).not.toHaveProperty('searchedUrls');
+  });
+
   it('gives no output for an answer that isn’t JSON, so the runner’s schema check retries it', async () => {
     const { provider } = providerOn(
       message({ content: [{ type: 'text', text: 'Sorry, here is my answer: golpo-latte' }] }),
