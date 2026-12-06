@@ -1,0 +1,38 @@
+{
+  "name": "quote",
+  "why": "A line from the brand's people: the agency supplies the quote and who said it; the AI only places it.",
+  "promptVersion": 1,
+  "idea": {
+    "kind": "single",
+    "layout": "quote",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Behind the counter",
+    "hook": "Our head cook on making pitha",
+    "quote": {
+      "text": "We steam every pitha the moment you order it.",
+      "by": "Rahim Uddin",
+      "detail": "Head cook"
+    }
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "quote",
+          "quote": "We steam every pitha the moment you order it.",
+          "person": "Rahim Uddin",
+          "role": "Head cook",
+          "public": false,
+          "alt": "A quote from Rahim Uddin, head cook: we steam every pitha the moment you order it."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Meet the hands behind your pitha.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Meet the hands behind your pitha." }
+      },
+      "sources": [],
+      "imageRequests": [{ "description": "The head cook at the steamer" }]
+    },
+    "facts": []
+  }
+}

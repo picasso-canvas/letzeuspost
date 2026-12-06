@@ -1,0 +1,38 @@
+{
+  "name": "changed-testimonial",
+  "why": "The model rewrites the customer's words: a testimonial's quote is the agency's, the AI may only trim it.",
+  "promptVersion": 1,
+  "idea": {
+    "kind": "single",
+    "layout": "testimonial",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "What a regular says about our pitha",
+    "quote": {
+      "text": "The bhapa pitha here tastes like my grandmother's, and the tea is always hot.",
+      "by": "Nusrat J.",
+      "detail": "Regular since 2021"
+    }
+  },
+  "rejected": "supplied quote",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "testimonial",
+          "quote": "The best bhapa pitha in Dhaka, better than my grandmother's.",
+          "customer": "Nusrat J.",
+          "detail": "Regular since 2021",
+          "alt": "A quote from Nusrat J.: the best bhapa pitha in Dhaka."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Words from a regular.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Words from a regular." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": []
+  }
+}

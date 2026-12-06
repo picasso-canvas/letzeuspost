@@ -1,0 +1,49 @@
+{
+  "name": "step",
+  "why": "A how-to carousel: each step slide's picture is left for pickImages, and each has an image request.",
+  "promptVersion": 1,
+  "idea": {
+    "kind": "carousel",
+    "layout": "step",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "How to eat bhapa pitha"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "step",
+          "n": 1,
+          "of": 2,
+          "image": { "asset": "pick-later" },
+          "title": "Break it open",
+          "body": "Let the steam out before the first bite.",
+          "alt": "Step 1 of 2: break the bhapa pitha open and let the steam out."
+        },
+        {
+          "layout": "step",
+          "n": 2,
+          "of": 2,
+          "image": { "asset": "pick-later" },
+          "title": "Dip it in gur",
+          "body": "Date molasses and warm rice cake, one bite at a time.",
+          "alt": "Step 2 of 2: dip the pitha in date molasses."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Two steps to the best bite of winter.",
+          "hashtags": ["#golpocafe"]
+        },
+        "facebook": { "text": "Two steps to the best bite of winter. Which step do you skip?" }
+      },
+      "sources": [],
+      "imageRequests": [
+        { "description": "Hands breaking open a steaming bhapa pitha" },
+        { "description": "A piece of pitha dipped in date molasses" }
+      ]
+    },
+    "facts": []
+  }
+}

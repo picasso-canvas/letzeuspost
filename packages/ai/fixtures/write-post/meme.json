@@ -1,0 +1,35 @@
+{
+  "name": "meme",
+  "why": "A meme with the brand's own mascot, for a brand whose kit switches memes on.",
+  "promptVersion": 1,
+  "memes": true,
+  "idea": {
+    "kind": "single",
+    "layout": "meme",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "The first pitha of winter"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "meme",
+          "panels": [
+            { "mascot": true, "label": "Me before pitha season" },
+            { "mascot": true, "label": "Me after the first bhapa pitha" }
+          ],
+          "text": "Winter starts with the first bite",
+          "alt": "The café mascot in two panels: tired before pitha season, beaming after the first bhapa pitha."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Tag a friend who needs pitha.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Tag a friend who needs pitha." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": []
+  }
+}

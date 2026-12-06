@@ -1,0 +1,36 @@
+{
+  "name": "beforeafter",
+  "why": "Two panels of the same real subject: both pictures are left for pickImages.",
+  "promptVersion": 1,
+  "idea": {
+    "kind": "single",
+    "layout": "beforeafter",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Behind the counter",
+    "hook": "From rice flour to bhapa pitha"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "beforeafter",
+          "before": { "asset": "pick-later" },
+          "after": { "asset": "pick-later" },
+          "beforeLabel": "Rice flour and gur",
+          "afterLabel": "Bhapa pitha",
+          "caption": "From the counter to your plate",
+          "alt": "Two panels: rice flour and date molasses on the counter, then the finished bhapa pitha."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "From the counter to your plate.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "From the counter to your plate." }
+      },
+      "sources": [],
+      "imageRequests": [
+        { "description": "Before: rice flour and date molasses; after: the finished bhapa pitha" }
+      ]
+    },
+    "facts": []
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "cover",
+  "why": "A single cover post: one claim about the brand, in the words of the kit's facts; no web search.",
+  "promptVersion": 1,
+  "idea": {
+    "kind": "single",
+    "layout": "cover",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "Winter pitha week is back at Golpo"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "Pitha season",
+          "title": "Winter *pitha* week is back",
+          "body": "Pitha made on the spot, all week long.",
+          "alt": "A warm cover slide announcing pitha week, with the word pitha highlighted."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Pitha week is back!\nCome by this weekend.",
+          "hashtags": ["#golpocafe", "#pitha"]
+        },
+        "facebook": { "text": "Pitha week is back! Come by this weekend: golpo.example" }
+      },
+      "sources": [],
+      "imageRequests": [{ "description": "Steaming bhapa pitha on a clay plate" }]
+    },
+    "facts": [{ "about": "brand", "slide": 0, "claim": "Pitha made on the spot" }]
+  }
+}
