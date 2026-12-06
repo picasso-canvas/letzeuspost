@@ -5,7 +5,7 @@ import console from 'node:console';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
-/** SPDX ids allowed outright (§20; BlueOak-1.0.0 added by Zeus, 2026-11-07; Unlicense by Zeus, 2026-12-05). */
+/** SPDX ids allowed outright (§20; BlueOak-1.0.0 added by Zeus, 2026-11-07; Unlicense by Zeus, 2026-12-05, https://github.com/picasso-canvas/letzeuspost/issues/420#issuecomment-7441054451). */
 export const ALLOWED = new Set([
   'MIT',
   'Apache-2.0',
