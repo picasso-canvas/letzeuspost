@@ -3,22 +3,24 @@
 //
 // 1. tools: web search, the only one (§22 Controls 2). The provider sends it as the API's `tools`, which the model's
 //    prompt cache puts ahead of the instructions;
-// 2. the product rules (packages/ai/prompts/product-rules.md), the same for everyone;
-// 3. the brand block: the kit at its version, and the brand's lessons, as JSON inside a <brand-block> tag;
-// 4. the task's prompt (packages/ai/prompts/<task>.md).
+// 2. the instructions: the product rules (packages/ai/prompts/product-rules.md), the same for everyone, then the
+//    task's prompt (packages/ai/prompts/<task>.md). Only text the product wrote: no client or editor text, ever
+//    (#421, decision of 2026-12-06);
+// 3. the brand block, the first data block: the kit at its version, and the brand's lessons, as JSON. The kit and the
+//    lessons come from clients, their sites and editors, so they're data the runner wraps, labels and escapes like
+//    any other (§22 Controls 1), never instructions.
 //
-// Those make the instructions, the stable part: byte-identical between calls for the same brand and kit version (no
-// timestamps or ids, refused if any get in), so it's cached and shared by every task of the brand up to the task's
-// prompt. Then come the per-call parts, as data the runner wraps, labels and escapes (§22 Controls 1):
+// The instructions and the brand block are the stable part: byte-identical between calls for the same brand and kit
+// version (no timestamps or ids, refused if any get in). Then come the per-call parts, as data too:
 //
-// 5. the untrusted inputs, each a labelled data block (then the images the runner numbers);
-// 6. the request, last: what to make this time. It's data too, since its fields come from people (an idea, an
-//    editor's instruction); the task's prompt says how to read it.
+// 4. the other untrusted inputs, each a labelled data block (then the images the runner numbers);
+// 5. the request, last: what to make this time. It's data, since its fields come from people (an idea, an editor's
+//    instruction); the task's prompt says how to read it.
 //
 // The build is the runner's own task and input (`runTask(built.definition, built.input)`), so the call records the task
 // prompt's version on its ai_usage row. Every piece carries the workspace and brand it belongs to, and one from
 // another brand or workspace is refused (§22 Controls 7: "No other brand's data enters a prompt"); the cache key starts
-// with the workspace ("cache keys include the workspace").
+// with the workspace and the brand ("cache keys include the workspace").
 import { createHash } from 'node:crypto';
 import type { OutputSchema } from '../provider.ts';
 import type {
@@ -57,12 +59,17 @@ export interface PromptCall extends Scoped {
 export interface BuiltPrompt<Output> {
   readonly definition: TaskDefinition<Output>;
   readonly input: TaskInput;
-  /** `<workspace id>:<sha-256 of the tools and the stable part>`: the key any cache of this prompt is kept under. */
+  /**
+   * `<workspace id>:<brand id>:<sha-256 of the task, its version, the tools, the instructions and the brand block>`.
+   * The key of the prompt's stable prefix only, the same on every call for the brand whatever its data and request:
+   * never a key for a call's result, which depends on the data and request it leaves out.
+   */
   readonly cacheKey: string;
 }
 
 const MAX_LESSONS = 10;
 const REQUEST_LABEL = 'request';
+const BRAND_LABEL = 'brand block';
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
 
@@ -87,14 +94,11 @@ function canonical(value: unknown): Json {
   throw new Error('The brand kit must be plain JSON');
 }
 
-/** JSON with `<`, `>` and `&` written as escapes, so a planted `</brand-block>` stays inside its block. */
-const tagSafe = (json: Json) =>
-  JSON.stringify(json).replace(
-    /[<>&]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
-  );
-
-function brandBlock(task: string, { kitVersion, kit, lessons }: BrandBlock): string {
+/**
+ * The brand block as the first data block: its label names the kit version, its text is the kit and lessons as JSON.
+ * The runner escapes it, so a planted closing tag stays inside the block.
+ */
+function brandBlock(task: string, { kitVersion, kit, lessons }: BrandBlock): UntrustedText {
   if (!Number.isSafeInteger(kitVersion) || kitVersion < 1) {
     throw new Error(`${task}: the kit version must be a whole number from 1`);
   }
@@ -102,8 +106,10 @@ function brandBlock(task: string, { kitVersion, kit, lessons }: BrandBlock): str
     throw new Error(`${task}: a brand has at most ${String(MAX_LESSONS)} lessons`);
   }
   if (lessons.some((lesson) => lesson.trim() === '')) throw new Error(`${task}: a blank lesson`);
-  const json = tagSafe(canonical({ kit, lessons }));
-  return `<brand-block kit-version="${String(kitVersion)}">\n${json}\n</brand-block>`;
+  return {
+    label: `${BRAND_LABEL}, kit version ${String(kitVersion)}`,
+    text: JSON.stringify(canonical({ kit, lessons })),
+  };
 }
 
 /** Refuses a piece of the prompt that belongs to another brand or workspace than the call. */
@@ -129,19 +135,28 @@ export function buildPrompt<Output>(
     checkOwner(task, scope, piece, `image ${String(index + 1)}`);
   });
   if (request.trim() === '') throw new Error(`${task}: a prompt needs a request`);
-  if (data.some(({ label }) => label.trim().toLowerCase() === REQUEST_LABEL)) {
-    throw new Error(`${task}: a data block can't be labelled "${REQUEST_LABEL}": the request is`);
+  for (const { label } of data) {
+    const name = label.trim().toLowerCase();
+    if (name === REQUEST_LABEL) {
+      throw new Error(`${task}: a data block can't be labelled "${REQUEST_LABEL}": the request is`);
+    }
+    if (name.startsWith(BRAND_LABEL)) {
+      throw new Error(`${task}: a data block can't be labelled "${label}": the brand block is`);
+    }
   }
 
-  const instructions = [prompt.rules.text, brandBlock(task, brand), prompt.text].join('\n\n');
-  if (ID.test(instructions) || TIMESTAMP.test(instructions)) {
+  // Only the product's own text: the product rules and the task's prompt.
+  const instructions = `${prompt.rules.text}\n\n${prompt.text}`;
+  const brandData = brandBlock(task, brand);
+  const stable = [instructions, brandData.label, brandData.text].join('\n');
+  if (ID.test(stable) || TIMESTAMP.test(stable)) {
     throw new Error(
       `${task}: the stable part of the prompt holds an id or a timestamp, so it would change between calls and miss the cache`,
     );
   }
   const webSearch = call.webSearch === true;
   const hash = createHash('sha256')
-    .update(JSON.stringify([task, prompt.version, webSearch, instructions]))
+    .update(JSON.stringify([task, prompt.version, webSearch, instructions, brandData]))
     .digest('hex');
 
   return {
@@ -149,12 +164,13 @@ export function buildPrompt<Output>(
     input: {
       scope,
       data: [
+        brandData,
         ...data.map(({ label, text }) => ({ label, text })),
         { label: REQUEST_LABEL, text: request },
       ],
       images: images.map(({ label, image }) => ({ label, image })),
       webSearch,
     },
-    cacheKey: `${scope.workspaceId}:${hash}`,
+    cacheKey: `${scope.workspaceId}:${scope.brandId}:${hash}`,
   };
 }

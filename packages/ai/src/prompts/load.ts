@@ -38,8 +38,10 @@ const RULES_FILE = /^---\nrules: product\nversion: ([1-9]\d*)\n---\n\n([\s\S]*\S
 /** A task prompt's front matter with its `rules:` line: the lines before it, the version it names, and the rest. */
 const PINNED = /^(---\ntask: [^\n]*\nversion: [^\n]*\n)rules: ([^\n]*)\n(---\n[\s\S]*)$/;
 
-const read = (name: string) =>
-  readFileSync(new URL(`../../prompts/${name}.md`, import.meta.url), 'utf8');
+/** packages/ai/prompts/, where the product rules and the task prompts live. */
+const PROMPTS = new URL('../../prompts/', import.meta.url);
+
+const read = (dir: URL, name: string) => readFileSync(new URL(`${name}.md`, dir), 'utf8');
 
 /** Reads the product rules file; refuses one with no front matter, no version or no rules. */
 export function parseProductRules(file: string): ProductRules {
@@ -53,9 +55,9 @@ export function parseProductRules(file: string): ProductRules {
   return { version: Number(version), text };
 }
 
-/** The product rules, from packages/ai/prompts/product-rules.md. */
-export function loadProductRules(): ProductRules {
-  return parseProductRules(read('product-rules'));
+/** The product rules, from packages/ai/prompts/product-rules.md (or `dir`'s product-rules.md). */
+export function loadProductRules(dir: URL = PROMPTS): ProductRules {
+  return parseProductRules(read(dir, 'product-rules'));
 }
 
 /**
@@ -84,10 +86,14 @@ export function parseTaskPrompt(
   return { task, ...parsePrompt(task, head + rest, fill), rules };
 }
 
-/** The task's prompt from packages/ai/prompts/<task>.md, with the product rules it was written on. */
+/**
+ * The task's prompt from packages/ai/prompts/<task>.md, with the product rules it was written on. `dir` is another
+ * prompts folder (the tests' fixtures).
+ */
 export function loadTaskPrompt(
   task: AiTask,
   fill: Readonly<Record<string, string>> = {},
+  dir: URL = PROMPTS,
 ): TaskPrompt {
-  return parseTaskPrompt(task, read(task), loadProductRules(), fill);
+  return parseTaskPrompt(task, read(dir, task), loadProductRules(dir), fill);
 }
