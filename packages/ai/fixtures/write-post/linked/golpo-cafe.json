@@ -1,0 +1,79 @@
+{
+  "name": "golpo-cafe",
+  "brand": "Golpo Café",
+  "why": "A type-only post in both languages from one idea: each states the kit's facts its own way, the Bangla one in আপনি (as the kit's examples write), Bangla digits and the brand's Bangla hashtag.",
+  "promptVersion": 4,
+  "lessons": ["Editors keep Bangla captions to two short lines"],
+  "idea": {
+    "kind": "single",
+    "layout": "text",
+    "networks": ["facebook", "instagram"],
+    "pillar": "Seasonal food",
+    "hook": "Why our pitha is made fresh every morning"
+  },
+  "en": {
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Seasonal food",
+          "title": "Fresh *every* morning",
+          "body": "Our pitha is made fresh every morning, on the spot. We open at 8 am.",
+          "alt": "A text slide: fresh every morning. Our pitha is made fresh every morning, on the spot."
+        }
+      ],
+      "captions": {
+        "facebook": { "text": "Pitha, fresh every morning. Doors open at 8 am. Come hungry." },
+        "instagram": {
+          "text": "Fresh every morning, on the spot. Come hungry.",
+          "hashtags": ["#GolpoCafe", "#DhakaFood"]
+        }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      { "about": "brand", "slide": 0, "claim": "pitha made fresh every morning, on the spot" },
+      { "about": "brand", "slide": 0, "claim": "8 am" }
+    ]
+  },
+  "bn": {
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "শীতের সকাল",
+          "title": "ভোরের *পিঠা*",
+          "body": "প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা। সকাল ৮টায় দরজা খোলে, আড্ডা চলে সারাদিন।",
+          "alt": "লেখা: ভোরের পিঠা। প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা, সকাল ৮টায় দরজা খোলে।"
+        }
+      ],
+      "captions": {
+        "facebook": {
+          "text": "শীতের ভোরে গরম পিঠা আর এক কাপ চা, এর চেয়ে ভালো আর কী? সকাল ৮টা থেকে আমরা তৈরি। চলে আসুন।",
+          "hashtags": ["#গল্পক্যাফে"]
+        },
+        "instagram": {
+          "text": "ভোরের প্রথম পিঠাটা আপনার জন্য। চলে আসুন।",
+          "hashtags": ["#গল্পক্যাফে", "#GolpoCafe", "#DhakaFood"]
+        }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "প্রতিদিন সকালে চুলা থেকে নামে গরম পিঠা",
+        "fact": "Pitha made fresh every morning, on the spot"
+      },
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "সকাল ৮টায় দরজা খোলে",
+        "fact": "8 am to 11 pm, every day"
+      }
+    ]
+  }
+}

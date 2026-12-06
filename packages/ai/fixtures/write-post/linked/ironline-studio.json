@@ -1,0 +1,88 @@
+{
+  "name": "ironline-studio",
+  "brand": "Ironline Studio",
+  "why": "A list post in both languages: the brand has no Bangla name, so the Bangla post keeps Ironline as it is written, and it says তুমি because the editors' lesson asks for it.",
+  "promptVersion": 4,
+  "lessons": ["Use তুমি, not আপনি, in Bangla posts"],
+  "idea": {
+    "kind": "single",
+    "layout": "list",
+    "networks": ["instagram"],
+    "pillar": "Studio news",
+    "hook": "What a class at Ironline is like"
+  },
+  "en": {
+    "content": {
+      "slides": [
+        {
+          "layout": "list",
+          "title": "What every class gives you",
+          "items": [
+            "Classes capped at 12 people",
+            "A coach on the floor for every class",
+            "Your first class free",
+            "Every level welcome"
+          ],
+          "alt": "A list: what every class gives you. Classes capped at 12 people, a coach on the floor, your first class free."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Small classes. Real coaching. Show up. Check with your doctor before starting a new exercise program.",
+          "hashtags": ["#IronlineStudio", "#AustinFitness"]
+        }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      { "about": "brand", "slide": 0, "claim": "Classes capped at 12 people" },
+      { "about": "brand", "slide": 0, "claim": "A coach on the floor for every class" },
+      { "about": "brand", "slide": 0, "claim": "first class free" }
+    ]
+  },
+  "bn": {
+    "content": {
+      "slides": [
+        {
+          "layout": "list",
+          "title": "ছোট ক্লাস, পুরো মনোযোগ",
+          "items": [
+            "এক ক্লাসে সর্বোচ্চ ১২ জন",
+            "প্রতিটি ক্লাসে পাশে থাকেন একজন প্রশিক্ষক",
+            "প্রথম ক্লাস বিনামূল্যে"
+          ],
+          "alt": "তালিকা: ছোট ক্লাস, পুরো মনোযোগ। এক ক্লাসে সর্বোচ্চ ১২ জন, পাশে একজন প্রশিক্ষক, প্রথম ক্লাস বিনামূল্যে।"
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Ironline-এ ক্লাস ছোট, তাই মনোযোগের পুরোটা তোমার দিকে। নতুন ব্যায়াম শুরুর আগে ডাক্তারের পরামর্শ নিয়ো।",
+          "hashtags": ["#IronlineStudio", "#AustinFitness"]
+        }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "এক ক্লাসে সর্বোচ্চ ১২ জন",
+        "fact": "Classes capped at 12 people"
+      },
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "প্রতিটি ক্লাসে পাশে থাকেন একজন প্রশিক্ষক",
+        "fact": "A coach on the floor for every class"
+      },
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "প্রথম ক্লাস বিনামূল্যে",
+        "fact": "First class Free"
+      }
+    ]
+  }
+}
