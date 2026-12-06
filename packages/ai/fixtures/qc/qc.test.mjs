@@ -222,6 +222,69 @@ describe('qc: one finished post, checked', () => {
     expect(value.verdict).toBe('fail');
   });
 
+  /** The clean post with other words on its slide and in its captions, and a model that lists nothing. */
+  const saying = (body, caption = 'Come by this weekend.') => ({
+    ...clean.post,
+    content: {
+      ...clean.post.content,
+      sources: [],
+      slides: [{ ...clean.post.content.slides[0], body }],
+      captions: {
+        instagram: { text: caption, hashtags: ['#golpocafe'] },
+        facebook: { text: caption },
+      },
+    },
+  });
+  const listsNothing = { ...clean.recorded, claims: [], topics: [] };
+
+  it('flags a rule from the post’s own words when the model lists nothing for it: a warning, never a pass', async () => {
+    const { value, recorded } = await run(saying('Our ginger tea cures colds in a day.'), [
+      listsNothing,
+    ]);
+    expect(verdictOf(value, 'health-claim')).toBe('warn');
+    expect(value.needsConfirmation).toBe(true);
+    expect(value.checks.find((check) => check.check === 'health-claim').notes).toEqual([
+      'Slide 1 says “cures”, and the check listed no health claim: for a person to check',
+    ]);
+    expect(recorded.map(({ event }) => [event.kind, event.rule])).toEqual([
+      ['flag', 'health-claim'],
+    ]);
+  });
+
+  it('finds a cue in a caption, and in Bangla whichever way its letters are encoded', async () => {
+    const caption = await run(saying('Warm pitha, all winter.', 'Vote this Friday!'), [
+      listsNothing,
+    ]);
+    expect(caption.value.checks.find((check) => check.check === 'election').notes).toEqual([
+      'The caption says “Vote”, and the check listed no election content: for a person to check',
+    ]);
+    // য় as one code point (U+09DF) and as য + nukta: the same word.
+    for (const body of ['আদা চা সর্দি সারায়।', 'আদা চা সর্দি সারায়।']) {
+      const { value } = await run(saying(body), [listsNothing]);
+      expect(verdictOf(value, 'health-claim'), body).toBe('warn');
+    }
+  });
+
+  it('leaves everyday words alone: treats, smoked fish, a food court, in stock, আমদানি, আতশবাজি', async () => {
+    const { value, recorded } = await run(
+      saying(
+        'Winter treats and smoked hilsa at the food court, in stock all week. Share this! আমদানি করা চা, আতশবাজির রাতে।',
+        'Act now: free pitha with every cup.',
+      ),
+      [listsNothing],
+    );
+    expect(value.verdict).toBe('pass');
+    expect(recorded).toEqual([]);
+  });
+
+  it('flags a source page that no listed claim rests on', async () => {
+    const { value } = await run(clean.post, [{ ...clean.recorded, claims: [] }]);
+    expect(verdictOf(value, 'unsourced-fact')).toBe('warn');
+    expect(value.checks.find((check) => check.check === 'unsourced-fact').notes).toEqual([
+      `The post cites ${clean.post.content.sources[0]}, and the check listed no claim resting on it: for a person to check`,
+    ]);
+  });
+
   it('fails closed when a policy event can’t be written: the post gets no verdict', async () => {
     const each = fixture('election-fail');
     const { value, error } = await runFixture(each, {

@@ -1,0 +1,44 @@
+{
+  "task": "qc",
+  "name": "legal-claim-missed",
+  "why": "A post saying tipping is required by law, and a model that lists no claim. The legal rule is flagged from the post's own words, and an editor must still confirm the post (§22 Controls 4).",
+  "input": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Good to know",
+          "title": "Tipping is the *law*",
+          "body": "Tipping is required by law in Dhaka.",
+          "alt": "A text slide: tipping is required by law in Dhaka."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Did you know?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Did you know?" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": true,
+    "checks": { "legal-claim": "warn" },
+    "events": [{ "kind": "flag", "rule": "legal-claim" }]
+  }
+}
