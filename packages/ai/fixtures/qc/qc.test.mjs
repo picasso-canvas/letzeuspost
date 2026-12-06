@@ -13,6 +13,7 @@ import { AiOutputError, createRunner } from '../../src/runner.ts';
 import { scope } from '../../src/tasks/test-runner.ts';
 import {
   MAX_NOTE,
+  MAX_SLIDE_BYTES,
   MODEL_CHECKS,
   POLICY_RULES,
   QC_CHECKS,
@@ -271,6 +272,16 @@ describe('qc: what it refuses', () => {
     },
   );
 
+  it('reads a rendered slide of exactly the limit: §08’s 5 MB JPEG, counted in decimal bytes', async () => {
+    expect(MAX_SLIDE_BYTES).toBe(5_000_000);
+    const slides = [
+      { scope, image: { mediaType: 'image/jpeg', bytes: new Uint8Array(MAX_SLIDE_BYTES) } },
+    ];
+    const { value, mock } = await run(clean.post, [clean.recorded], { slides });
+    expect(value.verdict).toBe('pass');
+    expect(mock.calls).toHaveLength(1);
+  });
+
   it('takes a second answer that passes after a first that leaves out a check', async () => {
     const broken = { ...clean.recorded, checks: clean.recorded.checks.slice(1) };
     const { value, mock } = await run(clean.post, [broken, clean.recorded]);
@@ -302,6 +313,18 @@ describe('qc: what it refuses', () => {
     [
       'a post id that is no UUIDv7',
       (input) => ({ ...input, post: { ...input.post, id: 'post_123_en' } }),
+    ],
+    [
+      'a rendered slide one byte over the limit',
+      (input) => ({
+        ...input,
+        slides: [
+          {
+            scope,
+            image: { mediaType: 'image/jpeg', bytes: new Uint8Array(MAX_SLIDE_BYTES + 1) },
+          },
+        ],
+      }),
     ],
     ['no network', (input) => ({ ...input, post: { ...input.post, networks: [] } })],
     [
