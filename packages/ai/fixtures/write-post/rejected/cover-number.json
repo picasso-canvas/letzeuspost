@@ -1,0 +1,36 @@
+{
+  "name": "cover-number",
+  "why": "A cover slide states a number about the client (500 plates a day) that no listed fact holds (Cerberus F2, Argus F2, Decision 2).",
+  "promptVersion": 2,
+  "idea": {
+    "kind": "single",
+    "layout": "cover",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "Winter pitha week is back at Golpo"
+  },
+  "rejected": "Every number on a cover slide is part of a fact listed for it, with its source: 500 isn't",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "Pitha season",
+          "title": "Winter *pitha* week is back",
+          "body": "Pitha made on the spot, 500 plates a day.",
+          "alt": "A warm cover slide announcing pitha week: pitha made on the spot, 500 plates a day."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Pitha week is back!\nCome by this weekend.",
+          "hashtags": ["#golpocafe", "#pitha"]
+        },
+        "facebook": { "text": "Pitha week is back! Come by this weekend: golpo.example" }
+      },
+      "sources": [],
+      "imageRequests": [{ "description": "Steaming bhapa pitha on a clay plate" }]
+    },
+    "facts": [{ "about": "brand", "slide": 0, "claim": "Pitha made on the spot" }]
+  }
+}

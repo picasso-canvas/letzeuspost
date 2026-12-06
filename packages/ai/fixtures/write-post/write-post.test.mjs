@@ -1,7 +1,9 @@
 // writePost's tests (#425, §09 The tasks, Web search, Learning per brand; §22 Controls 1, 2 and 3). They run on the
 // mock provider (§09 Development and tests) with the recordings beside this file: one answer per layout that must be
 // accepted, and in rejected/ the answers the task's checks must refuse (an invented claim about the client among them).
-// A refused answer is retried once by the runner, then the task fails with a plain reason.
+// A recording of a fact, stat or photo-card post lists in `searched` the pages its web searches returned, as the
+// provider reports them (#425 Decision 1). A refused answer is retried once by the runner, then the task fails with a
+// plain reason.
 //
 // This file sits with the fixtures, not beside write-post.ts, because the task's Areas are the task file, its prompt
 // and this folder.
@@ -10,8 +12,9 @@ import { describe, expect, it } from 'vitest';
 import { networks } from '../../../../config/networks.ts';
 import { fullKit, item } from '../../../core/src/brand/test-fixtures.ts';
 import { LAYOUT_NAMES } from '../../../core/src/post/index.ts';
-import { AiOutputError } from '../../src/runner.ts';
-import { runnerWith, scope } from '../../src/tasks/test-runner.ts';
+import { mockProvider } from '../../src/mock-provider.ts';
+import { AiOutputError, createRunner } from '../../src/runner.ts';
+import { scope } from '../../src/tasks/test-runner.ts';
 import {
   FACT_LAYOUTS,
   MAX_EXAMPLES,
@@ -46,9 +49,25 @@ const inputFor = (idea, over = {}) => ({
   idea,
 });
 
-/** Runs writePost on the mock, which answers each call with the next of `outputs`. */
+const usage = { inputTokens: 1_000, outputTokens: 500, cachedTokens: 0, cacheWriteTokens: 0 };
+
+/**
+ * Runs writePost on the mock, which answers each call with the next of `outputs`. A call whose recording has
+ * `over.searched` says its web searches returned those pages (#425 Decision 1); without it, they returned none.
+ */
 async function run(idea, outputs, over = {}) {
-  const { runTask, mock } = runnerWith('writePost', writePostPrompt.version, outputs);
+  const searched = over.searched === undefined ? {} : { searchedUrls: over.searched };
+  const mock = mockProvider([
+    {
+      task: 'writePost',
+      promptVersion: writePostPrompt.version,
+      responses: outputs.map((output) => ({ output, usage, ...searched })),
+    },
+  ]);
+  const { runTask } = createRunner({
+    providers: { anthropic: mock },
+    recordUsage: () => Promise.resolve(),
+  });
   const result = await writePost(runTask, inputFor(idea, over)).then(
     (value) => ({ value }),
     (error) => ({ error }),
@@ -80,6 +99,7 @@ describe('writePost: one English post from an idea', () => {
     async (fixture) => {
       const { value, error, mock } = await run(fixture.idea, [fixture.recorded], {
         kit: kitFor(fixture),
+        searched: fixture.searched,
       });
       expect(error).toBeUndefined();
       expect(value).toEqual(fixture.recorded);
@@ -90,6 +110,7 @@ describe('writePost: one English post from an idea', () => {
   it.each(rejected)('refuses the $name recording: $why', async (fixture) => {
     const { value, error, mock } = await run(fixture.idea, [fixture.recorded, fixture.recorded], {
       kit: kitFor(fixture),
+      searched: fixture.searched,
     });
     expect(value).toBeUndefined();
     expect(error).toBeInstanceOf(AiOutputError);
@@ -101,9 +122,80 @@ describe('writePost: one English post from an idea', () => {
   it('takes a second answer that passes after a first that invents a claim about the client', async () => {
     const invented = rejected.find((fixture) => fixture.name === 'invented-client-claim');
     const fact = accepted.find((fixture) => fixture.name === 'fact');
-    const { value, mock } = await run(fact.idea, [invented.recorded, fact.recorded]);
+    const { value, mock } = await run(fact.idea, [invented.recorded, fact.recorded], {
+      searched: fact.searched,
+    });
     expect(value).toEqual(fact.recorded);
     expect(mock.calls).toHaveLength(2);
+  });
+
+  it('refuses a claim about the client that leaves the order of its fact (#425 Decision 3)', async () => {
+    const reordered = {
+      ...coverAnswer,
+      facts: [{ about: 'brand', slide: 0, claim: 'The spot made on pitha' }],
+    };
+    const { error } = await run(coverIdea, [reordered, reordered]);
+    expect(String(error?.cause)).toContain("the kit's Facts");
+  });
+
+  it('takes a claim about the client copied from one fact, with words left out and the brand named', async () => {
+    const shortened = {
+      ...coverAnswer,
+      facts: [{ about: 'brand', slide: 0, claim: 'Golpo Café: pitha made on the spot' }],
+    };
+    const { value } = await run(coverIdea, [shortened]);
+    expect(value).toEqual(shortened);
+  });
+
+  it('refuses a number in a list item that no fact listed for its slide holds (#425 Decision 2)', async () => {
+    const list = accepted.find((fixture) => fixture.name === 'list');
+    const slide = list.recorded.content.slides[0];
+    const items = [...slide.items.slice(0, -1), 'Made 500 times a day'];
+    const answer = {
+      ...list.recorded,
+      content: { ...list.recorded.content, slides: [{ ...slide, items }] },
+    };
+    const { error } = await run(list.idea, [answer, answer]);
+    expect(String(error?.cause)).toContain('Every number on a list slide');
+  });
+
+  it('refuses a number in a hashtag the kit doesn’t have, and takes one the kit has', async () => {
+    const withTag = (hashtags) => ({
+      ...coverAnswer,
+      content: {
+        ...coverAnswer.content,
+        captions: { ...coverAnswer.content.captions, instagram: { text: 'Pitha week!', hashtags } },
+      },
+    });
+    const invented = withTag(['#golpocafe', '#12branches']);
+    const refused = await run(coverIdea, [invented, invented]);
+    expect(String(refused.error?.cause)).toContain('Every number in a caption');
+
+    const kit = fullKit();
+    kit.voice.hashtags = [item('#golpo2019')];
+    const own = withTag(['#golpo2019']);
+    const taken = await run(coverIdea, [own], { kit });
+    expect(taken.value).toEqual(own);
+  });
+
+  it('reads no number in a link: a caption may link a source whose address has digits', async () => {
+    const fact = accepted.find((fixture) => fixture.name === 'fact');
+    const url = 'https://www.fao.org/2024/tea-12/';
+    const answer = {
+      ...fact.recorded,
+      content: {
+        ...fact.recorded.content,
+        captions: {
+          ...fact.recorded.content.captions,
+          facebook: { text: `After water, the world drinks tea. Source: ${url}` },
+        },
+        sources: [url],
+      },
+      facts: [{ ...fact.recorded.facts[0], url }],
+    };
+    const { value, error } = await run(fact.idea, [answer], { searched: [url] });
+    expect(error).toBeUndefined();
+    expect(value).toEqual(answer);
   });
 
   it('refuses a claim about the client when the kit has no Facts at all', async () => {
@@ -163,10 +255,28 @@ describe('writePost: web search', () => {
   it.each(accepted)(
     'searches the web for a $name post only if it is a fact, stat or photo card',
     async (fixture) => {
-      const { mock } = await run(fixture.idea, [fixture.recorded], { kit: kitFor(fixture) });
+      const { mock } = await run(fixture.idea, [fixture.recorded], {
+        kit: kitFor(fixture),
+        searched: fixture.searched,
+      });
       expect(mock.calls[0].webSearch).toBe(FACT_LAYOUTS.includes(fixture.idea.layout));
     },
   );
+
+  it('takes a fact only from a page this call’s searches returned, never one the answer names alone (#425 Decision 1)', async () => {
+    const fact = accepted.find((fixture) => fixture.name === 'fact');
+    const [url] = fact.searched;
+    const returned = await run(fact.idea, [fact.recorded], { searched: [url] });
+    expect(returned.value).toEqual(fact.recorded);
+
+    const other = await run(fact.idea, [fact.recorded, fact.recorded], {
+      searched: ['https://www.fao.org/'],
+    });
+    expect(String(other.error?.cause)).toContain(`${url} isn't`);
+    const none = await run(fact.idea, [fact.recorded, fact.recorded]);
+    expect(String(none.error?.cause)).toContain('web searches returned');
+    expect(none.mock.calls).toHaveLength(2);
+  });
 
   it('turns it on for exactly fact, stat and photo-card layouts (§09)', () => {
     expect([...FACT_LAYOUTS].toSorted()).toEqual(['fact', 'photocard', 'stat']);

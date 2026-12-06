@@ -1,7 +1,7 @@
 {
   "name": "stat",
   "why": "A stat post with web search on: the big number is part of a listed fact with its address in sources.",
-  "promptVersion": 1,
+  "promptVersion": 2,
   "idea": {
     "kind": "single",
     "layout": "stat",
@@ -9,6 +9,7 @@
     "pillar": "Regulars",
     "hook": "How much tea the world drinks"
   },
+  "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
   "recorded": {
     "content": {
       "slides": [

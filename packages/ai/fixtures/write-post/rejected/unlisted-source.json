@@ -1,7 +1,7 @@
 {
   "name": "unlisted-source",
   "why": "A fact from the web whose page isn't in sources: every fact on a slide has its source URL in sources.",
-  "promptVersion": 1,
+  "promptVersion": 2,
   "idea": {
     "kind": "single",
     "layout": "fact",
@@ -10,6 +10,7 @@
     "hook": "A fact about tea to go with winter pitha"
   },
   "rejected": "in sources",
+  "searched": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
   "recorded": {
     "content": {
       "slides": [

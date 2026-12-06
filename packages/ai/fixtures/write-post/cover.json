@@ -1,7 +1,7 @@
 {
   "name": "cover",
   "why": "A single cover post: one claim about the brand, in the words of the kit's facts; no web search.",
-  "promptVersion": 1,
+  "promptVersion": 2,
   "idea": {
     "kind": "single",
     "layout": "cover",

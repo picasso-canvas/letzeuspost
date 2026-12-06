@@ -1,7 +1,7 @@
 {
   "name": "list",
   "why": "A tips list with no facts: items of at most 8 words, no web search.",
-  "promptVersion": 1,
+  "promptVersion": 2,
   "idea": {
     "kind": "single",
     "layout": "list",

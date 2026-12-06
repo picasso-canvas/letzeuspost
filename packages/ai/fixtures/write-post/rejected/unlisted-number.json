@@ -1,7 +1,7 @@
 {
   "name": "unlisted-number",
   "why": "The stat slide's number (3 billion) is in no fact the post lists, so it has no source.",
-  "promptVersion": 1,
+  "promptVersion": 2,
   "idea": {
     "kind": "single",
     "layout": "stat",
@@ -10,6 +10,7 @@
     "hook": "How much tea the world drinks"
   },
   "rejected": "Every number on a stat slide",
+  "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
   "recorded": {
     "content": {
       "slides": [

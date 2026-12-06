@@ -1,7 +1,7 @@
 {
   "name": "web-fact-without-search",
   "why": "A list post (no web search) states a fact about the world: only fact, stat and photo-card posts may.",
-  "promptVersion": 1,
+  "promptVersion": 2,
   "idea": {
     "kind": "single",
     "layout": "list",
