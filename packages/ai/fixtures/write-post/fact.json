@@ -1,7 +1,7 @@
 {
   "name": "fact",
   "why": "A fact post with web search on: the fact comes from a page one of the call's web searches returned (in searched), and its address is in sources (and may be linked in a caption).",
-  "promptVersion": 2,
+  "promptVersion": 3,
   "idea": {
     "kind": "single",
     "layout": "fact",
@@ -20,7 +20,7 @@
           "layout": "fact",
           "kicker": "Did you know?",
           "title": "After water, the world drinks *tea*",
-          "body": "Tea is the most drunk drink on earth after water, so your cup is in good company.",
+          "body": "After water, tea is the most consumed drink in the world, so your cup is in good company.",
           "source": "FAO",
           "alt": "A fact slide: after water, tea is the drink the world drinks most. Source: FAO."
         }

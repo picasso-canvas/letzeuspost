@@ -1,0 +1,41 @@
+{
+  "name": "brand-caption-world-number",
+  "why": "The slide states a fact about the world; a caption names the client next to that fact's number, as if it counted the client's cups (Cerberus F1, Decision 4).",
+  "promptVersion": 3,
+  "idea": {
+    "kind": "single",
+    "layout": "stat",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "How much tea the world drinks"
+  },
+  "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
+  "rejected": "A caption that names the brand holds only numbers from claims about the brand: 2 isn't",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "stat",
+          "number": "2 billion",
+          "label": "cups of tea drunk around the world every day",
+          "source": "Tea Advisory Panel",
+          "alt": "A big number: 2 billion cups of tea are drunk around the world every day."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Add yours to the count.", "hashtags": ["#golpocafe", "#tea"] },
+        "facebook": { "text": "Golpo Café pours 2 billion cups of tea a day." }
+      },
+      "sources": ["https://www.teaadvisorypanel.com/tea-facts"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "2 billion cups of tea drunk around the world every day",
+        "url": "https://www.teaadvisorypanel.com/tea-facts"
+      }
+    ]
+  }
+}

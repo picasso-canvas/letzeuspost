@@ -147,6 +147,24 @@ describe('writePost: one English post from an idea', () => {
     expect(value).toEqual(shortened);
   });
 
+  it('refuses a claim only the alt text says: a claim is copied from what the slide shows (#425 Decision 4)', async () => {
+    const stat = accepted.find((fixture) => fixture.name === 'stat');
+    const [fact] = stat.recorded.facts;
+    // "are" is in the alt text alone.
+    const claim = '2 billion cups of tea are drunk around the world every day';
+    const answer = { ...stat.recorded, facts: [{ ...fact, claim }] };
+    const { error } = await run(stat.idea, [answer, answer], { searched: stat.searched });
+    expect(String(error?.cause)).toContain(`slide 0 doesn't say "${claim}"`);
+  });
+
+  it('takes a slide that names the brand with the numbers of its claims about the brand (#425 Decision 4)', async () => {
+    const cta = accepted.find((fixture) => fixture.name === 'cta');
+    expect(cta.recorded.content.slides[1].alt).toContain('Golpo Café');
+    const { value, error } = await run(cta.idea, [cta.recorded]);
+    expect(error).toBeUndefined();
+    expect(value).toEqual(cta.recorded);
+  });
+
   it('refuses a number in a list item that no fact listed for its slide holds (#425 Decision 2)', async () => {
     const list = accepted.find((fixture) => fixture.name === 'list');
     const slide = list.recorded.content.slides[0];

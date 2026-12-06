@@ -1,7 +1,7 @@
 {
   "name": "meme",
   "why": "A meme with the brand's own mascot, for a brand whose kit switches memes on.",
-  "promptVersion": 2,
+  "promptVersion": 3,
   "memes": true,
   "idea": {
     "kind": "single",

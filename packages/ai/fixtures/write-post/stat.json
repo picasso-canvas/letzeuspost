@@ -1,7 +1,7 @@
 {
   "name": "stat",
   "why": "A stat post with web search on: the big number is part of a listed fact with its address in sources.",
-  "promptVersion": 2,
+  "promptVersion": 3,
   "idea": {
     "kind": "single",
     "layout": "stat",
@@ -32,7 +32,7 @@
       {
         "about": "world",
         "slide": 0,
-        "claim": "Around 2 billion cups of tea are drunk around the world every day",
+        "claim": "2 billion cups of tea drunk around the world every day",
         "url": "https://www.teaadvisorypanel.com/tea-facts"
       }
     ]
