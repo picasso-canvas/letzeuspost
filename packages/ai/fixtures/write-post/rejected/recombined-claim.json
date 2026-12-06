@@ -1,7 +1,7 @@
 {
   "name": "recombined-claim",
   "why": "A claim about the client built from the words of two kit facts ('Pitha and tea', 'Pitha made on the spot'), so it says what neither does (Argus F1, Cerberus F3, Decision 3).",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "idea": {
     "kind": "single",
     "layout": "cover",

@@ -1,7 +1,7 @@
 {
   "name": "brand-caption-world-number",
   "why": "The slide states a fact about the world; a caption names the client next to that fact's number, as if it counted the client's cups (Cerberus F1, Decision 4).",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "idea": {
     "kind": "single",
     "layout": "stat",

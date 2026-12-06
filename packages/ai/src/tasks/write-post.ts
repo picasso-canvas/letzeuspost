@@ -1,44 +1,56 @@
-// `writePost` (#425, #426, §09 The tasks, Native Bangla, Web search, Learning per brand; §22 Controls 1, 2, 3 and 7):
-// writes one post, in English or Bangla, from an idea. It reads the idea, the brand's kit and lessons, the layout fields and network rules of §07, and
-// the brand's latest approved posts of the same layout (at most 5, none yet is fine). It returns the post content
-// (`PostContentSchema`: slides, a caption per network, sources, an image request per slide) and the list of the facts
-// its slides state, each with where it came from.
+// `writePost` (#425, #426, §09 The tasks, Native Bangla, Web search, Learning per brand; §22
+// Controls 1, 2, 3 and 7): writes one post, in English or Bangla, from an idea. It reads the idea,
+// the brand's kit and lessons, the layout fields and network rules of §07, and the brand's latest
+// approved posts of the same layout (at most 5, none yet is fine). It returns the post content
+// (`PostContentSchema`: slides, a caption per network, sources, an image request per slide) and the
+// list of the facts its slides state, each with where it came from.
 //
-// The prompt is ../../prompts/write-post.md, written on the product rules (../prompts/load.ts); the layout table is
-// written into it and the network rules are filled from config/networks.ts, so the instructions are only text the
-// product wrote. The kit, the lessons, the examples and the idea are data (§22 Controls 1), built in cache order by
-// `buildPrompt`. Web search is on only for fact, stat and photo-card ideas, and the provider caps it at 5 searches.
+// The prompt is ../../prompts/write-post.md, written on the product rules (../prompts/load.ts); the
+// layout table is written into it and the network rules are filled from config/networks.ts, so the
+// instructions are only text the product wrote. The kit, the lessons, the examples and the idea are
+// data (§22 Controls 1), built in cache order by `buildPrompt`. Web search is on only for fact, stat
+// and photo-card ideas, and the provider caps it at 5 searches.
 //
-// The answer is checked by plain code before it counts (§22 Controls 3), inside the call's output schema, so the
-// runner retries a refused answer once and then fails the task with a plain reason (§09):
+// The answer is checked by plain code before it counts (§22 Controls 3), inside the call's output
+// schema, so the runner retries a refused answer once and then fails the task with a plain reason
+// (§09):
 // - the post content schema, and `checkOutput` for every network of the post;
 // - slides only of the idea's layout, a cover or a call to action;
 // - pictures are left for `pickImages`: the model never names an asset (another brand's, say);
-// - a testimonial or quote is the one the agency supplied, trimmed at most (§07; product rules: never invent a quote);
-// - facts (§09 Web search): a claim about the brand is copied from one of the kit's Facts (or the agency's own idea,
-//   for an offer's price or day, §07), words left out at most, never from the web or from two facts at once (#425,
-//   Decision 3); a fact about the world comes from a web search, its page listed in `sources`, and never names the
-//   brand; every source is cited;
-// - every number in every slide's text and in every caption is part of a listed fact: one for that slide, for a slide
-//   (a step's own numbers and the supplied quote's aside), and one for any slide, for a caption (#425, Decision 2);
-// - each listed claim is copied from what its slide shows, and a slide or caption field that names the brand holds
-//   only the numbers of claims about the brand, so a number from the web never reads as the brand's (#425, Decision 4).
+// - a testimonial or quote is the one the agency supplied, trimmed at most (§07; product rules:
+//   never invent a quote);
+// - facts (§09 Web search): a claim about the brand is copied from one of the kit's Facts (or the
+//   agency's own idea, for an offer's price or day, §07), words left out at most, never from the web
+//   or from two facts at once (#425, Decision 3); a fact about the world comes from a web search, its
+//   page listed in `sources`, and never names the brand; every source is cited;
+// - every number in every slide's text and in every caption is part of a listed fact: one for that
+//   slide, for a slide (a step's own numbers and the supplied quote's aside), and one for any slide,
+//   for a caption (#425, Decision 2);
+// - each listed claim is copied from what its slide shows, and a slide or caption field that names
+//   the brand holds only the numbers of claims about the brand, so a number from the web never reads
+//   as the brand's (#425, Decision 4).
 //
-// Those checks can't tell what a claim means: a claim cut down from a fact can still say something the fact doesn't.
-// QC (§09 The tasks) reads the post for meaning before it reaches the client.
+// Those checks can't tell what a claim means: a claim cut down from a fact can still say something
+// the fact doesn't. QC (§09 The tasks) reads the post for meaning before it reaches the client.
 //
-// Then the runner checks the answer against the pages the call's web searches returned (`checkSources`, #425,
-// Decision 1): every fact's page and every source is one of them, so a page can't get its own link cited by naming it.
+// Then the runner checks the answer against the pages the call's web searches returned
+// (`checkSources`, #425, Decision 1): every fact's page and every source is one of them, so a page
+// can't get its own link cited by naming it.
 //
-// A post is in one language (§07), English or Bangla (#426, §09 Native Bangla). A Bangla post is written natively from
-// the idea and the kit, never translated: no task translates, and a linked pair (`writeLinkedPair`, §09 How a batch
-// runs step 3) is two calls from the same idea and kit, neither seeing the other's answer. Numbers are read by their
-// value whatever their digits (৪০ is 40). In a Bangla post:
-// - a claim about the brand can't be copied word for word from the kit's Facts, which may be in English: it names the
-//   fact it rests on (`fact`, copied whole from the kit's Facts or the agency's hook) and states only that fact's
-//   numbers; what it says is read for meaning by QC and the Bangla judge;
-// - slides and captions write numbers in Bangla digits (০–৯), apart from a link, the kit's own hashtags and the words
-//   of the agency's supplied quote.
+// A post is in one language (§07), English or Bangla (#426, §09 Native Bangla). A Bangla post is
+// written natively from the idea and the kit, never translated: no task translates, and a linked
+// pair (`writeLinkedPair`, §09 How a batch runs step 3) is two calls from the same idea and kit,
+// neither seeing the other's answer. Numbers are read by their value whatever their digits (৪০ is
+// 40). In a Bangla post (#426 Decision 1):
+// - a claim about the brand names the fact it rests on (`fact`, copied whole from the kit's Facts or
+//   the agency's hook) and states every number of that fact and no other. In the fact's script it is
+//   copied from the fact's words. In the other script (a Bangla claim on a fact the kit holds in
+//   English) only its numbers can be compared, so one with no number is refused: the kit holds no
+//   Bangla form of a fact. A claim that reuses all of a fact's numbers to say something else passes
+//   these checks; QC and the Bangla judge read it for meaning;
+// - the brand's name followed by Bangla letters, with no hyphen (গল্প ক্যাফেতে), names the brand;
+// - slides and captions write numbers in Bangla digits (০–৯), apart from a link, the kit's own
+//   hashtags and the words of the agency's supplied quote.
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { networks, type Network, type NetworkName } from '../../../../config/networks.ts';
@@ -284,13 +296,36 @@ function copiedFrom(claim: string, source: string, free: ReadonlySet<string> = n
   return words.length > 0;
 }
 
-/** Whether `text` holds `name`, as whole words. */
-const mentions = (text: string, name: string) =>
-  ` ${normalised(text).replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')} `.includes(
-    ` ${normalised(name)
-      .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-      .trim()} `,
+/** A text's words, each set apart by one space. */
+const spaced = (text: string) =>
+  normalised(text)
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+
+/** A character of the Bangla script: a letter, a vowel sign or a digit. */
+const BANGLA = /\p{Script=Bengali}/u;
+
+/**
+ * Whether `text` holds `name`, as whole words. In a Bangla post a name may also run into a Bangla suffix with no
+ * hyphen (গল্প ক্যাফেতে, Golpoর), its words written apart or together (গল্পক্যাফের): a name followed by Bangla
+ * letters counts too (#426 Argus F1).
+ */
+function mentions(text: string, name: string, language: Language): boolean {
+  const words = ` ${spaced(text)} `;
+  const form = spaced(name);
+  const forms = language === 'bn' ? [form, form.replaceAll(' ', '')] : [form];
+  return (
+    form !== '' &&
+    forms.some((written) => {
+      const start = ` ${written}`;
+      for (let at = words.indexOf(start); at !== -1; at = words.indexOf(start, at + 1)) {
+        const next = words.charAt(at + start.length);
+        if (next === ' ' || (language === 'bn' && BANGLA.test(next))) return true;
+      }
+      return false;
+    })
   );
+}
 
 /** A number's digits as Latin digits, so a number reads the same in Bangla and English text (৪০ is 40). */
 const byValue = (number: string): string =>
@@ -326,8 +361,8 @@ const shownText = (slide: Slide): string =>
     .join('\n');
 
 /** Whether any of `texts` names the brand. */
-const namesBrand = (texts: readonly Text[], names: readonly string[]) =>
-  texts.some(({ text }) => names.some((name) => mentions(text, name)));
+const namesBrand = (texts: readonly Text[], { names, language }: Call) =>
+  texts.some(({ text }) => names.some((name) => mentions(text, name, language)));
 
 /** The numbers of the claims about the brand among `facts`. */
 const brandNumbers = (facts: WritePostAnswer['facts']): string[] =>
@@ -446,7 +481,7 @@ function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call:
   );
   const aboutBrand = new Set([...brandNumbers(listed), ...notClaims]);
   for (const { texts } of fields) {
-    if (!namesBrand(texts, call.names)) continue;
+    if (!namesBrand(texts, call)) continue;
     issues.push(
       ...unlisted(
         texts,
@@ -463,10 +498,8 @@ function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call:
  * for one of the slides: a caption states no fact the slides don't. Decision 4: a caption field that names the brand
  * holds only the numbers of the post's claims about the brand.
  */
-function captionIssues(
-  { content, facts }: WritePostAnswer,
-  { kit, supplied, names }: Call,
-): Issue[] {
+function captionIssues({ content, facts }: WritePostAnswer, call: Call): Issue[] {
+  const { kit, supplied } = call;
   const allowed = new Set([...facts.flatMap((fact) => numbersOf(fact.claim)), ...supplied]);
   const aboutBrand = new Set([...brandNumbers(facts), ...supplied]);
   const own = kitHashtags(kit);
@@ -484,7 +517,7 @@ function captionIssues(
         'Every number in a caption is part of a fact listed for the post',
       ),
       ...fields
-        .filter((texts) => namesBrand(texts, names))
+        .filter((texts) => namesBrand(texts, call))
         .flatMap((texts) =>
           unlisted(
             texts,
@@ -496,14 +529,25 @@ function captionIssues(
   });
 }
 
+/** Whether a text is written in Bangla: it has a Bangla letter or vowel sign (a digit or ৳ alone doesn't count). */
+const inBangla = (text: string) => /(?=[\p{L}\p{M}])\p{Script=Bengali}/u.test(text);
+
+/** A set of numbers as the issues write it. */
+const listOf = (numbers: ReadonlySet<string>) =>
+  numbers.size === 0 ? 'none' : [...numbers].join(', ');
+
 /**
- * A Bangla claim about the brand (#426): the fact it names is one of `known` (the kit's Facts and the hook), copied
- * whole, and the claim states only that fact's numbers.
+ * A Bangla claim about the brand (#426 Decision 1): the fact it names is one of `known` (the kit's Facts and the
+ * hook), copied whole, and the claim states every number of that fact and no other. A claim in its fact's script is
+ * copied from the fact's words, as an English claim is. A claim in the other script (a Bangla claim on a fact the kit
+ * holds in English) can't be: its numbers are all the check can compare, so one with no number is refused. The kit
+ * holds no Bangla form of a fact to copy such a claim from.
  */
 function namedFactIssues(
   claim: string,
   named: string,
   known: readonly string[],
+  free: ReadonlySet<string>,
   at: PropertyKey[],
 ): Issue[] {
   const source = known.find((entry) => normalised(entry) === normalised(named));
@@ -515,13 +559,32 @@ function namedFactIssues(
       },
     ];
   }
-  const numbers = new Set(numbersOf(source));
-  return numbersOf(claim)
-    .filter((number) => !numbers.has(number))
-    .map((number) => ({
+  const issues: Issue[] = [];
+  const claimed = new Set(numbersOf(claim));
+  const theirs = new Set(numbersOf(source));
+  if (claimed.size !== theirs.size || [...claimed].some((number) => !theirs.has(number))) {
+    issues.push({
       path: [...at, 'claim'],
-      message: `A claim about the brand states only numbers of the fact it rests on: "${named}" doesn't have ${number}`,
-    }));
+      message: `A claim about the brand states every number of the fact it rests on and no other: "${named}" has ${listOf(theirs)}, the claim ${listOf(claimed)}`,
+    });
+  }
+  const own = wordsOf(claim)
+    .filter((word) => !free.has(word))
+    .join(' ');
+  if (inBangla(own) === inBangla(source)) {
+    if (!copiedFrom(byValue(claim), byValue(source), free)) {
+      issues.push({
+        path: [...at, 'claim'],
+        message: `A claim about the brand in its fact's script is copied from its fact's own words, words left out at most: "${named}" doesn't say "${claim}"`,
+      });
+    }
+  } else if (claimed.size === 0) {
+    issues.push({
+      path: [...at, 'claim'],
+      message: `A claim about the brand with no number is copied from a fact written in its own script, and "${named}" isn't: name the brand block's Bangla form of it, or leave the claim out`,
+    });
+  }
+  return issues;
 }
 
 /**
@@ -552,7 +615,7 @@ function latinDigitIssues({ content }: WritePostAnswer, { kit, quoted }: Call): 
 /** The fact checks (§09 Web search): where each fact came from, and that every source is cited. */
 function factIssues(
   { content, facts }: WritePostAnswer,
-  { idea, kit, webSearch, names }: Call,
+  { idea, kit, webSearch, names, language }: Call,
 ): Issue[] {
   const issues: Issue[] = [];
   // Decision 3: each claim is copied from one fact (or the agency's own hook); it may name the brand anywhere.
@@ -577,7 +640,7 @@ function factIssues(
       // A Bangla claim names its fact (the Bangla schema requires it, the English one refuses it).
       const named = 'fact' in fact ? fact.fact : undefined;
       if (typeof named === 'string') {
-        issues.push(...namedFactIssues(fact.claim, named, known, at));
+        issues.push(...namedFactIssues(fact.claim, named, known, free, at));
       } else if (!known.some((source) => copiedFrom(fact.claim, source, free))) {
         issues.push({
           path: [...at, 'claim'],
@@ -598,7 +661,7 @@ function factIssues(
         message: `Every fact's source URL is in sources: ${fact.url} isn't`,
       });
     }
-    if (names.some((name) => mentions(fact.claim, name))) {
+    if (names.some((name) => mentions(fact.claim, name, language))) {
       issues.push({
         path: [...at, 'claim'],
         message: `"${fact.claim}" is about the brand: a claim about the brand comes only from the kit's Facts, never from the web`,

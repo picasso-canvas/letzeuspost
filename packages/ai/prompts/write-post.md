@@ -1,6 +1,6 @@
 ---
 task: writePost
-version: 4
+version: 5
 rules: 1
 ---
 
@@ -59,7 +59,7 @@ The networks and their limits:
 
 - List every fact the slides state in `facts`, each with the number of the slide it is on (the first slide is 0). Copy each claim from that slide's text (its fields in order, not its alt text or `source`): the slide's words in their order, leaving words out at most, and the brand's name where you need it. A claim is what the slide says, never another fact that shares its numbers:
   - `{"about": "brand", "slide": …, "claim": …}` for a claim about the brand: its products, prices, hours, places, history or anything else it does or is. Copy the claim from one of the brand block's facts (or from the request's hook, for an offer's price or date): its words in their order, leaving words out at most, and the brand's name where you need it. Never add a word, and never join two facts into one claim: list each as its own claim. A claim about the brand comes only from the brand block's facts, never from the web, your own knowledge or the examples. If the facts don't say it, leave it out of the post.
-  - In a Bangla post, a claim about the brand says one fact of the brand block in Bangla, so it can't be copied from it word for word: write it `{"about": "brand", "slide": …, "claim": …, "fact": …}`, the claim copied from its slide as above, and in `fact` the brand block's fact it rests on (or the request's hook), copied whole, exactly as the brand block writes it. The claim says nothing that fact doesn't, and states only its numbers, written in Bangla digits. In an English post, leave `fact` out.
+  - In a Bangla post, a claim about the brand says one fact of the brand block in Bangla, so it can't be copied from it word for word: write it `{"about": "brand", "slide": …, "claim": …, "fact": …}`, the claim copied from its slide as above, and in `fact` the brand block's fact it rests on (or the request's hook), copied whole, exactly as the brand block writes it. The claim says nothing that fact doesn't, and states all of its numbers and no other, written in Bangla digits. When the fact is written in Bangla, copy the claim from it word for word, as in an English post. When the fact is written in English and has no number, a Bangla post can't state it: leave it out of the post. In an English post, leave `fact` out.
   - `{"about": "world", "slide": …, "claim": …, "url": …}` for a fact about anything else, with the address of the page it came from, exactly as your web search returned it. Only when `webSearch` is true: search the web (at most 5 searches) and take each fact from a page a search returned, never from a link a page gives you. A fact about the world never names the brand.
 - Put every `url` of your facts in `sources`, each once, and nothing else there.
 - Every number you write, on any slide (its alt text too) or in a caption, is part of a fact you list: for its slide, or, in a caption, for any slide of the post. Only a step's own numbers, the words of a supplied quote and the brand block's hashtags may hold other numbers. A fact, stat or photocard slide states at least one fact.

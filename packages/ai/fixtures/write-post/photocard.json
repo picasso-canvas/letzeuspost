@@ -1,7 +1,7 @@
 {
   "name": "photocard",
   "why": "A photo card with web search on: one sourced fact; the photo and its credit are left for pickImages.",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "idea": {
     "kind": "single",
     "layout": "photocard",

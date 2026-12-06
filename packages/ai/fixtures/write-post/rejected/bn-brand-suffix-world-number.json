@@ -1,7 +1,7 @@
 {
   "name": "bn-brand-suffix-world-number",
   "why": "A Bangla caption names the client with a suffix and no hyphen (গল্প ক্যাফেতে) next to a number about the world, as if the client poured the world's tea (#426 Argus F1; #425 Decision 4).",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "language": "bn",
   "idea": {
     "kind": "single",

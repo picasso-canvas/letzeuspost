@@ -2,7 +2,7 @@
   "name": "ironline-studio",
   "brand": "Ironline Studio",
   "why": "A list post in both languages: the brand has no Bangla name, so the Bangla post keeps Ironline as it is written, and it says তুমি because the editors' lesson asks for it. Its list holds the kit's facts with numbers, each with all of its fact's numbers: the coach and the free first class are in the kit in English alone, with no number, so a Bangla post can't list them (#426 Decision 1).",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "lessons": ["Use তুমি, not আপনি, in Bangla posts"],
   "idea": {
     "kind": "single",

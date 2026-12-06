@@ -1,7 +1,7 @@
 {
   "name": "bn-kit-number-reused",
   "why": "A Bangla claim names the kit's opening hours and reuses one of their numbers to say something else (8 kinds of pitha): its numbers aren't all of the fact's (#426 Cerberus F1, Decision 1).",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "language": "bn",
   "idea": {
     "kind": "single",

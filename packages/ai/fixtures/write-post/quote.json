@@ -1,7 +1,7 @@
 {
   "name": "quote",
   "why": "A line from the brand's people: the agency supplies the quote and who said it; the AI only places it.",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "idea": {
     "kind": "single",
     "layout": "quote",

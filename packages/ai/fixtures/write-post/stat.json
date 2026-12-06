@@ -1,7 +1,7 @@
 {
   "name": "stat",
   "why": "A stat post with web search on: the big number is part of a listed fact with its address in sources.",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "idea": {
     "kind": "single",
     "layout": "stat",

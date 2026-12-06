@@ -2,7 +2,7 @@
   "name": "golpo-cafe",
   "brand": "Golpo Café",
   "why": "A type-only post in both languages from one idea: each states the kit's facts its own way, the Bangla one in আপনি (as the kit's examples write), Bangla digits and the brand's Bangla hashtag. The Bangla post states only the kit's hours, all their numbers: the kit holds its number-free facts in English alone, so a Bangla post can't list them (#426 Decision 1).",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "lessons": ["Editors keep Bangla captions to two short lines"],
   "idea": {
     "kind": "single",

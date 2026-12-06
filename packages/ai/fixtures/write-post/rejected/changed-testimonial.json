@@ -1,7 +1,7 @@
 {
   "name": "changed-testimonial",
   "why": "The model rewrites the customer's words: a testimonial's quote is the agency's, the AI may only trim it.",
-  "promptVersion": 4,
+  "promptVersion": 5,
   "idea": {
     "kind": "single",
     "layout": "testimonial",
