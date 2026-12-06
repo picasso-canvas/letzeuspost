@@ -6,8 +6,9 @@ import { ImageRefSchema } from '../../core/src/index.ts';
 import { mockProvider } from './mock-provider.ts';
 import { AiUsageError, createRunner, type UsageRow } from './runner.ts';
 
-vi.mock(import('../../../config/models.ts'), async (importOriginal) => {
-  const config = await importOriginal();
+// The string form, since the mocked table has a different shape from the `as const` one it replaces.
+vi.mock('../../../config/models.ts', async (importOriginal) => {
+  const config = await importOriginal<typeof import('../../../config/models.ts')>();
   const { input, output, cacheRead } = config.prices['claude-opus-5-5'];
   return { ...config, prices: { 'claude-opus-5-5': { input, output, cacheRead } } };
 });
