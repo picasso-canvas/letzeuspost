@@ -14,9 +14,10 @@
 // - `validateText` and `checkOutput` for every network of the post (a banned word, a link the brand doesn't own); a
 //   problem the post had before isn't the answer's.
 //
-// With `mayChangeFacts` the editor's instruction asked for a fact or a source to change: the numbers, a slide's
-// source, price and number may change, and a source of the post may be removed; one is never added, since a rewrite has
-// no web search, and a link still has to be the brand's or one of the post's sources. What is not a fact stays locked.
+// With `mayChangeFacts` the editor's instruction asked for a fact or a source to change: the numbers, a slide's price
+// and number may change, and a source, of a slide or of the post, may be removed; one is never added or swapped for
+// another, since a rewrite has no web search, and a link still has to be the brand's or one of the post's sources. What
+// is not a fact stays locked.
 //
 // The prompt is ../../prompts/rewrite.md, on the product rules. The picture requests stay as they were: they aren't
 // words, and `pickImages` has already matched them.
@@ -191,6 +192,11 @@ function slideIssues(
       // An editor who asks may change a fact or take a source out, never put one in.
       if (was[key] === undefined && is[key] !== undefined) {
         problems.push(`${at} can't be added: a rewrite has nothing to cite it from`);
+      } else if (key === 'source') {
+        // A source is the same or gone: a different one is a source nobody supplied (principle 3).
+        if (is[key] !== undefined && !isDeepStrictEqual(was[key], is[key])) {
+          problems.push(`${at} can't be replaced by another source: keep it, or take it out`);
+        }
       } else if (typeof was[key] === 'string' && typeof is[key] === 'string') {
         texts.push({ before: was[key], after: is[key], where: at });
       }
