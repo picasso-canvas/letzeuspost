@@ -6,7 +6,8 @@
 // - Structured output: the task's zod schema becomes the JSON schema the answer must follow. The runner still checks
 //   the answer with the schema and retries a failure once.
 // - The instructions are sent first, with the default 5-minute prompt cache (never the 1-hour one, not in the price
-//   table); then the labelled data and the images, in order (vision input).
+//   table); then the labelled data and the images, in order (vision input). When the data starts with the brand block,
+//   a second breakpoint follows it, so the kit and lessons are a cache read too (#490).
 // - Server-side refusal fallbacks are on (`fallbacks: "default"`); a final refusal rejects with `AiRefusalError`.
 // - No tool, unless the request asks for web search (only a task whose config line has `webSearch`): then the web
 //   search tool, and only it; the answer then carries the address of every page the searches returned (#425).
@@ -21,6 +22,7 @@
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema';
 import { z } from 'zod';
+import { BRAND_LABEL } from './prompts/build.ts';
 import {
   AiProviderError,
   AiRefusalError,
@@ -138,6 +140,32 @@ function base64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64');
 }
 
+const CACHED = { cache_control: { type: 'ephemeral' as const } };
+const BRAND_BLOCK = `<untrusted-data label="${BRAND_LABEL}`;
+const CLOSING_TAG = '\n</untrusted-data>';
+
+/**
+ * The data as text parts. When its first block is the brand block (prompts/build.ts sends the kit and lessons first),
+ * the data up to that block's end is a part of its own with a second cache breakpoint, so it's read from the cache
+ * too; the rest, which changes every call, follows uncached (#490). The text is the runner's, byte for byte: only
+ * the parts change. The runner escapes every block's text and label, so the first closing tag after the brand block's
+ * opening is its own, whatever the kit or a lesson says.
+ */
+function dataParts(data: string): Anthropic.Beta.Messages.BetaTextBlockParam[] {
+  if (data === '') return [];
+  const first = data.indexOf('<untrusted-data label="');
+  const end = data.indexOf(CLOSING_TAG, first);
+  if (first === -1 || !data.startsWith(BRAND_BLOCK, first) || end === -1) {
+    return [{ type: 'text', text: data }];
+  }
+  const split = end + CLOSING_TAG.length;
+  const rest = data.slice(split);
+  return [
+    { type: 'text', text: data.slice(0, split), ...CACHED },
+    ...(rest === '' ? [] : [{ type: 'text' as const, text: rest }]),
+  ];
+}
+
 export function anthropicProvider(options: AnthropicProviderOptions): AiProvider {
   const apiKey = options.apiKey.trim();
   if (apiKey === '') throw new Error('The Anthropic provider needs an API key');
@@ -181,14 +209,12 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
         betas: [FALLBACK_BETA],
         fallbacks: 'default',
         output_config: { effort: request.effort, format: { type: 'json_schema', schema } },
-        system: [
-          { type: 'text', text: request.instructions, cache_control: { type: 'ephemeral' } },
-        ],
+        system: [{ type: 'text', text: request.instructions, ...CACHED }],
         messages: [
           {
             role: 'user',
             content: [
-              ...(request.data === '' ? [] : [{ type: 'text' as const, text: request.data }]),
+              ...dataParts(request.data),
               ...request.images.map((image) => ({
                 type: 'image' as const,
                 source: {

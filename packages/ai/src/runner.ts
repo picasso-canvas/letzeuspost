@@ -3,7 +3,9 @@
 //
 // 1. config/models.ts names the task's provider, model and effort (switching a model is a one-line change there);
 // 2. the untrusted inputs (file text, client answers, page facts, images) reach the model only as labelled data blocks
-//    after the task's instructions, escaped so a planted closing tag stays inside its block (§22 Controls 1);
+//    after the task's instructions, in the order given, escaped so a planted closing tag stays inside its block (§22
+//    Controls 1). So the first closing tag in the data always ends the first block: the Anthropic provider sends the
+//    data up to it as a part of its own, cached, when that block is the brand block (#490);
 // 3. the output is checked with the task's zod schema, then, for a task that cites web pages, against the pages the
 //    call's web searches returned (#425, Decision 1); a failure is retried once, then the task fails with a plain
 //    reason (§09);

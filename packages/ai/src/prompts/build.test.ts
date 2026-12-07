@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { mockProvider } from '../mock-provider.ts';
 import { createRunner, UNTRUSTED_DATA_RULE, type UsageRow } from '../runner.ts';
-import { buildPrompt, type BrandBlock, type PromptCall } from './build.ts';
+import { BrandBlockError, buildPrompt, type BrandBlock, type PromptCall } from './build.ts';
 import type { TaskPrompt } from './load.ts';
 
 /** writePost's prompt, version 3, written on version 1 of the product rules (as `loadTaskPrompt` returns it). */
@@ -187,9 +187,50 @@ describe('buildPrompt(prompt, output, call): a stable part that stays cached', (
     ['a timestamp with a space', { recordedAt: '2026-12-06 09:30' }],
     ['an id', { logo: '019ab8c2-7f00-7000-8000-0000000000ff' }],
   ])('refuses a brand block with %s in it, since it would miss the cache', (_, kit) => {
-    expect(() => buildPrompt(prompt, output, golpoCall({ brand: { ...golpoBrand, kit } }))).toThrow(
-      /id or a timestamp/,
+    const build = () => buildPrompt(prompt, output, golpoCall({ brand: { ...golpoBrand, kit } }));
+    expect(build).toThrow(BrandBlockError);
+    expect(build).toThrow(/holds a date with a time or an id/);
+  });
+
+  // #490 (Argus F2, Cerberus F1 on #421): text from a client's site or an editor can hold a date with a time or an id.
+  // It fails with a typed error naming where it is, which the caller can show, never as a bug in the prompt.
+  it('refuses a kit fact with a date and time with a BrandBlockError naming the fact', () => {
+    const event = { value: { what: 'Pitha night', when: '2026-12-14 18:00' } };
+    const kit = { identity, facts: { ...facts, events: [event] } };
+    const build = () => buildPrompt(prompt, output, golpoCall({ brand: { ...golpoBrand, kit } }));
+    expect(build).toThrow(BrandBlockError);
+    expect(build).toThrow(
+      'writePost: the brand kit’s facts.events[0].value.when holds a date with a time or an id',
     );
+    expect(caught(build)).toMatchObject({
+      name: 'BrandBlockError',
+      where: 'facts.events[0].value.when',
+    });
+  });
+
+  it('refuses a lesson with an id in a URL with a BrandBlockError naming the lesson', () => {
+    const lessons = [
+      'Editors shorten headlines to 5 words',
+      'Link the menu as https://golpo.example/menu/0b9f6c1e-2d3a-4f5b-8c7d-9e0f1a2b3c4d',
+    ];
+    const build = () =>
+      buildPrompt(prompt, output, golpoCall({ brand: { ...golpoBrand, lessons } }));
+    expect(build).toThrow(BrandBlockError);
+    expect(build).toThrow('writePost: lesson 2 holds a date with a time or an id');
+    expect(caught(build)).toMatchObject({ where: 'lesson 2' });
+  });
+
+  it('names a kit key that holds an id', () => {
+    const kit = { photos: { '019ab8c2-7f00-7000-8000-0000000000ff': 'logo' } };
+    const build = () => buildPrompt(prompt, output, golpoCall({ brand: { ...golpoBrand, kit } }));
+    expect(caught(build)).toMatchObject({ where: 'photos.019ab8c2-7f00-7000-8000-0000000000ff' });
+  });
+
+  it('still refuses instructions with a timestamp as a plain error: product text, not the brand’s', () => {
+    const stamped = { ...prompt, text: `${prompt.text}\nToday is 2026-12-06 09:30.` };
+    const build = () => buildPrompt(stamped, output, golpoCall());
+    expect(build).toThrow(/id or a timestamp/);
+    expect(caught(build)).not.toBeInstanceOf(BrandBlockError);
   });
 
   it('keeps a date with no time (a price’s checked-on day)', () => {
@@ -373,6 +414,16 @@ describe('buildPrompt(prompt, output, call): isolation, with two brands', () => 
     expect(newKitKey).not.toBe(golpoKey);
   });
 });
+
+/** What `build` throws. */
+function caught(build: () => unknown): unknown {
+  try {
+    build();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('it built the prompt');
+}
 
 /** A runner on the mock provider, with `calls` of writePost version 3's recordings, and the usage rows it recorded. */
 function runnerOn(calls = 1) {
