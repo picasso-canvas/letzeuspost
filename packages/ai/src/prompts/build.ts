@@ -67,6 +67,11 @@ export interface BuiltPrompt<Output> {
   readonly cacheKey: string;
 }
 
+/** Not thrown yet: the tests for it come first (#490). */
+export class BrandBlockError extends Error {
+  override readonly name = 'BrandBlockError';
+}
+
 const MAX_LESSONS = 10;
 const REQUEST_LABEL = 'request';
 const BRAND_LABEL = 'brand block';
