@@ -1,7 +1,7 @@
 {
   "name": "brand-slide-world-number",
   "why": "A page says the client serves 500 plates a day; the slide names the client next to that number, listed as a fact about the world that leaves the client's name out (Cerberus F1, Decision 4).",
-  "promptVersion": 3,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "fact",

@@ -1,0 +1,72 @@
+{
+  "name": "brightwell-dental",
+  "brand": "Brightwell Dental",
+  "why": "An offer in both languages from the kit's price: the Bangla one writes £৫৫ in Bangla digits, names the brand by its Bangla name (ব্রাইটওয়েল ডেন্টাল, which these tests give the kit), and says আপনি for a calm, reassuring voice. It leaves out the longer appointments: the kit holds that fact in English alone, with no number, so a Bangla post can't list it (#426 Decision 1).",
+  "promptVersion": 7,
+  "lessons": [],
+  "idea": {
+    "kind": "single",
+    "layout": "offer",
+    "networks": ["facebook"],
+    "pillar": "Practice news",
+    "hook": "A first check-up for new patients, with time for nervous ones"
+  },
+  "en": {
+    "content": {
+      "slides": [
+        {
+          "layout": "offer",
+          "badge": "New patient",
+          "title": "Your first check-up",
+          "details": "A gentle check-up, with longer appointments for nervous patients.",
+          "price": "£55",
+          "cta": "Book a check-up online.",
+          "alt": "An offer from Brightwell Dental: a new patient check-up for £55, with longer appointments for nervous patients."
+        }
+      ],
+      "captions": {
+        "facebook": {
+          "text": "Nervous about the dentist? We give you longer appointments and time to talk it through. New patient check-up: £55. Book a check-up online. Results vary from person to person.",
+          "hashtags": ["#BrightwellDental", "#LeedsDentist"]
+        }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      { "about": "brand", "slide": 0, "claim": "New patient check-up £55" },
+      { "about": "brand", "slide": 0, "claim": "longer appointments for nervous patients" }
+    ]
+  },
+  "bn": {
+    "content": {
+      "slides": [
+        {
+          "layout": "offer",
+          "badge": "নতুন রোগীদের জন্য",
+          "title": "দাঁতের প্রথম পরীক্ষা",
+          "details": "ভয়ের কিছু নেই, প্রথম পরীক্ষাটা দিয়েই শুরু করুন।",
+          "price": "£৫৫",
+          "cta": "অনলাইনে সময় ঠিক করে নিন।",
+          "alt": "নতুন রোগীদের জন্য ব্রাইটওয়েল ডেন্টালে দাঁতের প্রথম পরীক্ষা, £৫৫।"
+        }
+      ],
+      "captions": {
+        "facebook": {
+          "text": "দাঁতের ডাক্তারের কথা ভাবলেই ভয় লাগে? প্রথম পরীক্ষাটা দিয়েই শুরু করুন। ব্রাইটওয়েল ডেন্টালে নতুন রোগীদের প্রথম পরীক্ষা £৫৫। ফলাফল একেকজনের একেক রকম হতে পারে।",
+          "hashtags": ["#BrightwellDental", "#LeedsDentist"]
+        }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "brand",
+        "slide": 0,
+        "claim": "নতুন রোগীদের জন্য দাঁতের প্রথম পরীক্ষা £৫৫",
+        "fact": "New patient check-up £55"
+      }
+    ]
+  }
+}

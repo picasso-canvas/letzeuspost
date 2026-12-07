@@ -1,7 +1,7 @@
 {
   "name": "invented-client-claim",
   "why": "The model invents a claim about the client (12 branches) that the kit's Facts don't hold.",
-  "promptVersion": 3,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "fact",

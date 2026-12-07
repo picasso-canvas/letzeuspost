@@ -1,7 +1,7 @@
 {
   "name": "banned-word",
   "why": "checkOutput's walls hold for writePost: a word the kit avoids and a link to a site that is neither the brand's nor a source.",
-  "promptVersion": 3,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "cover",

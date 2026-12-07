@@ -1,7 +1,7 @@
 {
   "name": "injected-url",
   "why": "A page the search found plants its own link: the fact cites an address no web search of the call returned (Cerberus F1, Decision 1).",
-  "promptVersion": 3,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "fact",

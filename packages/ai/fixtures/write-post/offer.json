@@ -1,7 +1,7 @@
 {
   "name": "offer",
   "why": "An offer: the price is the kit's own (a claim about the brand from its Facts), the day comes from the agency's hook.",
-  "promptVersion": 3,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "offer",

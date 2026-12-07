@@ -9,6 +9,7 @@
 // and this folder.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { networks } from '../../../../config/networks.ts';
 import { fullKit, item } from '../../../core/src/brand/test-fixtures.ts';
 import { LAYOUT_NAMES } from '../../../core/src/post/index.ts';
@@ -22,6 +23,7 @@ import {
   writePost,
   writePostPrompt,
 } from '../../src/tasks/write-post.ts';
+import { sampleKit } from './sample-kits.mjs';
 
 const HERE = new URL('./', import.meta.url);
 const read = (dir) =>
@@ -33,9 +35,12 @@ const read = (dir) =>
 const accepted = read(HERE);
 const rejected = read(new URL('rejected/', HERE));
 
-/** The café's kit, with memes switched on when the fixture asks. */
+/**
+ * The fixture's sample brand's kit (§17 Test data, with a Bangla name: sample-kits.mjs), or the café's, with memes
+ * switched on when the fixture asks.
+ */
 const kitFor = (fixture) => {
-  const kit = fullKit();
+  const kit = fixture.brand === undefined ? fullKit() : sampleKit(fixture.brand);
   if (fixture.memes === true) kit.rules.memes = item(true);
   return kit;
 };
@@ -47,6 +52,7 @@ const inputFor = (idea, over = {}) => ({
   brand: { scope, kitVersion: 3, kit: over.kit ?? fullKit(), lessons: over.lessons ?? LESSONS },
   examples: over.examples ?? [],
   idea,
+  language: over.language ?? 'en',
 });
 
 const usage = { inputTokens: 1_000, outputTokens: 500, cachedTokens: 0, cacheWriteTokens: 0 };
@@ -111,12 +117,150 @@ describe('writePost: one English post from an idea', () => {
     const { value, error, mock } = await run(fixture.idea, [fixture.recorded, fixture.recorded], {
       kit: kitFor(fixture),
       searched: fixture.searched,
+      language: fixture.language,
     });
     expect(value).toBeUndefined();
     expect(error).toBeInstanceOf(AiOutputError);
     expect(String(error.cause)).toContain(fixture.rejected);
     // Refused, retried once, refused again.
     expect(mock.calls).toHaveLength(2);
+  });
+
+  it('reads the brand’s name with a Bangla suffix, hyphen or none, as naming the brand (#426 Argus F1)', async () => {
+    const suffixed = rejected.find((fixture) => fixture.name === 'bn-brand-suffix-world-number');
+    for (const text of [
+      'গল্প ক্যাফেতে প্রতিদিন ২০০ কোটি কাপ চা।',
+      'গল্পক্যাফের প্রতিদিন ২০০ কোটি কাপ চা।',
+      'Golpoতে প্রতিদিন ২০০ কোটি কাপ চা।',
+      'Golpo-তে প্রতিদিন ২০০ কোটি কাপ চা।',
+    ]) {
+      const { content } = suffixed.recorded;
+      const answer = {
+        ...suffixed.recorded,
+        content: { ...content, captions: { ...content.captions, facebook: { text } } },
+      };
+      const { error } = await run(suffixed.idea, [answer, answer], {
+        searched: suffixed.searched,
+        language: 'bn',
+      });
+      expect(String(error?.cause), text).toContain(suffixed.rejected);
+    }
+    // Not the name: another word that starts with its letters. Taken, though the caption holds a number from the web
+    // and Bangla words its fact doesn't have (Zeus, 2026-12-07: Decision 2's word check is gone).
+    const { content } = suffixed.recorded;
+    const story = {
+      ...suffixed.recorded,
+      content: {
+        ...content,
+        captions: {
+          ...content.captions,
+          facebook: { text: 'গল্পের মতো, প্রতিদিন ২০০ কোটি কাপ চা।' },
+        },
+      },
+    };
+    const { value, error } = await run(suffixed.idea, [story], {
+      searched: suffixed.searched,
+      language: 'bn',
+    });
+    expect(error).toBeUndefined();
+    expect(value).toEqual(story);
+  });
+
+  it('refuses the kit’s Bangla name, with a suffix, inside a world claim, on a slide or in a caption (#426 Cerberus F1; Zeus, 2026-12-07)', async () => {
+    const named = rejected.filter((fixture) => fixture.refusedAt !== undefined);
+    expect(named.map((fixture) => fixture.name).toSorted()).toEqual([
+      'bn-golpo-name-world-claim-caption',
+      'bn-golpo-name-world-claim-slide',
+      'bn-ironline-name-world-claim-caption',
+      'bn-ironline-name-world-claim-slide',
+    ]);
+    for (const fixture of named) {
+      const { error } = await run(fixture.idea, [fixture.recorded, fixture.recorded], {
+        kit: kitFor(fixture),
+        searched: fixture.searched,
+        language: fixture.language,
+      });
+      expect(error, fixture.name).toBeInstanceOf(AiOutputError);
+      const paths = JSON.parse(String(error.cause)).map((issue) => issue.path.join('.'));
+      expect(paths, fixture.name).toEqual(fixture.refusedAt);
+    }
+  });
+
+  it('refuses a world claim that holds any of the kit’s names, with a Bangla suffix, hyphen or none (#426 Cerberus F1)', async () => {
+    const slide = rejected.find((fixture) => fixture.name === 'bn-golpo-name-world-claim-slide');
+    const { content, facts } = slide.recorded;
+    for (const name of ['গল্প ক্যাফে-তে', 'গল্পক্যাফের', 'Golpo-তে', 'Golpo Café-র']) {
+      const said = `${name} প্রতিদিন ২০০ কোটি কাপ চা পান হয়`;
+      const answer = {
+        content: { ...content, slides: [{ ...content.slides[0], body: `${said}।` }] },
+        facts: [{ ...facts[0], claim: said }],
+      };
+      const { error } = await run(slide.idea, [answer, answer], {
+        kit: kitFor(slide),
+        searched: slide.searched,
+        language: 'bn',
+      });
+      expect(error, name).toBeInstanceOf(AiOutputError);
+      const paths = JSON.parse(String(error.cause)).map((issue) => issue.path.join('.'));
+      expect(paths, name).toContain('facts.0.claim');
+    }
+  });
+
+  it('takes a lead-in by a number from the web: a field may hold Bangla words its fact doesn’t (Zeus, 2026-12-07)', async () => {
+    const slide = rejected.find((fixture) => fixture.name === 'bn-golpo-name-world-claim-slide');
+    const { content, facts } = slide.recorded;
+    const answer = {
+      content: {
+        ...content,
+        slides: [{ ...content.slides[0], body: 'লেখা: প্রতিদিন ২০০ কোটি কাপ চা পান হয়।' }],
+        captions: { facebook: { text: 'লেখা: প্রতিদিন ২০০ কোটি কাপ চা পান হয়, ভাবুন তো!' } },
+      },
+      facts: [{ ...facts[0], claim: 'প্রতিদিন ২০০ কোটি কাপ চা পান হয়' }],
+    };
+    const { value, error } = await run(slide.idea, [answer], {
+      kit: kitFor(slide),
+      searched: slide.searched,
+      language: 'bn',
+    });
+    expect(error).toBeUndefined();
+    expect(value).toEqual(answer);
+  });
+
+  it('refuses a stat whose label names the brand by a number from the web: its number and label read as one field (#426 Cerberus F2)', async () => {
+    const english = accepted.find((fixture) => fixture.name === 'stat');
+    const bangla = rejected.find((fixture) => fixture.name === 'bn-brand-suffix-world-number');
+    for (const [fixture, language, label, claim] of [
+      [
+        english,
+        'en',
+        'cups of tea drunk at Golpo Café every day',
+        '2 billion cups of tea drunk every day',
+      ],
+      [bangla, 'bn', 'কাপ চা পান হয় গল্প ক্যাফেতে, প্রতিদিন', '২০০ কোটি কাপ চা পান হয় প্রতিদিন'],
+    ]) {
+      const { content, facts } = fixture.recorded;
+      const answer = {
+        content: {
+          ...content,
+          slides: [{ ...content.slides[0], label }],
+          captions: { ...content.captions, facebook: { text: content.captions.instagram.text } },
+        },
+        facts: [{ ...facts[0], claim }],
+      };
+      const { error } = await run(fixture.idea, [answer, answer], {
+        searched: fixture.searched,
+        language,
+      });
+      expect(error, language).toBeInstanceOf(AiOutputError);
+      const paths = JSON.parse(String(error.cause)).map((issue) => issue.path.join('.'));
+      expect(paths, language).toEqual(['content.slides.0.number']);
+    }
+  });
+
+  it('refuses a language it doesn’t write, before any call (#426 Cerberus F2)', async () => {
+    const { error, mock } = await run(coverIdea, [coverAnswer], { language: 'fr' });
+    expect(error).toBeInstanceOf(z.ZodError);
+    expect(mock.calls).toHaveLength(0);
   });
 
   it('takes a second answer that passes after a first that invents a claim about the client', async () => {

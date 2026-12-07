@@ -1,7 +1,7 @@
 {
   "name": "fact",
   "why": "A fact post with web search on: the fact comes from a page one of the call's web searches returned (in searched), and its address is in sources (and may be linked in a caption).",
-  "promptVersion": 3,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "fact",

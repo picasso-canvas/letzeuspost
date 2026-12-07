@@ -1,7 +1,7 @@
 {
   "name": "step",
   "why": "A how-to carousel: each step slide's picture is left for pickImages, and each has an image request.",
-  "promptVersion": 3,
+  "promptVersion": 7,
   "idea": {
     "kind": "carousel",
     "layout": "step",

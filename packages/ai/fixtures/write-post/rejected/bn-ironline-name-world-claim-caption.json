@@ -1,0 +1,47 @@
+{
+  "name": "bn-ironline-name-world-claim-caption",
+  "brand": "Ironline Studio",
+  "why": "The brand's Bangla name, with a suffix (আয়রনলাইন স্টুডিওতে), heads the slide while the web's number sits in its body, and the model lists both as one fact about the world (copied from the slide across its fields) and repeats it in the caption, so the web's number reads as Ironline's (#426 Cerberus F1; Zeus decided 2026-12-07).",
+  "promptVersion": 7,
+  "language": "bn",
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram"],
+    "pillar": "Studio news",
+    "hook": "How many people work out every day"
+  },
+  "searched": ["https://fitness-survey.example/austin-gyms"],
+  "rejected": "is about the brand: a claim about the brand comes only from the kit's Facts, never from the web",
+  "refusedAt": ["content.captions.instagram.text", "facts.0.claim"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "জানো কি?",
+          "title": "আয়রনলাইন স্টুডিওতে রোজকার ব্যায়াম",
+          "body": "প্রতিদিন ৫০০ জন ব্যায়াম করেন।",
+          "source": "Austin Fitness Survey",
+          "alt": "প্রতিদিন ৫০০ জন ব্যায়াম করেন।"
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "আয়রনলাইন স্টুডিওতে প্রতিদিন ৫০০ জন ব্যায়াম করেন।",
+          "hashtags": ["#IronlineStudio"]
+        }
+      },
+      "sources": ["https://fitness-survey.example/austin-gyms"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "আয়রনলাইন স্টুডিওতে প্রতিদিন ৫০০ জন ব্যায়াম করেন",
+        "url": "https://fitness-survey.example/austin-gyms"
+      }
+    ]
+  }
+}
