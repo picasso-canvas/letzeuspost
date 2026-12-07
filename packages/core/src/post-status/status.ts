@@ -96,7 +96,7 @@ const refused = (reason: string): MoveAnswer => ({ ok: false, reason });
  */
 export function checkStatusMove({ from, to, mode }: StatusMove): MoveAnswer {
   for (const status of [from, to]) {
-    if (!isStatus(status)) return refused(`Not a post status: ${status}`);
+    if (!isStatus(status)) return refused(`Not a post status: ${String(status)}`);
   }
   if (mode !== null && !isMode(mode)) return refused(`Not an approval mode: ${String(mode)}`);
   if (from === to) return refused(`The post is already ${LABELS[to]}`);
