@@ -151,7 +151,7 @@
           { "slide": 1, "choice": "type-only" }
         ]
       },
-      "refusedAt": ["picks.0.focus"]
+      "refusedAt": ["picks.0.focus.x"]
     },
     {
       "name": "planted-field",

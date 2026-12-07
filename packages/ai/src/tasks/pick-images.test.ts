@@ -156,8 +156,8 @@ describe('pickImages: a photo per slide from the library, or type only', () => {
     expect(pathsOf(error)).toContain('picks.0.asset');
   });
 
-  it("refuses an asset id from another brand's library even when the call offers a library of the same ids elsewhere", async () => {
-    // Brightwell's photo id, answered for the café.
+  it("refuses another brand's photo id on any slide, not only the first", async () => {
+    // Brightwell's photo id, answered for the café's last slide.
     const theirs = found(brightwell.assets[0], "another brand's photo").id;
     const stolen = {
       picks: [
@@ -199,9 +199,11 @@ describe('pickImages: what is offered to the model', () => {
   });
 
   it("refuses a library that holds another brand's asset before any call (§22 Controls 7)", async () => {
-    const mixed = [...libraryOf(golpo), { ...libraryOf(ironline)[0], scope: OTHER_BRAND }].filter(
-      (asset): asset is LibraryAsset => asset !== undefined,
-    );
+    const foreign: LibraryAsset = {
+      ...found(libraryOf(ironline)[0], 'an asset'),
+      scope: OTHER_BRAND,
+    };
+    const mixed = [...libraryOf(golpo), foreign];
     const { value, error, mock } = await run(inputFor(golpo, { assets: mixed }), [golpo.recorded]);
     expect(value).toBeUndefined();
     expect(String(error)).toContain('another brand or workspace');
@@ -209,10 +211,11 @@ describe('pickImages: what is offered to the model', () => {
   });
 
   it("refuses a library that holds another workspace's asset before any call", async () => {
-    const mixed = [
-      ...libraryOf(golpo),
-      { ...libraryOf(ironline)[0], scope: OTHER_WORKSPACE },
-    ].filter((asset): asset is LibraryAsset => asset !== undefined);
+    const foreign: LibraryAsset = {
+      ...found(libraryOf(ironline)[0], 'an asset'),
+      scope: OTHER_WORKSPACE,
+    };
+    const mixed = [...libraryOf(golpo), foreign];
     const { error, mock } = await run(inputFor(golpo, { assets: mixed }), [golpo.recorded]);
     expect(String(error)).toContain('another brand or workspace');
     expect(mock.calls).toHaveLength(0);
