@@ -35,9 +35,18 @@ rest of each milestone is built after Picasso is live and before the first partn
 | M0 Foundation | Docker Compose, config files, the schema with row-level security and the tenancy suite, workspaces and roles, email-link sign-in (emails land in Mailpit on the Mac), a seed command that creates the studio's workspace with Zeus as owner, jobs, storage, design tokens and the component gallery | Google sign-in, invite codes and invitations, the staging server |
 | M1 Render engine | all of it | |
 | M2 Brand kits | a new brand from files or answers (Picasso has no website), the kit editor with Facts, the asset library and upload processing | the website fetcher |
-| M3 Generate | the AI pipeline, J1, J2 and J4, QC and the Bangla judge, costs and caps, the evals | J3 (from a link: it needs the fetcher) |
-| M4 Review | the editor, versions, approval modes "none" and "agency", the first run and the checklist | the client review link and client comments, notifications, emails |
-| M5 Export and calendar | ZIP, provenance metadata, the calendars; the Metricool CSV once public image links work (R2, below) | LinkedIn PDF (Picasso has no LinkedIn) |
+| M3 Generate | the AI pipeline, J1, J2 and J4, QC and the Bangla judge, costs and caps, the evals | J3 (from a link: it needs the fetcher), learnLessons and per-brand examples |
+| M4 Review | the editor, versions, approval modes "none" and "agency", the first run and the checklist | the client review link and client comments, notifications, emails, two editors on one post (presence, take over) |
+| M5 Export and calendar | ZIP, provenance metadata, the brand calendar; the Metricool CSV once public image links work (R2, below) | LinkedIn PDF (Picasso has no LinkedIn), the all-brands calendar, drag to reschedule |
+
+**The slice (Zeus, 2026-12-07; record: [#445 comment](https://github.com/picasso-canvas/letzeuspost/issues/445#issuecomment-7475458208)).** The open build tasks on the path brand kit → one post → export carry the label
+`slice`; the ones the table moves to "before the first partner" carry `later`. The lists below are the source of truth
+and the labels mirror them: a change to either needs a Zeus decision recorded on the issue (§19 #116).
+
+- **Slice:** #450 · #408 #409 #410 · #431 · #424 #427 #428 #430 · #432 #433 · #435 #436 #437 #438 · #451 #452 #453
+  #454 #456 #457 · #458 #459 #460 #461 · #462 · #370. J4 is built (#423).
+- **Later:** #455 (two editors), #463 (all-brands calendar), #464 (drag to reschedule), #434 (learnLessons).
+- Follow-up and housekeeping tasks (`follow-up`, H0) are in neither list; follow-ups land before the next batch (§19).
 
 **Picasso is live when** Zeus signs in on the Mac, creates the Picasso brand from files and answers, generates a month
 of posts in Bangla and English (J1), approves them, exports them, and the posts go out from Picasso's Metricool. The
