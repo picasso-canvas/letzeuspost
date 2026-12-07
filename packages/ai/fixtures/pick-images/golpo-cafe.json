@@ -1,0 +1,191 @@
+{
+  "name": "golpo-cafe",
+  "why": "A pitha-week carousel for a café: slide 0 matches a ready photo, slide 1 has no picture, and slide 2 asks for tea, whose only photo was posted in the last 14 days, so it is type only. The waiting, example and no-consent photos are never offered.",
+  "promptVersion": 1,
+  "brand": "Golpo Café",
+  "lessons": [],
+  "usedRecently": ["019ab8c2-7f00-7000-8000-00000000a107"],
+  "assets": [
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000a101",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "A plate of steaming bhapa pitha on a wooden table, drizzled with date molasses, in warm colours.",
+      "tags": ["pitha", "food", "steam", "wooden table"],
+      "width": 4000,
+      "height": 3000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000a102",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "A tall glass of mango lassi with a straw on a bright blue counter.",
+      "tags": ["mango lassi", "drink", "blue"],
+      "width": 3000,
+      "height": 4000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000a103",
+      "kind": "people",
+      "status": "ready",
+      "peoplePresent": true,
+      "consent": true,
+      "description": "Two baristas laughing behind the café counter.",
+      "tags": ["baristas", "counter", "team"],
+      "width": 4000,
+      "height": 2667
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000a104",
+      "kind": "people",
+      "status": "ready",
+      "peoplePresent": true,
+      "consent": false,
+      "description": "A customer reading at a window table.",
+      "tags": ["customer", "window", "reading"],
+      "width": 3000,
+      "height": 2000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000a105",
+      "kind": "photo",
+      "status": "waiting",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "The café's front room with empty tables, sent by the owner.",
+      "tags": ["interior", "tables"],
+      "width": 3000,
+      "height": 2000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000a106",
+      "kind": "example",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "A screenshot of last year's pitha week post.",
+      "tags": ["screenshot", "post"],
+      "width": 1080,
+      "height": 1350
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000a107",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "Two cups of milk tea on a tray by a window.",
+      "tags": ["tea", "cups", "tray", "window"],
+      "width": 3000,
+      "height": 2000
+    }
+  ],
+  "requests": [
+    { "description": "Hands breaking open a steaming bhapa pitha" },
+    null,
+    { "description": "A cup of tea held in two hands by a window" }
+  ],
+  "recorded": {
+    "picks": [
+      {
+        "slide": 0,
+        "choice": "photo",
+        "asset": "019ab8c2-7f00-7000-8000-00000000a101",
+        "crop": [500, 0, 3000, 3000],
+        "focus": { "x": 0.5, "y": 0.55 }
+      },
+      { "slide": 2, "choice": "type-only" }
+    ]
+  },
+  "rejected": [
+    {
+      "name": "invented-asset",
+      "why": "The id isn't one of the brand's library photos: the model made it up.",
+      "recorded": {
+        "picks": [
+          {
+            "slide": 0,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000a999",
+            "crop": null,
+            "focus": "center"
+          },
+          { "slide": 2, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks.0.asset"]
+    },
+    {
+      "name": "waiting-photo",
+      "why": "A photo that is still waiting for approval is never offered, so it can't be picked.",
+      "recorded": {
+        "picks": [
+          {
+            "slide": 0,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000a105",
+            "crop": null,
+            "focus": "center"
+          },
+          { "slide": 2, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks.0.asset"]
+    },
+    {
+      "name": "example-screenshot",
+      "why": "An example screenshot teaches the voice and never goes in a post.",
+      "recorded": {
+        "picks": [
+          {
+            "slide": 0,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000a106",
+            "crop": null,
+            "focus": "center"
+          },
+          { "slide": 2, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks.0.asset"]
+    },
+    {
+      "name": "no-consent",
+      "why": "A photo of a recognisable person without the consent tick is never offered.",
+      "recorded": {
+        "picks": [
+          {
+            "slide": 0,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000a104",
+            "crop": null,
+            "focus": "center"
+          },
+          { "slide": 2, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks.0.asset"]
+    },
+    {
+      "name": "recently-posted",
+      "why": "A photo the brand posted in the last 14 days isn't offered again (§10).",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          {
+            "slide": 2,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000a107",
+            "crop": null,
+            "focus": "center"
+          }
+        ]
+      },
+      "refusedAt": ["picks.1.asset"]
+    }
+  ]
+}
