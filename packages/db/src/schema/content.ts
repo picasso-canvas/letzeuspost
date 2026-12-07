@@ -210,7 +210,9 @@ export const post = pgTable(
       columns: [t.linkedPostId, t.workspaceId],
       foreignColumns: [t.id, t.workspaceId],
     }).onDelete('set null'),
-    // A saved version of the post's own brand's kit (the brand is the batch's, in the post's workspace, above).
+    // A saved version of the post's own brand's kit (the brand is the batch's, in the post's workspace, above). The
+    // migration checks it at commit (DEFERRABLE INITIALLY DEFERRED), so deleting a brand or a workspace, which removes
+    // the kit versions and the posts by separate cascades, succeeds; Drizzle can't declare it.
     foreignKey({
       name: 'post_kit_version_fk',
       columns: [t.brandId, t.kitVersion],

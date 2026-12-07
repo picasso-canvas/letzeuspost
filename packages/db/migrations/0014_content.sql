@@ -16,6 +16,11 @@
 -- - Each key to a parent names the workspace too, so a row of one workspace can't point at another's batch, idea, post,
 --   brand or member (Postgres checks keys past row-level security). A post's key to its batch names the brand as well:
 --   a post's brand is its batch's, and its kit version is that brand's.
+-- - A post's key to its kit version is checked when the transaction commits (DEFERRABLE INITIALLY DEFERRED). Deleting
+--   a brand or a workspace removes its kit versions and its posts by separate cascades, and each cascade's own checks
+--   run when that cascade ends, in an order Postgres doesn't promise: checked at once, the key would refuse the kit
+--   version's removal while the posts were still there. At commit the posts are gone too. A kit version a post still
+--   uses can't be deleted on its own: that is refused at commit.
 -- - When a member leaves, an idea or a post is deleted, only the column that named it is set to null
 --   (`ON DELETE SET NULL (column)`), which keeps the row in its workspace: Drizzle's schema says `set null`. An audit
 --   event outlives its post and its actor.
@@ -90,7 +95,7 @@ CREATE TABLE IF NOT EXISTS "post" (
 	CONSTRAINT "post_batch_fk" FOREIGN KEY ("batch_id","brand_id","workspace_id") REFERENCES "public"."batch"("id","brand_id","workspace_id") ON DELETE cascade ON UPDATE no action,
 	CONSTRAINT "post_idea_fk" FOREIGN KEY ("idea_id","batch_id","workspace_id") REFERENCES "public"."idea"("id","batch_id","workspace_id") ON DELETE SET NULL ("idea_id") ON UPDATE no action,
 	CONSTRAINT "post_linked_post_fk" FOREIGN KEY ("linked_post_id","workspace_id") REFERENCES "public"."post"("id","workspace_id") ON DELETE SET NULL ("linked_post_id") ON UPDATE no action,
-	CONSTRAINT "post_kit_version_fk" FOREIGN KEY ("brand_id","kit_version") REFERENCES "public"."brand_kit_version"("brand_id","version") ON DELETE no action ON UPDATE no action,
+	CONSTRAINT "post_kit_version_fk" FOREIGN KEY ("brand_id","kit_version") REFERENCES "public"."brand_kit_version"("brand_id","version") ON DELETE no action ON UPDATE no action DEFERRABLE INITIALLY DEFERRED,
 	CONSTRAINT "post_id_workspace_id_unique" UNIQUE("id","workspace_id"),
 	CONSTRAINT "post_language_check" CHECK (language in ('en', 'bn')),
 	CONSTRAINT "post_linked_post_check" CHECK (linked_post_id <> id),
