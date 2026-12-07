@@ -1,0 +1,51 @@
+{
+  "name": "en-quote-trim",
+  "why": "The agency's supplied quote is too long: fitFix may only trim it (its words in their order, some left out), never reword it.",
+  "promptVersion": 1,
+  "language": "en",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "testimonial",
+        "quote": "Golpo is the one place where I always feel at home, and the tea is perfect every single time.",
+        "customer": "Nadia Rahman",
+        "detail": "Regular since 2021",
+        "alt": "A testimonial from Nadia Rahman, a regular since 2021."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "A word from a regular.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [],
+    "imageRequests": [null]
+  },
+  "reports": [
+    {
+      "size": "portrait",
+      "slide": 1,
+      "k": 0.85,
+      "status": "fail",
+      "fields": [
+        {
+          "field": "slides[0].quote",
+          "lines": 6,
+          "graphemes": 93,
+          "overflowPx": 70,
+          "targetGraphemes": 55
+        }
+      ]
+    }
+  ],
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].quote",
+        "value": "Golpo is the one place where I always feel at home."
+      }
+    ]
+  }
+}

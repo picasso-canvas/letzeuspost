@@ -1,0 +1,15 @@
+{
+  "name": "list-as-text",
+  "base": "en-list-items",
+  "why": "A list field answered as one text instead of its items.",
+  "rejected": "items",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].items",
+        "value": "Pitha, patishapta, gur"
+      }
+    ]
+  }
+}

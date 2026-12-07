@@ -1,0 +1,67 @@
+{
+  "name": "en-shorter-post",
+  "why": "'Shorter' on a whole English post: every text gets fewer words, and the numbers, the links, the slide source and the post's sources stay exactly as they were.",
+  "promptVersion": 1,
+  "language": "en",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back at Golpo Café",
+        "body": "Steaming bhapa pitha, sweet patishapta and a hot cup of tea, every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café."
+      },
+      {
+        "layout": "fact",
+        "kicker": "Did you know?",
+        "title": "After water, tea is the most drunk drink in the world",
+        "body": "After water, tea is the most consumed drink on earth, so your cup is in good company.",
+        "source": "FAO",
+        "alt": "A fact slide: after water, tea is the most drunk drink. Source: FAO."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Pitha season is back at Golpo! Come in from 8 AM and warm up with us.\nWhat is your favourite pitha?",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+    "imageRequests": [
+      {
+        "description": "A plate of pitha on a wooden table"
+      },
+      null
+    ]
+  },
+  "target": "post",
+  "instruction": "Make it shorter",
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back",
+        "body": "Bhapa pitha, patishapta and hot tea, every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café."
+      },
+      {
+        "layout": "fact",
+        "kicker": "Did you know?",
+        "title": "After water, tea is the most drunk drink",
+        "body": "After water, tea is the most consumed drink on earth.",
+        "source": "FAO",
+        "alt": "A fact slide: after water, tea is the most drunk drink. Source: FAO."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Pitha season is back! Come in from 8 AM and warm up.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"]
+  }
+}

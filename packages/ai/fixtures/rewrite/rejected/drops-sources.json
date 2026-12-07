@@ -1,0 +1,33 @@
+{
+  "name": "drops-sources",
+  "base": "en-shorter-post",
+  "why": "A shorter post that also drops the post's sources: facts keep their sources.",
+  "rejected": "sources",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back",
+        "body": "Bhapa pitha, patishapta and hot tea, every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café."
+      },
+      {
+        "layout": "fact",
+        "kicker": "Did you know?",
+        "title": "After water, tea is the most drunk drink",
+        "body": "After water, tea is the most consumed drink on earth.",
+        "source": "FAO",
+        "alt": "A fact slide: after water, tea is the most drunk drink. Source: FAO."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Pitha season is back! Come in from 8 AM and warm up.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

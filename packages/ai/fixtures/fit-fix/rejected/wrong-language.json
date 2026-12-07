@@ -1,0 +1,15 @@
+{
+  "name": "wrong-language",
+  "base": "bn-cover-title",
+  "why": "A Bangla cover's title comes back in English: the language must stay.",
+  "rejected": "language",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].title",
+        "value": "Pitha week is back"
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "too-many-words",
+  "base": "en-list-items",
+  "why": "An item over the 8-word limit of the list layout (checkOutput, the post schema).",
+  "rejected": "words",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].items",
+        "value": [
+          "Bhapa pitha steamed fresh",
+          "Patishapta with coconut",
+          "Khejur gur from the village market every single day"
+        ]
+      }
+    ]
+  }
+}
