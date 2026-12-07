@@ -28,7 +28,8 @@
 //   for a caption (#425, Decision 2);
 // - each listed claim is copied from what its slide shows, and a slide or caption field that names
 //   the brand holds only the numbers of claims about the brand, so a number from the web never reads
-//   as the brand's (#425, Decision 4).
+//   as the brand's (#425, Decision 4). A stat slide's number and its label read as one field: the
+//   label says what the number counts (#426 Cerberus F2).
 //
 // Those checks can't tell what a claim means: a claim cut down from a fact can still say something
 // the fact doesn't. QC (§09 The tasks) reads the post for meaning before it reaches the client.
@@ -41,17 +42,17 @@
 // written natively from the idea and the kit, never translated: no task translates, and a linked
 // pair (`writeLinkedPair`, §09 How a batch runs step 3) is two calls from the same idea and kit,
 // neither seeing the other's answer. Numbers are read by their value whatever their digits (৪০ is
-// 40). In a Bangla post (#426 Decision 1):
+// 40). A Bangla post needs the brand's Bangla name (`nameBn`, Zeus decided 2026-12-07): with none,
+// `writePost` refuses before any call, so the name every check matches is the kit's, never the
+// model's own spelling of a Latin name. In a Bangla post (#426 Decision 1):
 // - a claim about the brand names the fact it rests on (`fact`, copied whole from the kit's Facts or
 //   the agency's hook) and states every number of that fact and no other. In the fact's script it is
 //   copied from the fact's words. In the other script (a Bangla claim on a fact the kit holds in
 //   English) only its numbers can be compared, so one with no number is refused: the kit holds no
 //   Bangla form of a fact. A claim that reuses all of a fact's numbers to say something else passes
 //   these checks; QC and the Bangla judge read it for meaning;
-// - the brand's name followed by Bangla letters, with no hyphen (গল্প ক্যাফেতে), names the brand;
-// - a slide or caption field that holds a number of a fact about the world takes every Bangla word
-//   from that fact's claim (#426 Decision 2), so a name spelt in Bangla letters the kit doesn't
-//   give (আয়রনলাইন, গোলপো) never sits by a number from the web;
+// - any of the brand's names followed by Bangla letters, with no hyphen (গল্প ক্যাফেতে), names the
+//   brand, in every field the model writes and in a fact about the world's own claim;
 // - a claim's script is the script of most of its letters;
 // - slides and captions write numbers in Bangla digits (০–৯), apart from a link, the kit's own
 //   hashtags and the words of the agency's supplied quote.
@@ -261,6 +262,21 @@ function promptKit({ identity, voice, facts, rules }: BrandKit): unknown {
   return valuesOf({ identity: { name, nameBn, shortName }, voice, facts, rules });
 }
 
+/**
+ * A Bangla post was asked for a kit with no Bangla name, or one the agency still has to fill in (Zeus decided
+ * 2026-12-07): the name every check matches in a Bangla post is the kit's, so there is none to write it with.
+ */
+export class NoBanglaNameError extends Error {
+  override readonly name = 'NoBanglaNameError';
+  constructor() {
+    super("writePost: add the brand's Bangla name to write Bangla posts");
+  }
+}
+
+/** Whether the kit gives the brand a Bangla name the model reads (one the agency still has to fill in isn't). */
+const hasBanglaName = ({ identity }: BrandKit): boolean =>
+  stringsOf(valuesOf(identity.nameBn)).some((name) => spaced(name) !== '');
+
 /** The brand's names, which a fact about the world never holds. */
 const brandNames = ({ identity: { name, nameBn, shortName } }: BrandKit): string[] =>
   stringsOf(valuesOf([name, nameBn, shortName]));
@@ -351,8 +367,13 @@ function textsOf(value: unknown, path: PropertyKey[]): Text[] {
   return Object.entries(value).flatMap(([key, entry]) => textsOf(entry, [...path, key]));
 }
 
+interface ClaimField {
+  readonly key: string;
+  readonly texts: Text[];
+}
+
 /** A slide's fields that may state a claim, each as its strings (alt text included). */
-const claimFields = (slide: Slide, at: PropertyKey[]): { key: string; texts: Text[] }[] =>
+const claimFields = (slide: Slide, at: PropertyKey[]): ClaimField[] =>
   Object.entries(slide).flatMap(([key, value]) =>
     NOT_CLAIMS.has(key) ? [] : [{ key, texts: textsOf(value, [...at, key]) }],
   );
@@ -372,32 +393,21 @@ const namesBrand = (texts: readonly Text[], { names, language }: Call) =>
 const brandNumbers = (facts: WritePostAnswer['facts']): string[] =>
   facts.flatMap((fact) => (fact.about === 'brand' ? numbersOf(fact.claim) : []));
 
-/** The claims about the world among `facts`. */
-const worldClaims = (facts: WritePostAnswer['facts']): string[] =>
-  facts.flatMap((fact) => (fact.about === 'world' ? [fact.claim] : []));
-
 /**
- * #426 Decision 2 (Cerberus F1), in a Bangla post: a field (`texts`) that holds a number of one of the `world` claims
- * takes every Bangla word from the words of the world claims whose numbers it holds. A name the kit gives no Bangla
- * form, spelt in Bangla letters (আয়রনলাইনে, গোলপো), is then a word none of them has, so a number from the web never
- * reads as the brand's under a spelling `mentions` can't know.
+ * A slide's fields as Decision 4 reads them, one by one: a stat's number and its label as one field, since the label
+ * says what the number counts (#426 Cerberus F2: a label that names the brand by a number from the web).
  */
-function worldWordIssues(texts: readonly Text[], world: readonly string[]): Issue[] {
-  const held = new Set(texts.flatMap(({ text }) => numbersOf(text)));
-  const claims = world.filter((claim) => numbersOf(claim).some((number) => held.has(number)));
-  if (claims.length === 0) return [];
-  const own = new Set(claims.flatMap(wordsOf).map(byValue));
-  return texts.flatMap(({ path, text }) => {
-    const others = wordsOf(text).filter((word) => BANGLA.test(word) && !own.has(byValue(word)));
-    if (others.length === 0) return [];
-    return [
-      {
-        path,
-        message: `A field in a Bangla post that holds a number from a fact about the world uses only the Bangla words of the fact about the world whose number it holds, so it never names the brand: not ${others.join(', ')}`,
-      },
-    ];
-  });
-}
+const brandFields = (slide: Slide, fields: readonly ClaimField[]): ClaimField[] => {
+  if (slide.layout !== 'stat') return [...fields];
+  const together = (key: string) => key === 'number' || key === 'label';
+  return [
+    {
+      key: 'number',
+      texts: fields.filter(({ key }) => together(key)).flatMap(({ texts }) => texts),
+    },
+    ...fields.filter(({ key }) => !together(key)),
+  ];
+};
 
 /** Every picture in a slide (an object with an asset), with the path to it. */
 function picturesOf(
@@ -511,7 +521,7 @@ function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call:
     ),
   );
   const aboutBrand = new Set([...brandNumbers(listed), ...notClaims]);
-  for (const { texts } of fields) {
+  for (const { texts } of brandFields(slide, fields)) {
     if (!namesBrand(texts, call)) continue;
     issues.push(
       ...unlisted(
@@ -520,10 +530,6 @@ function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call:
         'A slide field that names the brand holds only numbers from claims about the brand',
       ),
     );
-  }
-  if (call.language === 'bn') {
-    const world = worldClaims(listed);
-    issues.push(...fields.flatMap(({ texts }) => worldWordIssues(texts, world)));
   }
   return issues;
 }
@@ -538,7 +544,6 @@ function captionIssues({ content, facts }: WritePostAnswer, call: Call): Issue[]
   const allowed = new Set([...facts.flatMap((fact) => numbersOf(fact.claim)), ...supplied]);
   const aboutBrand = new Set([...brandNumbers(facts), ...supplied]);
   const own = kitHashtags(kit);
-  const world = call.language === 'bn' ? worldClaims(facts) : [];
   return Object.entries(content.captions).flatMap(([network, caption]) => {
     const at = ['content', 'captions', network];
     const fields = Object.entries(caption).map(([key, value]) =>
@@ -561,7 +566,6 @@ function captionIssues({ content, facts }: WritePostAnswer, call: Call): Issue[]
             'A caption that names the brand holds only numbers from claims about the brand',
           ),
         ),
-      ...fields.flatMap((texts) => worldWordIssues(texts, world)),
     ];
   });
 }
@@ -760,12 +764,13 @@ function unsearched(
 
 /**
  * Writes one post from the idea, in `input.language`; rejects with the runner's errors, or before any call on a bad
- * input.
+ * input (a `NoBanglaNameError` for a Bangla post from a kit with no Bangla name).
  */
 export async function writePost(runTask: RunTask, input: WritePostInput): Promise<WritePostAnswer> {
   const written: Language = language.parse(input.language);
   const idea = WritePostIdeaSchema.parse(input.idea);
   const { kit, kitVersion, lessons } = input.brand;
+  if (written === 'bn' && !hasBanglaName(kit)) throw new NoBanglaNameError();
   if (idea.layout === 'meme' && kit.rules.memes?.value !== true) {
     throw new Error('writePost: the brand kit does not switch memes on');
   }
@@ -813,12 +818,14 @@ export interface WriteLinkedPairInput extends Omit<WritePostInput, 'examples' | 
 
 /**
  * Writes a linked EN + BN pair (§09 How a batch runs step 3): two writePost calls from the same idea and kit, each in
- * its own language. Both start before either answers, so neither prompt can hold the other's text.
+ * its own language. Both start before either answers, so neither prompt can hold the other's text. A kit with no Bangla
+ * name is refused before either call, so no English post is paid for without its twin.
  */
 export async function writeLinkedPair(
   runTask: RunTask,
   { examples, ...input }: WriteLinkedPairInput,
 ): Promise<Record<Language, WritePostAnswer>> {
+  if (!hasBanglaName(input.brand.kit)) throw new NoBanglaNameError();
   const [en, bn] = await Promise.all([
     writePost(runTask, { ...input, examples: examples.en, language: 'en' }),
     writePost(runTask, { ...input, examples: examples.bn, language: 'bn' }),
