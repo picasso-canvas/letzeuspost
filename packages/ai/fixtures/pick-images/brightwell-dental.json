@@ -1,0 +1,136 @@
+{
+  "name": "brightwell-dental",
+  "why": "A first-visit carousel for a dental practice: the welcome slide gets the consented dentist photo, the waiting-room slide the reception photo, slide 2 has no picture, and the child's photo has no consent tick so slide 3 is type only.",
+  "promptVersion": 1,
+  "brand": "Brightwell Dental",
+  "lessons": ["Keep every photo calm: no tools in a patient's face"],
+  "usedRecently": [],
+  "assets": [
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000c101",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "A reception desk with a vase of white flowers against soft green walls.",
+      "tags": ["reception", "flowers", "green", "waiting room"],
+      "width": 3600,
+      "height": 2400
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000c102",
+      "kind": "people",
+      "status": "ready",
+      "peoplePresent": true,
+      "consent": true,
+      "description": "A dentist in teal scrubs smiling in a bright treatment room.",
+      "tags": ["dentist", "treatment room", "smile", "teal"],
+      "width": 3000,
+      "height": 4000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000c103",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "Dental instruments laid out on a white tray.",
+      "tags": ["instruments", "tray", "tools"],
+      "width": 3000,
+      "height": 2000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000c104",
+      "kind": "people",
+      "status": "ready",
+      "peoplePresent": true,
+      "consent": false,
+      "description": "A child smiling in the dentist's chair.",
+      "tags": ["child", "chair", "smile"],
+      "width": 3000,
+      "height": 2000
+    }
+  ],
+  "requests": [
+    { "description": "A friendly dentist welcoming a nervous patient" },
+    { "description": "A calm, bright waiting room" },
+    null,
+    { "description": "A child smiling in the dentist's chair" }
+  ],
+  "recorded": {
+    "picks": [
+      {
+        "slide": 0,
+        "choice": "photo",
+        "asset": "019ab8c2-7f00-7000-8000-00000000c102",
+        "crop": null,
+        "focus": { "x": 0.5, "y": 0.3 }
+      },
+      {
+        "slide": 1,
+        "choice": "photo",
+        "asset": "019ab8c2-7f00-7000-8000-00000000c101",
+        "crop": null,
+        "focus": "center"
+      },
+      { "slide": 3, "choice": "type-only" }
+    ]
+  },
+  "rejected": [
+    {
+      "name": "child-without-consent",
+      "why": "The child's photo has no consent tick, so it is never offered.",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          { "slide": 1, "choice": "type-only" },
+          {
+            "slide": 3,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000c104",
+            "crop": null,
+            "focus": "center"
+          }
+        ]
+      },
+      "refusedAt": ["picks.2.asset"]
+    },
+    {
+      "name": "missing-slide",
+      "why": "Every slide with an image request needs a pick (or type only): slide 3 has none.",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          { "slide": 1, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks"]
+    },
+    {
+      "name": "pick-for-slide-without-request",
+      "why": "Slide 2 has no image request (it is type only already), so it gets no pick.",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          { "slide": 1, "choice": "type-only" },
+          { "slide": 2, "choice": "type-only" },
+          { "slide": 3, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks"]
+    },
+    {
+      "name": "slide-twice",
+      "why": "Each slide is answered once.",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          { "slide": 0, "choice": "type-only" },
+          { "slide": 1, "choice": "type-only" },
+          { "slide": 3, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks"]
+    }
+  ]
+}
