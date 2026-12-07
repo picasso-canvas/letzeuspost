@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkStatusMove } from '../../core/src/post-status/index.ts';
 import { createDb, type Db, type Tx } from './db.ts';
 import { migrate } from './migrate.ts';
+import { recordPolicyEvent } from './policy-event.ts';
 import { movePostStatus } from './post-status.ts';
 import { batch, brand, idea, post, postVersion, render } from './schema.ts';
 
@@ -420,7 +421,7 @@ describe('the keys between the content tables', () => {
 
 describe('deleting a brand or a workspace', () => {
   /** A workspace of its own, with an editor, a brand and its kit, a batch, an idea, and a post made from the idea
-   * that has a version, has moved once (its audit event) and a render beside it. */
+   * that has a version, has moved once (its audit event), a policy event that names it, and a render beside it. */
   async function workspaceWithContent(label: string) {
     const id = await one('insert into workspace (name, slug) values ($1, $2) returning id', [
       `Content ${label} ${run}`,
@@ -499,6 +500,14 @@ describe('deleting a brand or a workspace', () => {
       },
       checkStatusMove,
     );
+    // QC's flag on the post: a policy event that names it (#450, Argus F1).
+    await recordPolicyEvent(db, ctxOf, {
+      brandId,
+      postId: made.postId,
+      kind: 'flag',
+      rule: 'health-claim',
+      note: 'Slide 2: "Ginger tea eases a cold" (source cited); an editor must tick confirmed',
+    });
     return { id, brandId, ...made };
   }
 
@@ -510,14 +519,15 @@ describe('deleting a brand or a workspace', () => {
     return Number(rows[0]?.count);
   }
 
-  it('removes a brand with its batches, ideas, posts and versions; its posts’ audit events stay', async () => {
+  it('removes a brand with its batches, ideas, posts, versions and policy events; its posts’ audit events stay', async () => {
     const c = await workspaceWithContent('c');
     expect(await countWhere('audit_event', 'post_id', c.postId)).toBe(1);
+    expect(await countWhere('policy_event', 'post_id', c.postId)).toBe(1);
     // As the app removes a brand: lzp_app, in the workspace's unit of work.
     await db
       .forWorkspace({ workspaceId: c.id })
       .transaction((tx) => tx.delete(brand).where(eq(brand.id, c.brandId)));
-    for (const table of ['batch', 'post', 'brand_kit_version']) {
+    for (const table of ['batch', 'post', 'brand_kit_version', 'policy_event']) {
       expect(await countWhere(table, 'brand_id', c.brandId), table).toBe(0);
     }
     expect(await countWhere('idea', 'batch_id', c.batchId)).toBe(0);
@@ -543,6 +553,7 @@ describe('deleting a brand or a workspace', () => {
       'post_version',
       'render',
       'audit_event',
+      'policy_event',
     ]) {
       expect(await countWhere(table, 'workspace_id', d.id), table).toBe(0);
     }

@@ -1,6 +1,7 @@
 // The content tables, one workspace against another (#450; §13 Keeping workspaces apart; §17 the tenancy suite): A's
 // unit of work, run as the app runs one, can neither read nor write B's batches, ideas, posts, post versions, renders
-// or audit events, whether a statement names B's rows, makes a row in B, or makes a row of A's that points at B's.
+// or audit events, whether a statement names B's rows, makes a row in B, or makes a row of A's that points at B's (a
+// policy event of A's naming B's post, too).
 // Afterwards B's rows, read by the owner role, are exactly as they were.
 //
 // Not a `tenancy(…)` block: those name entries of the inventory (routes, actions, queues, jobs), and these tables have
@@ -284,6 +285,9 @@ describe('the content tables: another workspace can neither read nor write a row
            values (${a}, 'post.status', 'system', ${made.b.postId}) returning id`,
       text`insert into audit_event (workspace_id, action, actor_kind, actor_user_id)
            values (${a}, 'post.status', 'member', ${t.b.owner.id}) returning id`,
+      // A policy event of A's, about A's brand, naming B's post (#450, Argus F1).
+      text`insert into policy_event (workspace_id, brand_id, post_id, kind, rule, note)
+           values (${a}, ${t.a.brand.id}, ${made.b.postId}, 'flag', 'health-claim', ${planted}) returning id`,
     ];
     for (const statement of pointingAtB) {
       expect(await tryInA(statement), statement).toEqual({ refused: '23503' });
