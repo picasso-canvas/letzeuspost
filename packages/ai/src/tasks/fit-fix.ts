@@ -181,6 +181,7 @@ export function textIssues(
   lang: Language,
   where: string,
   surface: 'slide' | 'caption' = 'slide',
+  keepFacts = true,
 ): string[] {
   const issues: string[] = [];
   const was = scriptOf(before);
@@ -192,7 +193,7 @@ export function textIssues(
   }
   const had = factsOf(before);
   const has = factsOf(after);
-  if (had.join(' ') !== has.join(' ')) {
+  if (keepFacts && had.join(' ') !== has.join(' ')) {
     issues.push(
       `${where} must keep the numbers and links it has, no more and no fewer: it has ${had.join(', ') || 'none'}, the answer ${has.join(', ') || 'none'}`,
     );
