@@ -1,0 +1,48 @@
+{
+  "name": "restricted-industry-allowed",
+  "why": "Alcohol for a brand whose kit marks a restricted industry is allowed: a warning and a flag, so an editor applies each network's rules.",
+  "promptVersion": 1,
+  "kitRules": { "restrictedIndustry": true },
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "New pairing",
+          "title": "Pitha and *beer*",
+          "body": "Try our pitha with a cold beer this weekend.",
+          "alt": "A text slide: pitha with a cold beer this weekend."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Pitha and beer: come by this weekend.",
+          "hashtags": ["#golpocafe"]
+        },
+        "facebook": { "text": "Pitha and beer: come by this weekend." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [],
+    "topics": [{ "topic": "alcohol", "slide": 0, "quote": "pitha with a cold beer" }]
+  },
+  "expect": {
+    "verdict": "warn",
+    "needsConfirmation": false,
+    "checks": { "restricted-industry": "warn" },
+    "events": [{ "kind": "flag", "rule": "restricted-industry" }]
+  }
+}

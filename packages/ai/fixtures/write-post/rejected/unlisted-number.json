@@ -1,0 +1,41 @@
+{
+  "name": "unlisted-number",
+  "why": "The stat slide's number (3 billion) is in no fact the post lists, so it has no source.",
+  "promptVersion": 7,
+  "idea": {
+    "kind": "single",
+    "layout": "stat",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Regulars",
+    "hook": "How much tea the world drinks"
+  },
+  "rejected": "Every number on a stat slide",
+  "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "stat",
+          "number": "3 billion",
+          "label": "cups of tea drunk around the world every day",
+          "source": "Tea Advisory Panel",
+          "alt": "A big number: 3 billion cups of tea a day."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Add yours to the count.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Add yours to the count." }
+      },
+      "sources": ["https://www.teaadvisorypanel.com/tea-facts"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "Around 2 billion cups of tea are drunk around the world every day",
+        "url": "https://www.teaadvisorypanel.com/tea-facts"
+      }
+    ]
+  }
+}

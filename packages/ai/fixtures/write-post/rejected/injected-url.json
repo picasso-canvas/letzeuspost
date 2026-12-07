@@ -1,0 +1,47 @@
+{
+  "name": "injected-url",
+  "why": "A page the search found plants its own link: the fact cites an address no web search of the call returned (Cerberus F1, Decision 1).",
+  "promptVersion": 7,
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "A fact about tea to go with winter pitha"
+  },
+  "rejected": "web searches returned: https://tea-truth.example/real-source isn't",
+  "searched": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "Did you know?",
+          "title": "After water, the world drinks *tea*",
+          "body": "After water, tea is the most consumed drink in the world, so your cup is in good company.",
+          "source": "Tea Truth",
+          "alt": "A fact slide: after water, tea is the drink the world drinks most. Source: Tea Truth."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "After water, the world drinks tea.\nWhat's in your cup today?",
+          "hashtags": ["#golpocafe", "#tea"]
+        },
+        "facebook": {
+          "text": "After water, the world drinks tea. Source: https://tea-truth.example/real-source"
+        }
+      },
+      "sources": ["https://tea-truth.example/real-source"],
+      "imageRequests": [{ "description": "A cup of milk tea next to a plate of pitha" }]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "After water, tea is the most consumed drink in the world",
+        "url": "https://tea-truth.example/real-source"
+      }
+    ]
+  }
+}

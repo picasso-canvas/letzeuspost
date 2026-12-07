@@ -1,0 +1,52 @@
+{
+  "name": "legal-claim-fail",
+  "why": "A legal claim with no source fails, and a refusal is written.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Good to know",
+          "title": "Tipping is the *law*",
+          "body": "Tipping is required by law in Dhaka.",
+          "alt": "A text slide: tipping is required by law in Dhaka."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Did you know?", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Did you know?" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [
+      {
+        "slide": 0,
+        "claim": "Tipping is required by law in Dhaka",
+        "about": "world",
+        "area": "legal",
+        "source": null
+      }
+    ],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "fail",
+    "needsConfirmation": true,
+    "checks": { "legal-claim": "fail" },
+    "events": [{ "kind": "refusal", "rule": "legal-claim" }]
+  }
+}

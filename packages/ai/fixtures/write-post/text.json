@@ -1,0 +1,32 @@
+{
+  "name": "text",
+  "why": "A type-only slide with one claim about the brand from its Facts.",
+  "promptVersion": 7,
+  "idea": {
+    "kind": "single",
+    "layout": "text",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Behind the counter",
+    "hook": "Why we make pitha to order"
+  },
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Behind the counter",
+          "title": "Why we make pitha to order",
+          "body": "Because pitha is best made on the spot, warm from the steam.",
+          "alt": "A text slide: why we make pitha to order. Because it is best made on the spot."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Warm from the steam, every time.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Warm from the steam, every time." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": [{ "about": "brand", "slide": 0, "claim": "Pitha made on the spot" }]
+  }
+}

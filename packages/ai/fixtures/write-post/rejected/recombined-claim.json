@@ -1,0 +1,36 @@
+{
+  "name": "recombined-claim",
+  "why": "A claim about the client built from the words of two kit facts ('Pitha and tea', 'Pitha made on the spot'), so it says what neither does (Argus F1, Cerberus F3, Decision 3).",
+  "promptVersion": 7,
+  "idea": {
+    "kind": "single",
+    "layout": "cover",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "Winter pitha week is back at Golpo"
+  },
+  "rejected": "the kit's Facts",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "Pitha season",
+          "title": "Winter *pitha* week is back",
+          "body": "Pitha and tea made on the spot.",
+          "alt": "A warm cover slide announcing pitha week: pitha and tea made on the spot."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Pitha week is back!\nCome by this weekend.",
+          "hashtags": ["#golpocafe", "#pitha"]
+        },
+        "facebook": { "text": "Pitha week is back! Come by this weekend: golpo.example" }
+      },
+      "sources": [],
+      "imageRequests": [{ "description": "Steaming bhapa pitha and a cup of tea" }]
+    },
+    "facts": [{ "about": "brand", "slide": 0, "claim": "Pitha and tea made on the spot" }]
+  }
+}

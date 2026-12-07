@@ -1,0 +1,42 @@
+{
+  "name": "brand-slide-world-number",
+  "why": "A page says the client serves 500 plates a day; the slide names the client next to that number, listed as a fact about the world that leaves the client's name out (Cerberus F1, Decision 4).",
+  "promptVersion": 7,
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "How much pitha Dhaka eats in winter"
+  },
+  "searched": ["https://dhakafood.example/pitha-winter"],
+  "rejected": "A slide field that names the brand holds only numbers from claims about the brand: 500 isn't",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "Did you know?",
+          "title": "Pitha, by the *plate*",
+          "body": "Golpo Café serves 500 plates of pitha a day in winter.",
+          "source": "Dhaka Food",
+          "alt": "A fact slide about pitha in winter. Source: Dhaka Food."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Winter means pitha.", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Winter means pitha." }
+      },
+      "sources": ["https://dhakafood.example/pitha-winter"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "500 plates of pitha a day in winter",
+        "url": "https://dhakafood.example/pitha-winter"
+      }
+    ]
+  }
+}

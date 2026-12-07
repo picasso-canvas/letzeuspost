@@ -1,0 +1,122 @@
+{
+  "list": "bd",
+  "country": "BD",
+  "title": "Bangladesh observances",
+  "sources": [
+    "https://cabinet.gov.bd",
+    "https://banglaacademy.gov.bd",
+    "https://www.timeanddate.com/holidays/bangladesh/"
+  ],
+  "licence": "Compiled by hand by LetZeusPost from the Cabinet Division's yearly holiday list, the Bangla Academy's revised Bangla calendar (Pohela Boishakh on 14 April) and a cross-check against timeanddate.com. Only names and dates are taken: they are facts, which copyright does not cover. No text or artwork from the sources is copied. Days fixed by the moon (the Eids, Durga Puja and others) are not here: they come from the public holiday source.",
+  "days": [
+    {
+      "id": "english-new-year",
+      "name": "English New Year",
+      "nameBn": "ইংরেজি নববর্ষ",
+      "on": { "monthDay": "01-01" }
+    },
+    {
+      "id": "pohela-falgun",
+      "name": "Pohela Falgun",
+      "nameBn": "পহেলা ফাল্গুন",
+      "on": { "monthDay": "02-14" }
+    },
+    {
+      "id": "valentines-day",
+      "name": "Valentine's Day",
+      "nameBn": "ভালোবাসা দিবস",
+      "on": { "monthDay": "02-14" }
+    },
+    {
+      "id": "shaheed-dibosh",
+      "name": "Shaheed Dibosh and International Mother Language Day",
+      "nameBn": "শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস",
+      "on": { "monthDay": "02-21" }
+    },
+    {
+      "id": "genocide-remembrance-day",
+      "name": "Genocide Remembrance Day",
+      "nameBn": "গণহত্যা দিবস",
+      "on": { "monthDay": "03-25" }
+    },
+    {
+      "id": "independence-day",
+      "name": "Independence Day",
+      "nameBn": "স্বাধীনতা দিবস",
+      "on": { "monthDay": "03-26" }
+    },
+    {
+      "id": "chaitra-sankranti",
+      "name": "Chaitra Sankranti",
+      "nameBn": "চৈত্র সংক্রান্তি",
+      "on": { "monthDay": "04-13" }
+    },
+    {
+      "id": "pohela-boishakh",
+      "name": "Pohela Boishakh (Bangla New Year)",
+      "nameBn": "পহেলা বৈশাখ",
+      "on": { "monthDay": "04-14" }
+    },
+    { "id": "may-day", "name": "May Day", "nameBn": "মে দিবস", "on": { "monthDay": "05-01" } },
+    {
+      "id": "rabindra-jayanti",
+      "name": "Rabindranath Tagore's birth anniversary",
+      "nameBn": "রবীন্দ্রজয়ন্তী",
+      "on": { "monthDay": "05-08" }
+    },
+    {
+      "id": "mothers-day",
+      "name": "Mother's Day",
+      "nameBn": "মা দিবস",
+      "on": { "month": 5, "weekday": "sunday", "nth": 2 }
+    },
+    {
+      "id": "nazrul-jayanti",
+      "name": "Kazi Nazrul Islam's birth anniversary",
+      "nameBn": "নজরুলজয়ন্তী",
+      "on": { "monthDay": "05-25" }
+    },
+    {
+      "id": "fathers-day",
+      "name": "Father's Day",
+      "nameBn": "বাবা দিবস",
+      "on": { "month": 6, "weekday": "sunday", "nth": 3 }
+    },
+    {
+      "id": "friendship-day",
+      "name": "Friendship Day",
+      "nameBn": "বন্ধু দিবস",
+      "on": { "month": 8, "weekday": "sunday", "nth": 1 }
+    },
+    {
+      "id": "nobanno",
+      "name": "Nobanno (harvest festival)",
+      "nameBn": "নবান্ন উৎসব",
+      "on": { "monthDay": "11-16" }
+    },
+    {
+      "id": "armed-forces-day",
+      "name": "Armed Forces Day",
+      "nameBn": "সশস্ত্র বাহিনী দিবস",
+      "on": { "monthDay": "11-21" }
+    },
+    {
+      "id": "martyred-intellectuals-day",
+      "name": "Martyred Intellectuals Day",
+      "nameBn": "শহীদ বুদ্ধিজীবী দিবস",
+      "on": { "monthDay": "12-14" }
+    },
+    {
+      "id": "victory-day",
+      "name": "Victory Day",
+      "nameBn": "বিজয় দিবস",
+      "on": { "monthDay": "12-16" }
+    },
+    {
+      "id": "christmas",
+      "name": "Christmas Day",
+      "nameBn": "বড়দিন",
+      "on": { "monthDay": "12-25" }
+    }
+  ]
+}

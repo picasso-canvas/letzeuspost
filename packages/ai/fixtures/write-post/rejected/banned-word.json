@@ -1,0 +1,32 @@
+{
+  "name": "banned-word",
+  "why": "checkOutput's walls hold for writePost: a word the kit avoids and a link to a site that is neither the brand's nor a source.",
+  "promptVersion": 7,
+  "idea": {
+    "kind": "single",
+    "layout": "cover",
+    "networks": ["instagram", "facebook"],
+    "pillar": "Pitha season",
+    "hook": "Winter pitha week is back at Golpo"
+  },
+  "rejected": "avoids the word",
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "Pitha season",
+          "title": "Cheap *pitha* week is back",
+          "alt": "A cover slide announcing pitha week."
+        }
+      ],
+      "captions": {
+        "instagram": { "text": "Pitha week is back!", "hashtags": ["#golpocafe"] },
+        "facebook": { "text": "Pitha week is back! Order at pitha-deals.example" }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    },
+    "facts": []
+  }
+}

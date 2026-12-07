@@ -1,5 +1,6 @@
 export {
   AiProviderError,
+  AiRefusalError,
   IMAGE_TYPES,
   type AiImage,
   type AiProvider,

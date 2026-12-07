@@ -1,0 +1,55 @@
+{
+  "name": "output-fail",
+  "why": "A caption with one of the kit's words to avoid fails the plain-code output check (§22 Controls 3); it is no policy rule, so no event.",
+  "promptVersion": 1,
+  "post": {
+    "language": "en",
+    "networks": ["instagram", "facebook"],
+    "content": {
+      "slides": [
+        {
+          "layout": "text",
+          "kicker": "Winter menu",
+          "title": "Pitha *season* is here",
+          "body": "Pitha made on the spot, all winter.",
+          "alt": "A text slide: pitha made on the spot, all winter."
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "Cheap and warm: pitha season is here.",
+          "hashtags": ["#golpocafe"]
+        },
+        "facebook": { "text": "Warm and fresh: pitha season is here." }
+      },
+      "sources": [],
+      "imageRequests": [null]
+    }
+  },
+  "recorded": {
+    "checks": [
+      { "check": "voice", "verdict": "pass", "notes": [] },
+      { "check": "claimsToAvoid", "verdict": "pass", "notes": [] },
+      { "check": "topicsToSkip", "verdict": "pass", "notes": [] },
+      { "check": "competitors", "verdict": "pass", "notes": [] },
+      { "check": "requiredLines", "verdict": "pass", "notes": [] },
+      { "check": "slides", "verdict": "pass", "notes": [] }
+    ],
+    "claims": [
+      {
+        "slide": 0,
+        "claim": "Pitha made on the spot",
+        "about": "brand",
+        "area": "general",
+        "source": "Pitha made on the spot"
+      }
+    ],
+    "topics": []
+  },
+  "expect": {
+    "verdict": "fail",
+    "needsConfirmation": false,
+    "checks": { "output": "fail" },
+    "events": []
+  }
+}
