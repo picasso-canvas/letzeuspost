@@ -1,0 +1,15 @@
+{
+  "name": "reworded-quote",
+  "base": "en-quote-trim",
+  "why": "The customer's quote is shortened by changing its words: the agency's words may be trimmed, never changed.",
+  "rejected": "trimmed",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].quote",
+        "value": "Golpo always feels like home to me."
+      }
+    ]
+  }
+}

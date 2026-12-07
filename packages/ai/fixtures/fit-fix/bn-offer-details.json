@@ -1,0 +1,73 @@
+{
+  "name": "bn-offer-details",
+  "why": "A Bangla offer states its hours in Bangla digits, and fails on two sizes: fitFix shortens the words for the stricter size (the story) and keeps every number, in Bangla digits.",
+  "promptVersion": 1,
+  "language": "bn",
+  "networks": [
+    "instagram"
+  ],
+  "content": {
+    "slides": [
+      {
+        "layout": "offer",
+        "badge": "শীতের অফার",
+        "title": "পিঠা আর চা",
+        "details": "সকাল ৮টা থেকে রাত ১০টা পর্যন্ত খোলা, প্রতিদিন, সব শাখায়",
+        "cta": "আজই আসুন",
+        "alt": "শীতের অফার: সকাল ৮টা থেকে রাত ১০টা পর্যন্ত খোলা।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "আজই আসুন গল্প ক্যাফেতে।",
+        "hashtags": [
+          "#golpocafe"
+        ]
+      }
+    },
+    "sources": [],
+    "imageRequests": [
+      null
+    ]
+  },
+  "reports": [
+    {
+      "size": "square",
+      "slide": 1,
+      "k": 0.85,
+      "status": "fail",
+      "fields": [
+        {
+          "field": "slides[0].details",
+          "lines": 5,
+          "graphemes": 37,
+          "overflowPx": 64,
+          "targetGraphemes": 30
+        }
+      ]
+    },
+    {
+      "size": "story",
+      "slide": 1,
+      "k": 0.85,
+      "status": "fail",
+      "fields": [
+        {
+          "field": "slides[0].details",
+          "lines": 6,
+          "graphemes": 37,
+          "overflowPx": 150,
+          "targetGraphemes": 32
+        }
+      ]
+    }
+  ],
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].details",
+        "value": "প্রতিদিন সকাল ৮টা থেকে রাত ১০টা"
+      }
+    ]
+  }
+}

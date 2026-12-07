@@ -1,0 +1,58 @@
+{
+  "name": "bn-cover-title",
+  "why": "A Bangla cover's title is too long for the square size: fitFix shortens it in Bangla, with the same words where it can, never an English one.",
+  "promptVersion": 1,
+  "language": "bn",
+  "networks": [
+    "instagram"
+  ],
+  "content": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "শীতের গল্প",
+        "title": "ফিরে এল *পিঠা* সপ্তাহ, এবার আরও নতুন স্বাদে",
+        "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "শীতের পিঠা সপ্তাহ শুরু!",
+        "hashtags": [
+          "#golpocafe"
+        ]
+      }
+    },
+    "sources": [],
+    "imageRequests": [
+      {
+        "description": "A plate of pitha on a wooden table"
+      }
+    ]
+  },
+  "reports": [
+    {
+      "size": "square",
+      "slide": 1,
+      "k": 0.85,
+      "status": "fail",
+      "fields": [
+        {
+          "field": "slides[0].title",
+          "lines": 4,
+          "graphemes": 28,
+          "overflowPx": 96,
+          "targetGraphemes": 24
+        }
+      ]
+    }
+  ],
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].title",
+        "value": "ফিরে এল *পিঠা* সপ্তাহ"
+      }
+    ]
+  }
+}
