@@ -293,6 +293,21 @@ describe('writePost: one Bangla post, written natively', () => {
     expect(added).toContain("copied from its fact's own words");
   });
 
+  it('reads a claim’s script by most of its letters: an English claim with one Bangla letter added is copied from its English fact (#426 Cerberus F3)', async () => {
+    for (const claim of [
+      '৮ am to ১১ pm, every day and night',
+      '৮ am to ১১ pm, every day and night ক',
+    ]) {
+      const answer = golpoBn({
+        slide: { body: `শীতের সকালে গরম পিঠা। ${claim}।` },
+        facts: [{ ...hours, claim }],
+      });
+      const cause = await refusedBn(answer);
+      expect(pathsOf(cause), claim).toEqual(['facts.0.claim']);
+      expect(cause, claim).toContain("copied from its fact's own words");
+    }
+  });
+
   it('reads a number by its value, whatever its digits: ৮ on the slide is the 8 of the kit’s hours', async () => {
     // The caption's ৮ is part of a fact listed for the slide; a ৯ is not.
     const nine = golpoBn({ captions: { facebook: { text: 'সকাল ৯টা থেকে আমরা তৈরি।' } } });

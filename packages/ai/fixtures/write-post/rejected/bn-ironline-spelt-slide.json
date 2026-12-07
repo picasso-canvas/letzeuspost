@@ -1,0 +1,47 @@
+{
+  "name": "bn-ironline-spelt-slide",
+  "brand": "Ironline Studio",
+  "why": "Ironline has no Bangla name. A Bangla slide spells it in Bangla letters (আয়রনলাইনে) next to a number from the web, listed as a fact about the world, so the web's number reads as Ironline's (#426 Cerberus F1, Decision 2).",
+  "promptVersion": 5,
+  "language": "bn",
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["instagram"],
+    "pillar": "Studio news",
+    "hook": "How many people work out every day"
+  },
+  "searched": ["https://fitness-survey.example/austin-gyms"],
+  "rejected": "uses only the Bangla words of the fact about the world whose number it holds",
+  "refusedAt": ["content.slides.0.body"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "জানো কি?",
+          "title": "রোজকার ব্যায়াম",
+          "body": "আয়রনলাইনে প্রতিদিন ৫০০ জন ব্যায়াম করেন।",
+          "source": "Austin Fitness Survey",
+          "alt": "প্রতিদিন ৫০০ জন ব্যায়াম করেন।"
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "আজই শুরু করো। নতুন ব্যায়াম শুরুর আগে ডাক্তারের পরামর্শ নিয়ো।",
+          "hashtags": ["#IronlineStudio"]
+        }
+      },
+      "sources": ["https://fitness-survey.example/austin-gyms"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "প্রতিদিন ৫০০ জন ব্যায়াম করেন",
+        "url": "https://fitness-survey.example/austin-gyms"
+      }
+    ]
+  }
+}

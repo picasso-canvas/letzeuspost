@@ -9,9 +9,11 @@
 // and this folder.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { networks } from '../../../../config/networks.ts';
 import { fullKit, item } from '../../../core/src/brand/test-fixtures.ts';
 import { LAYOUT_NAMES } from '../../../core/src/post/index.ts';
+import { sampleBrands } from '../../../db/src/seed/sample-brands.ts';
 import { mockProvider } from '../../src/mock-provider.ts';
 import { AiOutputError, createRunner } from '../../src/runner.ts';
 import { scope } from '../../src/tasks/test-runner.ts';
@@ -33,9 +35,13 @@ const read = (dir) =>
 const accepted = read(HERE);
 const rejected = read(new URL('rejected/', HERE));
 
-/** The café's kit, with memes switched on when the fixture asks. */
+/** The fixture's sample brand's kit (§17 Test data), or the café's, with memes switched on when the fixture asks. */
 const kitFor = (fixture) => {
-  const kit = fullKit();
+  const kit =
+    fixture.brand === undefined
+      ? fullKit()
+      : sampleBrands().find(({ nameEn }) => nameEn === fixture.brand)?.kit;
+  if (kit === undefined) throw new Error(`no sample brand ${String(fixture.brand)}`);
   if (fixture.memes === true) kit.rules.memes = item(true);
   return kit;
 };
@@ -140,19 +146,72 @@ describe('writePost: one English post from an idea', () => {
       });
       expect(String(error?.cause), text).toContain(suffixed.rejected);
     }
-    // Not the name: another word that starts with its letters, and the world's number in a caption without the name.
-    for (const text of ['গল্পের মতো, প্রতিদিন ২০০ কোটি কাপ চা।', 'প্রতিদিন ২০০ কোটি কাপ চা।']) {
-      const { content } = suffixed.recorded;
+    // Not the name: another word that starts with its letters. (The caption is refused all the same, for a Bangla word
+    // the world's fact doesn't have: Decision 2.)
+    const { content } = suffixed.recorded;
+    const story = {
+      ...suffixed.recorded,
+      content: {
+        ...content,
+        captions: {
+          ...content.captions,
+          facebook: { text: 'গল্পের মতো, প্রতিদিন ২০০ কোটি কাপ চা।' },
+        },
+      },
+    };
+    const { error } = await run(suffixed.idea, [story, story], {
+      searched: suffixed.searched,
+      language: 'bn',
+    });
+    expect(String(error?.cause)).not.toContain(suffixed.rejected);
+  });
+
+  it('refuses a Bangla spelling of a name the kit gives no Bangla form, on a slide or in a caption, by that field alone (#426 Cerberus F1, Decision 2)', async () => {
+    const spelt = rejected.filter((fixture) => fixture.refusedAt !== undefined);
+    expect(spelt.map((fixture) => fixture.name).toSorted()).toEqual([
+      'bn-golpo-spelt-caption',
+      'bn-golpo-spelt-slide',
+      'bn-ironline-spelt-caption',
+      'bn-ironline-spelt-slide',
+    ]);
+    for (const fixture of spelt) {
+      const { error } = await run(fixture.idea, [fixture.recorded, fixture.recorded], {
+        kit: kitFor(fixture),
+        searched: fixture.searched,
+        language: fixture.language,
+      });
+      expect(error, fixture.name).toBeInstanceOf(AiOutputError);
+      const paths = JSON.parse(String(error.cause)).map((issue) => issue.path.join('.'));
+      expect(paths, fixture.name).toEqual(fixture.refusedAt);
+    }
+  });
+
+  it('takes a Bangla fact about the world whose fields use its own Bangla words (#426 Decision 2)', async () => {
+    // The Golpo café kit (stat slide) and the Golpo sample kit (fact slide), each caption now in the fact's own words.
+    const names = ['bn-brand-suffix-world-number', 'bn-golpo-spelt-caption'];
+    for (const fixture of rejected.filter(({ name }) => names.includes(name))) {
+      const { content } = fixture.recorded;
       const answer = {
-        ...suffixed.recorded,
-        content: { ...content, captions: { ...content.captions, facebook: { text } } },
+        ...fixture.recorded,
+        content: {
+          ...content,
+          captions: { ...content.captions, facebook: { text: 'প্রতিদিন ২০০ কোটি কাপ চা।' } },
+        },
       };
-      const { error } = await run(suffixed.idea, [answer], {
-        searched: suffixed.searched,
+      const { value, error } = await run(fixture.idea, [answer], {
+        kit: kitFor(fixture),
+        searched: fixture.searched,
         language: 'bn',
       });
-      expect(error, text).toBeUndefined();
+      expect(error, fixture.name).toBeUndefined();
+      expect(value).toEqual(answer);
     }
+  });
+
+  it('refuses a language it doesn’t write, before any call (#426 Cerberus F2)', async () => {
+    const { error, mock } = await run(coverIdea, [coverAnswer], { language: 'fr' });
+    expect(error).toBeInstanceOf(z.ZodError);
+    expect(mock.calls).toHaveLength(0);
   });
 
   it('takes a second answer that passes after a first that invents a claim about the client', async () => {
