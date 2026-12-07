@@ -45,8 +45,9 @@
 // pair (`writeLinkedPair`, §09 How a batch runs step 3) is two calls from the same idea and kit,
 // neither seeing the other's answer. Numbers are read by their value whatever their digits (৪০ is
 // 40). A Bangla post needs the brand's Bangla name (`nameBn`, Zeus decided 2026-12-07): with none,
-// or one with no Bangla letter (#494 Cerberus F2), `writePost` refuses before any call, so the name every check matches is the kit's, never the
-// model's own spelling of a Latin name. In a Bangla post (#426 Decision 1):
+// or one with no Bangla letter (#494 Cerberus F2), `writePost` refuses before any call, so the name
+// every check matches is the kit's, never the model's own spelling of a Latin name. In a Bangla
+// post (#426 Decision 1):
 // - a claim about the brand names the fact it rests on (`fact`, copied whole from the kit's Facts or
 //   the agency's hook) and states every number of that fact and no other. In the fact's script it is
 //   copied from the fact's words. In the other script (a Bangla claim on a fact the kit holds in
