@@ -331,6 +331,39 @@ describe('writePost: one English post from an idea', () => {
     }
   });
 
+  it('reads a name split by an invisible format character (U+200C) as the name, Bangla or English (#494 Cerberus F1)', async () => {
+    const slide = named(rejected, 'bn-golpo-name-world-claim-slide');
+    const { content, facts } = slide.recorded;
+    // A zero-width non-joiner inside a word: the reader sees গল্প and Golpo.
+    for (const name of ['গল্‌প ক্যাফে-তে', 'Gol‌po Café-র']) {
+      const said = `${name} প্রতিদিন ২০০ কোটি কাপ চা পান হয়`;
+      const answer = {
+        content: { ...content, slides: [{ ...nth(content.slides, 0), body: `${said}।` }] },
+        facts: [{ ...nth(facts, 0), claim: said }],
+      };
+      const { error } = await run(slide.idea, [answer, answer], {
+        kit: kitFor(slide),
+        searched: slide.searched,
+        language: 'bn',
+      });
+      expect(error, name).toBeInstanceOf(AiOutputError);
+      expect(pathsOf(causeOf(error)), name).toContain('facts.0.claim');
+    }
+    const fact = named(accepted, 'fact');
+    const said = 'At Gol‌po Café, after water, tea is the most consumed drink in the world';
+    const english = {
+      ...fact.recorded,
+      content: {
+        ...fact.recorded.content,
+        slides: [{ ...nth(fact.recorded.content.slides, 0), body: `${said}.` }],
+      },
+      facts: [{ ...nth(fact.recorded.facts, 0), claim: said }],
+    };
+    const { error } = await run(fact.idea, [english, english], { searched: fact.searched });
+    expect(error).toBeInstanceOf(AiOutputError);
+    expect(pathsOf(causeOf(error))).toEqual(['facts.0.claim']);
+  });
+
   it('takes a lead-in by a number from the web: a field may hold Bangla words its fact doesn’t (Zeus, 2026-12-07)', async () => {
     const slide = named(rejected, 'bn-golpo-name-world-claim-slide');
     const { content, facts } = slide.recorded;
@@ -382,6 +415,86 @@ describe('writePost: one English post from an idea', () => {
       });
       expect(error, language).toBeInstanceOf(AiOutputError);
       expect(pathsOf(causeOf(error)), language).toEqual(['content.slides.0.number']);
+    }
+  });
+
+  it('reads a photo card’s headline and fact, and a fact slide’s title and body, as one field: one that names the brand holds no number from the web (#494 Argus F2)', async () => {
+    const photocard = named(accepted, 'photocard');
+    const fact = named(accepted, 'fact');
+    const inBangla = { text: 'প্রতিটি কাপের শুরু বাগানে।' };
+    const cases: {
+      fixture: Recording;
+      language: Language;
+      slide: Record<string, string>;
+      naming: Record<string, string>;
+      claim: string;
+      at: string;
+    }[] = [
+      {
+        fixture: photocard,
+        language: 'en',
+        slide: {},
+        naming: { headline: 'Tea at Golpo Café' },
+        claim: 'Bangladesh has more than 160 tea gardens',
+        at: 'content.slides.0.fact',
+      },
+      {
+        fixture: fact,
+        language: 'en',
+        slide: {
+          title: 'A tea fact',
+          body: 'Every day the world drinks 2 billion cups of tea.',
+          alt: 'A fact slide about tea.',
+        },
+        naming: { title: 'Tea at Golpo Café' },
+        claim: 'the world drinks 2 billion cups of tea',
+        at: 'content.slides.0.body',
+      },
+      {
+        fixture: photocard,
+        language: 'bn',
+        slide: {
+          headline: 'চায়ের দেশ',
+          fact: 'বাংলাদেশে ১৬০টির বেশি চা বাগান আছে।',
+          alt: 'একটি ছবি-কার্ড: চা বাগান।',
+        },
+        naming: { headline: 'গল্প ক্যাফের চা' },
+        claim: 'বাংলাদেশে ১৬০টির বেশি চা বাগান আছে',
+        at: 'content.slides.0.fact',
+      },
+      {
+        fixture: fact,
+        language: 'bn',
+        slide: {
+          kicker: 'জানেন কি?',
+          title: 'চায়ের কথা',
+          body: 'প্রতিদিন বিশ্বে ২০০ কোটি কাপ চা পান হয়।',
+          alt: 'চা নিয়ে একটি তথ্য।',
+        },
+        naming: { title: 'গল্প ক্যাফের চা' },
+        claim: 'প্রতিদিন বিশ্বে ২০০ কোটি কাপ চা পান হয়',
+        at: 'content.slides.0.body',
+      },
+    ];
+    for (const { fixture, language, slide, naming, claim, at } of cases) {
+      const { content, facts } = fixture.recorded;
+      const answerWith = (fields: Record<string, string>) => ({
+        content: {
+          ...content,
+          slides: [{ ...nth(content.slides, 0), ...slide, ...fields }],
+          ...(language === 'bn' ? { captions: { instagram: inBangla, facebook: inBangla } } : {}),
+        },
+        facts: [{ ...nth(facts, 0), claim }],
+      });
+      const over = { searched: fixture.searched, language };
+      // Taken while the paired field doesn't name the brand: the answer is sound but for the name.
+      const plain = answerWith({});
+      const taken = await run(fixture.idea, [plain], over);
+      expect(taken.error, `${fixture.name} ${language}`).toBeUndefined();
+      const answer = answerWith(naming);
+      const { error } = await run(fixture.idea, [answer, answer], over);
+      expect(error, `${fixture.name} ${language}`).toBeInstanceOf(AiOutputError);
+      expect(pathsOf(causeOf(error)), `${fixture.name} ${language}`).toEqual([at]);
     }
   });
 
@@ -850,6 +963,26 @@ describe('writePost: one Bangla post, written natively', () => {
     });
     await expect(result).rejects.toBeInstanceOf(NoBanglaNameError);
     expect(mock.calls).toHaveLength(0);
+  });
+
+  it('refuses a Bangla post, and a linked pair, for a kit whose Bangla name has no Bangla letter, before any call (#494 Cerberus F2, Argus F1)', async () => {
+    for (const nameBn of ['Golpo Cafe', '১২৩']) {
+      const kit = sampleKit('Golpo Café');
+      kit.identity.nameBn = item(nameBn);
+      const { error, mock } = await runLinked(golpo, 'bn', [golpo.bn], kit);
+      expect(error, nameBn).toBeInstanceOf(NoBanglaNameError);
+      expect(mock.calls).toHaveLength(0);
+
+      const pair = runnerFor([golpo.en, golpo.bn]);
+      const result = writeLinkedPair(pair.runTask, {
+        scope,
+        brand: brandOf(golpo, kit),
+        examples: { en: [], bn: [] },
+        idea: golpo.idea,
+      });
+      await expect(result, nameBn).rejects.toBeInstanceOf(NoBanglaNameError);
+      expect(pair.mock.calls).toHaveLength(0);
+    }
   });
 
   it('asks for the post in the request’s language, under the same instructions for both', async () => {
