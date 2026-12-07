@@ -40,8 +40,8 @@ rest of each milestone is built after Picasso is live and before the first partn
 | M5 Export and calendar | ZIP, provenance metadata, the brand calendar; the Metricool CSV once public image links work (R2, below) | LinkedIn PDF (Picasso has no LinkedIn), the all-brands calendar, drag to reschedule |
 
 **The slice (Zeus, 2026-12-07).** The open build tasks on the path brand kit → one post → export carry the label
-`slice`; the ones the table moves to "before the first partner" carry `later`. A task's label is the list; this note
-records it as decided.
+`slice`; the ones the table moves to "before the first partner" carry `later`. The lists below are the source of truth
+and the labels mirror them: a change to either needs a Zeus decision recorded on the issue (§19 #116).
 
 - **Slice:** #450 · #408 #409 #410 · #431 · #424 #427 #428 #430 · #432 #433 · #435 #436 #437 #438 · #451 #452 #453
   #454 #456 #457 · #458 #459 #460 #461 · #462 · #370. J4 is built (#423).
