@@ -1,0 +1,39 @@
+{
+  "name": "bn-warmer-slide",
+  "why": "One Bangla slide made warmer, in Bangla and in the same form of address (আপনি).",
+  "promptVersion": 1,
+  "language": "bn",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "text",
+        "kicker": "আজকের কথা",
+        "title": "শীতের সকালে গরম চা",
+        "body": "ঠান্ডা সকালে এক কাপ চা আর পিঠা, ব্যস্ততার মাঝে একটু বিরতি।",
+        "alt": "শীতের সকালে চা আর পিঠার ছবি।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "শীতের সকালে গরম চা।",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [],
+    "imageRequests": [null]
+  },
+  "target": {
+    "slide": 1
+  },
+  "instruction": "আরও আন্তরিক করুন",
+  "recorded": {
+    "slide": {
+      "layout": "text",
+      "kicker": "আজকের কথা",
+      "title": "শীতের সকালে গরম চা",
+      "body": "ঠান্ডা সকালে আমাদের সাথে এক কাপ চা আর গরম পিঠা, আসুন, একটু জিরিয়ে নিই।",
+      "alt": "শীতের সকালে চা আর পিঠার ছবি।"
+    }
+  }
+}

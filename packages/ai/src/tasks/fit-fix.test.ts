@@ -358,4 +358,10 @@ describe('fitFix: refuses what it cannot fix, before any call', () => {
     const fixture = base('en-fact-title');
     await refused(inputOf(fixture, { language: 'fr' as 'en' }), 'language');
   });
+
+  it('a network the app does not know, or no network at all', async () => {
+    const fixture = base('en-fact-title');
+    await refused(inputOf(fixture, { networks: ['myspace' as 'instagram'] }), 'network');
+    await refused(inputOf(fixture, { networks: [] }), 'network');
+  });
 });

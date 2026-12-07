@@ -1,0 +1,43 @@
+{
+  "name": "en-warmer-slide",
+  "why": "'Warmer' on one slide: the words get friendlier, the price (a locked field) and the hours stay, and the rest of the post is not touched.",
+  "promptVersion": 1,
+  "language": "en",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "offer",
+        "badge": "Winter offer",
+        "title": "Pitha and tea",
+        "details": "Open from 8 AM to 10 PM, every day.",
+        "price": "Tk 120",
+        "cta": "Visit today",
+        "alt": "Offer: pitha and tea for Tk 120."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Pitha and tea for Tk 120.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [],
+    "imageRequests": [null]
+  },
+  "target": {
+    "slide": 1
+  },
+  "instruction": "Warmer, like we are talking to a friend",
+  "recorded": {
+    "slide": {
+      "layout": "offer",
+      "badge": "Our winter treat",
+      "title": "Pitha and a warm cup of tea",
+      "details": "We are open from 8 AM to 10 PM, every day. Come and say hello.",
+      "price": "Tk 120",
+      "cta": "Come and say hello",
+      "alt": "Offer: pitha and tea for Tk 120."
+    }
+  }
+}

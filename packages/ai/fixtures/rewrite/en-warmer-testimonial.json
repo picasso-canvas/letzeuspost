@@ -1,0 +1,73 @@
+{
+  "name": "en-warmer-testimonial",
+  "why": "'Warmer' on a post with a customer's testimonial and a picture: the quote, the customer, the detail and the picture are the agency's and stay word for word; only the alt text of that slide changes.",
+  "promptVersion": 1,
+  "language": "en",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back at Golpo Café",
+        "body": "Steaming bhapa pitha, sweet patishapta and a hot cup of tea, every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café.",
+        "image": {
+          "asset": "asset-pitha-1",
+          "focus": "center"
+        }
+      },
+      {
+        "layout": "testimonial",
+        "quote": "Golpo is the one place where I always feel at home.",
+        "customer": "Nadia Rahman",
+        "detail": "Regular since 2021",
+        "alt": "A testimonial from Nadia Rahman, a regular since 2021."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "A word from a regular.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [],
+    "imageRequests": [
+      {
+        "description": "A plate of pitha on a wooden table"
+      },
+      null
+    ]
+  },
+  "target": "post",
+  "instruction": "Warmer",
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at our place",
+        "title": "Pitha season is here, come in",
+        "body": "Steaming bhapa pitha, sweet patishapta and a hot cup of tea, waiting for you every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café.",
+        "image": {
+          "asset": "asset-pitha-1",
+          "focus": "center"
+        }
+      },
+      {
+        "layout": "testimonial",
+        "quote": "Golpo is the one place where I always feel at home.",
+        "customer": "Nadia Rahman",
+        "detail": "Regular since 2021",
+        "alt": "A kind word from Nadia Rahman, who has been coming to Golpo since 2021."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "A kind word from one of our regulars.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

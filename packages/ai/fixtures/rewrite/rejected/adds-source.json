@@ -1,0 +1,29 @@
+{
+  "name": "adds-source",
+  "base": "en-remove-source",
+  "why": "Even when facts may change, a source is only ever removed: a rewrite has no web search, so it cannot add one.",
+  "rejected": "sources",
+  "promptVersion": 1,
+  "mayChangeFacts": true,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "text",
+        "kicker": "Tea facts",
+        "title": "Tea is a favourite",
+        "body": "Tea is the most popular drink after water.",
+        "alt": "Tea is the most popular drink after water."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Tea, always.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [
+      "https://www.fao.org/markets-and-trade/commodities/tea/en/",
+      "https://example.org/tea"
+    ]
+  }
+}

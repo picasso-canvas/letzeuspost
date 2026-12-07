@@ -1,0 +1,25 @@
+{
+  "name": "slide-dropped",
+  "base": "en-shorter-post",
+  "why": "The post comes back with one slide fewer: a rewrite keeps the slides.",
+  "rejected": "slides",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back",
+        "body": "Bhapa pitha, patishapta and hot tea, every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Pitha season is back! Come in from 8 AM and warm up.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"]
+  }
+}

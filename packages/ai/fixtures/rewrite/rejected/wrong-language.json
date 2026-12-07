@@ -1,0 +1,25 @@
+{
+  "name": "wrong-language",
+  "base": "bn-shorter-post",
+  "why": "The Bangla post comes back with an English body: the language must stay.",
+  "rejected": "language",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "শীতের গল্প",
+        "title": "ফিরে এল পিঠা সপ্তাহ",
+        "body": "Hot pitha and tea, from 8 AM to 10 PM.",
+        "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "পিঠা সপ্তাহ শুরু! সকাল ৮টা থেকে আসুন।",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

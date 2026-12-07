@@ -1,0 +1,25 @@
+{
+  "name": "latin-digits",
+  "base": "bn-shorter-post",
+  "why": "The hours come back in Latin digits, which Bangla text does not use.",
+  "rejected": "Bangla digits",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "শীতের গল্প",
+        "title": "ফিরে এল পিঠা সপ্তাহ",
+        "body": "সকাল 8টা থেকে রাত 10টা, গরম ভাপা পিঠা আর চা।",
+        "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "পিঠা সপ্তাহ শুরু! সকাল ৮টা থেকে আসুন।",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

@@ -211,6 +211,13 @@ export function textIssues(
   return issues;
 }
 
+/** What is wrong with the networks a post goes to (none, or one the app doesn't know), or `undefined`. */
+export function unknownNetwork(list: readonly string[]): string | undefined {
+  if (list.length === 0) return 'the post goes to at least one network';
+  const unknown = list.find((name) => !Object.hasOwn(networks, name));
+  return unknown === undefined ? undefined : `${unknown} is not a network the app knows`;
+}
+
 /**
  * `checkOutput` (§22 Controls 3) for every network, as issues: only the problems `after` has that `before` hasn't. A
  * problem the post had already isn't the answer's.
@@ -488,6 +495,8 @@ export async function fitFix(runTask: RunTask, input: FitFixInput): Promise<Post
       `fitFix: at most ${String(MAX_FIT_TRIES)} tries per post; then the post is marked Needs a fix`,
     );
   }
+  const unknown = unknownNetwork(input.networks);
+  if (unknown !== undefined) throw new FitFixInputError(`fitFix: ${unknown}`);
   const plan = planOf(input.content, input.reports);
 
   const output = AnswerSchema.superRefine((answer, ctx) => {
