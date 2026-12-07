@@ -56,7 +56,6 @@ export {
   postVersion,
   postVersionAuthorKinds,
   render,
-  renderFormats,
   type BatchJob,
   type IdeaStatus,
   type PostLanguage,

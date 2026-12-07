@@ -96,12 +96,8 @@
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -174,12 +170,8 @@
           "name": "invitation_workspace_id_workspace_id_fk",
           "tableFrom": "invitation",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -187,12 +179,8 @@
           "name": "invitation_inviter_id_user_id_fk",
           "tableFrom": "invitation",
           "tableTo": "user",
-          "columnsFrom": [
-            "inviter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["inviter_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -204,9 +192,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -270,12 +256,8 @@
           "name": "member_workspace_id_workspace_id_fk",
           "tableFrom": "member",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -283,12 +265,8 @@
           "name": "member_user_id_user_id_fk",
           "tableFrom": "member",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -298,10 +276,7 @@
         "member_workspace_id_user_id_unique": {
           "name": "member_workspace_id_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "user_id"
-          ]
+          "columns": ["workspace_id", "user_id"]
         }
       },
       "policies": {
@@ -309,9 +284,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         },
@@ -319,9 +292,7 @@
           "name": "user_scope",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "user_id = current_setting('app.user_id')::uuid"
         }
       },
@@ -401,12 +372,8 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -416,9 +383,7 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -490,9 +455,7 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {
@@ -500,9 +463,7 @@
           "name": "auth_handle",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "lzp_auth"
-          ],
+          "to": ["lzp_auth"],
           "using": "true",
           "withCheck": "true"
         },
@@ -510,9 +471,7 @@
           "name": "member_scope",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "lzp_app"
-          ],
+          "to": ["lzp_app"],
           "using": "id = current_setting('app.user_id')::uuid or id in (select user_id from member where workspace_id = current_setting('app.workspace_id')::uuid)"
         }
       },
@@ -639,9 +598,7 @@
         "workspace_slug_unique": {
           "name": "workspace_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {
@@ -649,9 +606,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "id = current_setting('app.workspace_id')::uuid",
           "withCheck": "id = current_setting('app.workspace_id')::uuid"
         },
@@ -659,9 +614,7 @@
           "name": "user_scope",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "id in (select workspace_id from member where user_id = current_setting('app.user_id')::uuid)"
         }
       },
@@ -762,12 +715,8 @@
           "name": "email_message_workspace_id_workspace_id_fk",
           "tableFrom": "email_message",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -779,9 +728,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -882,12 +829,8 @@
           "name": "account_email_user_id_user_id_fk",
           "tableFrom": "account_email",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1038,12 +981,8 @@
           "name": "brand_workspace_id_workspace_id_fk",
           "tableFrom": "brand",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1053,10 +992,7 @@
         "brand_id_workspace_id_unique": {
           "name": "brand_id_workspace_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "workspace_id"
-          ]
+          "columns": ["id", "workspace_id"]
         }
       },
       "policies": {
@@ -1064,9 +1000,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -1149,14 +1083,8 @@
           "name": "brand_kit_draft_brand_fk",
           "tableFrom": "brand_kit_draft",
           "tableTo": "brand",
-          "columnsFrom": [
-            "brand_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["brand_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1166,9 +1094,7 @@
         "brand_kit_draft_brand_id_unique": {
           "name": "brand_kit_draft_brand_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "brand_id"
-          ]
+          "columns": ["brand_id"]
         }
       },
       "policies": {
@@ -1176,9 +1102,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -1235,14 +1159,8 @@
           "name": "brand_kit_version_brand_fk",
           "tableFrom": "brand_kit_version",
           "tableTo": "brand",
-          "columnsFrom": [
-            "brand_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["brand_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1252,10 +1170,7 @@
         "brand_kit_version_brand_id_version_unique": {
           "name": "brand_kit_version_brand_id_version_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "brand_id",
-            "version"
-          ]
+          "columns": ["brand_id", "version"]
         }
       },
       "policies": {
@@ -1263,9 +1178,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -1482,14 +1395,8 @@
           "name": "asset_brand_fk",
           "tableFrom": "asset",
           "tableTo": "brand",
-          "columnsFrom": [
-            "brand_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["brand_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1497,14 +1404,8 @@
           "name": "asset_uploaded_by_fk",
           "tableFrom": "asset",
           "tableTo": "member",
-          "columnsFrom": [
-            "workspace_id",
-            "uploaded_by"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "user_id"
-          ],
+          "columnsFrom": ["workspace_id", "uploaded_by"],
+          "columnsTo": ["workspace_id", "user_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1514,9 +1415,7 @@
         "asset_storage_key_unique": {
           "name": "asset_storage_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "storage_key"
-          ]
+          "columns": ["storage_key"]
         }
       },
       "policies": {
@@ -1524,9 +1423,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -1632,12 +1529,8 @@
           "name": "workspace_rate_limit_hit_workspace_id_workspace_id_fk",
           "tableFrom": "workspace_rate_limit_hit",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1649,9 +1542,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -1766,12 +1657,8 @@
           "name": "ai_usage_workspace_id_workspace_id_fk",
           "tableFrom": "ai_usage",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1779,14 +1666,8 @@
           "name": "ai_usage_brand_fk",
           "tableFrom": "ai_usage",
           "tableTo": "brand",
-          "columnsFrom": [
-            "brand_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["brand_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1798,9 +1679,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -1900,12 +1779,8 @@
           "name": "policy_event_workspace_id_workspace_id_fk",
           "tableFrom": "policy_event",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1913,14 +1788,8 @@
           "name": "policy_event_brand_fk",
           "tableFrom": "policy_event",
           "tableTo": "brand",
-          "columnsFrom": [
-            "brand_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["brand_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1932,9 +1801,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -2072,14 +1939,8 @@
           "name": "batch_brand_fk",
           "tableFrom": "batch",
           "tableTo": "brand",
-          "columnsFrom": [
-            "brand_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["brand_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2087,14 +1948,8 @@
           "name": "batch_owner_fk",
           "tableFrom": "batch",
           "tableTo": "member",
-          "columnsFrom": [
-            "workspace_id",
-            "owner_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "user_id"
-          ],
+          "columnsFrom": ["workspace_id", "owner_id"],
+          "columnsTo": ["workspace_id", "user_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2104,19 +1959,12 @@
         "batch_id_workspace_id_unique": {
           "name": "batch_id_workspace_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "workspace_id"
-          ]
+          "columns": ["id", "workspace_id"]
         },
         "batch_id_brand_id_workspace_id_unique": {
           "name": "batch_id_brand_id_workspace_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "brand_id",
-            "workspace_id"
-          ]
+          "columns": ["id", "brand_id", "workspace_id"]
         }
       },
       "policies": {
@@ -2124,9 +1972,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -2262,14 +2108,8 @@
           "name": "idea_batch_fk",
           "tableFrom": "idea",
           "tableTo": "batch",
-          "columnsFrom": [
-            "batch_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["batch_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2279,11 +2119,7 @@
         "idea_id_batch_id_workspace_id_unique": {
           "name": "idea_id_batch_id_workspace_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "batch_id",
-            "workspace_id"
-          ]
+          "columns": ["id", "batch_id", "workspace_id"]
         }
       },
       "policies": {
@@ -2291,9 +2127,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -2550,16 +2384,8 @@
           "name": "post_batch_fk",
           "tableFrom": "post",
           "tableTo": "batch",
-          "columnsFrom": [
-            "batch_id",
-            "brand_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "brand_id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["batch_id", "brand_id", "workspace_id"],
+          "columnsTo": ["id", "brand_id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2567,16 +2393,8 @@
           "name": "post_idea_fk",
           "tableFrom": "post",
           "tableTo": "idea",
-          "columnsFrom": [
-            "idea_id",
-            "batch_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "batch_id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["idea_id", "batch_id", "workspace_id"],
+          "columnsTo": ["id", "batch_id", "workspace_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2584,14 +2402,8 @@
           "name": "post_linked_post_fk",
           "tableFrom": "post",
           "tableTo": "post",
-          "columnsFrom": [
-            "linked_post_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["linked_post_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2599,14 +2411,8 @@
           "name": "post_kit_version_fk",
           "tableFrom": "post",
           "tableTo": "brand_kit_version",
-          "columnsFrom": [
-            "brand_id",
-            "kit_version"
-          ],
-          "columnsTo": [
-            "brand_id",
-            "version"
-          ],
+          "columnsFrom": ["brand_id", "kit_version"],
+          "columnsTo": ["brand_id", "version"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2616,10 +2422,7 @@
         "post_id_workspace_id_unique": {
           "name": "post_id_workspace_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "workspace_id"
-          ]
+          "columns": ["id", "workspace_id"]
         }
       },
       "policies": {
@@ -2627,9 +2430,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -2772,14 +2573,8 @@
           "name": "post_version_post_fk",
           "tableFrom": "post_version",
           "tableTo": "post",
-          "columnsFrom": [
-            "post_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["post_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2787,14 +2582,8 @@
           "name": "post_version_author_fk",
           "tableFrom": "post_version",
           "tableTo": "member",
-          "columnsFrom": [
-            "workspace_id",
-            "author_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "user_id"
-          ],
+          "columnsFrom": ["workspace_id", "author_id"],
+          "columnsTo": ["workspace_id", "user_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2804,11 +2593,7 @@
         "post_version_post_id_workspace_id_version_unique": {
           "name": "post_version_post_id_workspace_id_version_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "post_id",
-            "workspace_id",
-            "version"
-          ]
+          "columns": ["post_id", "workspace_id", "version"]
         }
       },
       "policies": {
@@ -2816,9 +2601,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -2938,12 +2721,8 @@
           "name": "render_workspace_fk",
           "tableFrom": "render",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2953,9 +2732,7 @@
         "render_storage_key_unique": {
           "name": "render_storage_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "storage_key"
-          ]
+          "columns": ["storage_key"]
         }
       },
       "policies": {
@@ -2963,9 +2740,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
@@ -3128,12 +2903,8 @@
           "name": "audit_event_workspace_fk",
           "tableFrom": "audit_event",
           "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3141,14 +2912,8 @@
           "name": "audit_event_actor_fk",
           "tableFrom": "audit_event",
           "tableTo": "member",
-          "columnsFrom": [
-            "workspace_id",
-            "actor_user_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "user_id"
-          ],
+          "columnsFrom": ["workspace_id", "actor_user_id"],
+          "columnsTo": ["workspace_id", "user_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3156,14 +2921,8 @@
           "name": "audit_event_post_fk",
           "tableFrom": "audit_event",
           "tableTo": "post",
-          "columnsFrom": [
-            "post_id",
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id",
-            "workspace_id"
-          ],
+          "columnsFrom": ["post_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3175,9 +2934,7 @@
           "name": "workspace_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "workspace_id = current_setting('app.workspace_id')::uuid",
           "withCheck": "workspace_id = current_setting('app.workspace_id')::uuid"
         }
