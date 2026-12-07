@@ -89,7 +89,8 @@ export class BrandBlockError extends Error {
 
 const MAX_LESSONS = 10;
 const REQUEST_LABEL = 'request';
-const BRAND_LABEL = 'brand block';
+/** How the brand block's label starts; no other data block's label may (the Anthropic provider caches it by it). */
+export const BRAND_LABEL = 'brand block';
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
 const unstable = (text: string) => ID.test(text) || TIMESTAMP.test(text);
