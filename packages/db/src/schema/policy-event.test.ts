@@ -76,6 +76,35 @@ describe('the policy_event table', () => {
     expect(sql).toMatch(/"policy_event_brand_fk"[^\n]*ON DELETE cascade/);
   });
 
+  it('names a post of its own workspace, and outlives the post when it is deleted', () => {
+    const postKey = config.foreignKeys.find((key) => key.getName() === 'policy_event_post_fk');
+    expect(postKey?.reference().columns.map((column) => column.name)).toEqual([
+      'post_id',
+      'workspace_id',
+    ]);
+    expect(getTableName(postKey?.reference().foreignTable ?? policyEvent)).toBe('post');
+    expect(postKey?.reference().foreignColumns.map((column) => column.name)).toEqual([
+      'id',
+      'workspace_id',
+    ]);
+    // Drizzle says `set null`; the migration empties only `post_id`, so the event stays in its workspace (#450).
+    expect(postKey?.onDelete).toBe('set null');
+    // Added to a table that already holds rows: NOT VALID with the post table (0014), so it waits on no scan, and
+    // validated in a migration of its own (0015), as squawk wants.
+    const added = files.findIndex((name) =>
+      readFileSync(new URL(name, folder), 'utf8').includes(
+        'ALTER TABLE "policy_event" ADD CONSTRAINT "policy_event_post_fk" FOREIGN KEY ("post_id","workspace_id") REFERENCES "public"."post"("id","workspace_id") ON DELETE SET NULL ("post_id") ON UPDATE no action NOT VALID;',
+      ),
+    );
+    const validated = files.findIndex((name) =>
+      readFileSync(new URL(name, folder), 'utf8').includes(
+        'ALTER TABLE "policy_event" VALIDATE CONSTRAINT "policy_event_post_fk";',
+      ),
+    );
+    expect(files[added]).toBe('0014_content.sql');
+    expect(validated).toBeGreaterThan(added);
+  });
+
   it('is created by an expand-only migration, with §13’s policy in the same file', () => {
     const file = files.find((name) => name.endsWith('_policy_event.sql'));
     expect(file).toBeDefined();

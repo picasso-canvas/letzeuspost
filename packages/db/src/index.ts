@@ -43,6 +43,34 @@ export { aiUsage } from './schema/ai-usage.ts';
 // The policy event log (#429, §22 Controls 9): one row per policy rule that fired, written by @lzp/ai's qc.
 export { recordPolicyEvent, type NewPolicyEvent } from './policy-event.ts';
 export { policyEvent, policyEventKinds, type PolicyEventKind } from './schema/policy-event.ts';
+// The content tables (#450, §13): a batch, its ideas and posts, every version of a post (append-only), the renders,
+// and the audit log. A post's status changes only through `movePostStatus`, with @lzp/core's `checkStatusMove`.
+export {
+  batch,
+  batchJobs,
+  idea,
+  ideaStatuses,
+  post,
+  postLanguages,
+  postStatuses,
+  postVersion,
+  postVersionAuthorKinds,
+  render,
+  type BatchJob,
+  type IdeaStatus,
+  type PostLanguage,
+  type PostStatusValue,
+  type PostVersionAuthorKind,
+  type RenderFormat,
+} from './schema/content.ts';
+export { auditActorKinds, auditEvent, type AuditActorKind } from './schema/audit-event.ts';
+export {
+  movePostStatus,
+  PostStatusError,
+  type CheckStatusMove,
+  type PostStatusChange,
+  type StatusActor,
+} from './post-status.ts';
 // Jobs (§13, Q7): the queues and how a job sets its workspace live here; the handlers live in apps/worker.
 export {
   createJobs,

@@ -1,7 +1,7 @@
 // The policy event log against real Postgres (#429, §22 Controls 4, 7 and 9): `recordPolicyEvent` writes one row per
 // policy rule that fired, in its workspace, as lzp_app, which can read and add events but never change or remove one;
-// another workspace sees none of them, can't name another's brand and can't write into another's log; and a deleted
-// brand's events go with it. Runs in `pnpm check:services` and CI's `services` job; every row is this run's and goes
+// another workspace sees none of them, can't name another's brand or post and can't write into another's log; a
+// deleted brand's events go with it, and a deleted post's stay, with no post (#450). Runs in `pnpm check:services` and CI's `services` job; every row is this run's and goes
 // with its workspace.
 import { randomUUID } from 'node:crypto';
 import { loadEnv } from '@lzp/config';
@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Db } from './db.ts';
 import { migrate } from './migrate.ts';
 import { recordPolicyEvent, type NewPolicyEvent } from './policy-event.ts';
-import { policyEvent } from './schema.ts';
+import { policyEvent, post } from './schema.ts';
 
 const { DATABASE_OWNER_URL: ownerUrl } = loadEnv('migrate');
 const { DATABASE_URL: appUrl } = loadEnv('worker');
@@ -46,7 +46,26 @@ const CHECK_VIOLATION = '23514';
 const run = randomUUID();
 const owner = new pg.Client({ connectionString: ownerUrl });
 let db: Db;
-const ids = { a: '', b: '', brandA: '', brandB: '' };
+const ids = { a: '', b: '', brandA: '', brandB: '', postA: '', postB: '' };
+
+/** A post of `brandId`'s, made as the owner role: the brand's first kit version, a batch and the post. */
+async function postOf(workspaceId: string, brandId: string): Promise<string> {
+  await owner.query(
+    `insert into brand_kit_version (workspace_id, brand_id, version, kit) values ($1, $2, 1, '{}')
+     on conflict do nothing`,
+    [workspaceId, brandId],
+  );
+  const madeBatch = await owner.query<{ id: string }>(
+    "insert into batch (workspace_id, brand_id, job) values ($1, $2, 'one-off') returning id",
+    [workspaceId, brandId],
+  );
+  const madePost = await owner.query<{ id: string }>(
+    `insert into post (workspace_id, batch_id, brand_id, language, networks, date, kit_version)
+     values ($1, $2, $3, 'en', '{facebook}', now(), 1) returning id`,
+    [workspaceId, String(madeBatch.rows[0]?.id), brandId],
+  );
+  return String(madePost.rows[0]?.id);
+}
 
 beforeAll(async () => {
   await migrate(ownerUrl);
@@ -63,6 +82,8 @@ beforeAll(async () => {
     );
     ids[label === 'a' ? 'brandA' : 'brandB'] = String(brand.rows[0]?.id);
   }
+  ids.postA = await postOf(ids.a, ids.brandA);
+  ids.postB = await postOf(ids.b, ids.brandB);
   db = createDb(appUrl);
 }, 60_000);
 
@@ -73,13 +94,10 @@ afterAll(async () => {
 });
 
 const ctx = (label: 'a' | 'b') => ({ workspaceId: ids[label] });
-/** A post id: the post table comes later (M3), so the column has no key yet. */
-const POST = '019ab8c2-7f00-7000-8000-0000000000c1';
-
-/** QC flagged a health claim on one of `brandId`'s posts. */
-const eventFor = (brandId: string): NewPolicyEvent => ({
+/** QC flagged a health claim on `postId`, one of `brandId`'s posts (A's post by default). */
+const eventFor = (brandId: string, postId = ids.postA): NewPolicyEvent => ({
   brandId,
-  postId: POST,
+  postId,
   kind: 'flag',
   rule: 'health-claim',
   note: 'Slide 2: "Ginger tea eases a cold" (source cited); an editor must tick confirmed',
@@ -103,7 +121,7 @@ describe('recordPolicyEvent(db, ctx, event)', () => {
       id,
       workspace_id: ids.a,
       brand_id: ids.brandA,
-      post_id: POST,
+      post_id: ids.postA,
       kind: 'flag',
       rule: 'health-claim',
       note: eventFor(ids.brandA).note,
@@ -123,7 +141,7 @@ describe('recordPolicyEvent(db, ctx, event)', () => {
     expect(row).toMatchObject({ brand_id: null, post_id: null, kind: 'cap-hit' });
   });
 
-  it('keeps each workspace’s events apart: B sees none of A’s, can’t name A’s brand, can’t write into A’s log', async () => {
+  it('keeps each workspace’s events apart: B sees none of A’s, can’t name A’s brand or post, can’t write into A’s log', async () => {
     await recordPolicyEvent(db, ctx('a'), eventFor(ids.brandA));
     const seenByB = await db
       .forWorkspace(ctx('b'))
@@ -142,9 +160,23 @@ describe('recordPolicyEvent(db, ctx, event)', () => {
     // B's event naming A's brand: the brand key names the workspace too, so it finds no brand.
     const before = (await eventsOf(ids.b)).length;
     const beforeA = (await eventsOf(ids.a)).length;
-    expect(await refusal(recordPolicyEvent(db, ctx('b'), eventFor(ids.brandA)))).toBe(
+    expect(await refusal(recordPolicyEvent(db, ctx('b'), eventFor(ids.brandA, ids.postB)))).toBe(
       FOREIGN_KEY_VIOLATION,
     );
+    // B's event about B's own brand, naming A's post: the post key names the workspace too, so it finds no post.
+    expect(await refusal(recordPolicyEvent(db, ctx('b'), eventFor(ids.brandB, ids.postA)))).toBe(
+      FOREIGN_KEY_VIOLATION,
+    );
+    // Nor a post that exists nowhere.
+    expect(
+      await refusal(
+        recordPolicyEvent(
+          db,
+          ctx('b'),
+          eventFor(ids.brandB, '019ab8c2-7f00-7000-8000-0000000000c1'),
+        ),
+      ),
+    ).toBe(FOREIGN_KEY_VIOLATION);
     expect(await eventsOf(ids.b)).toHaveLength(before);
     // Nor can B write a row into A's workspace: §13's policy refuses it.
     expect(
@@ -205,8 +237,18 @@ describe('recordPolicyEvent(db, ctx, event)', () => {
       [ids.a, 'Ironline Studio'],
     );
     const brandId = String(rows[0]?.id);
-    const { id } = await recordPolicyEvent(db, ctx('a'), eventFor(brandId));
+    const postId = await postOf(ids.a, brandId);
+    const { id } = await recordPolicyEvent(db, ctx('a'), eventFor(brandId, postId));
     await owner.query('delete from brand where id = $1', [brandId]);
     expect((await eventsOf(ids.a)).filter((event) => event['id'] === id)).toEqual([]);
+  });
+
+  it('keeps a deleted post’s events in their workspace and brand, with no post', async () => {
+    const postId = await postOf(ids.a, ids.brandA);
+    const { id } = await recordPolicyEvent(db, ctx('a'), eventFor(ids.brandA, postId));
+    // As the app removes a post: lzp_app, in the workspace's unit of work.
+    await db.forWorkspace(ctx('a')).transaction((tx) => tx.delete(post).where(eq(post.id, postId)));
+    const [row] = (await eventsOf(ids.a)).filter((event) => event['id'] === id);
+    expect(row).toMatchObject({ workspace_id: ids.a, brand_id: ids.brandA, post_id: null });
   });
 });
