@@ -1,9 +1,10 @@
 -- The content tables (#450, §13 Data model, Content; §07; §11 Post statuses): a batch, its ideas, its posts with every
 -- version of each, the renders the versions share, and the audit log (§13 Running and measuring) that every change of a
 -- post's status writes to.
--- Expand only: six new tables, a trigger function and its trigger, that no running code reads yet. No existing row is
--- read, changed or removed. Taken back, if ever needed, by dropping the trigger, its function and the six tables (in a
--- later migration: nothing else uses them yet).
+-- Expand only: six new tables, a trigger function and its trigger, that no running code reads yet, and a key on
+-- "policy_event"."post_id" to the new post table (the last statement). No existing row is read, changed or removed.
+-- Taken back, if ever needed, by dropping the key, the trigger, its function and the six tables (in a later migration:
+-- nothing else uses them yet).
 --
 -- Written by hand from src/schema/content.ts and src/schema/audit-event.ts, like 0007 and 0008 (§13 A4): the keys
 -- inline, and the app role's grants. Each table's row-level security is §13's policy, as in 0000. Rules the Drizzle
@@ -319,3 +320,11 @@ $$;
 --> statement-breakpoint
 CREATE OR REPLACE TRIGGER "post_status_guard" BEFORE INSERT OR UPDATE OF "status" ON "post"
 	FOR EACH ROW EXECUTE FUNCTION "post_status_guard"();
+--> statement-breakpoint
+-- "policy_event"."post_id" gets the key 0013 left for the post table (Argus F3 on #495, F1 on #498): it names a post of
+-- the event's own workspace, and a post being deleted sets only "post_id" to null, so the event stays in its workspace
+-- and brand (a brand's deletion still takes its events, by their brand key). "policy_event" exists and may hold rows,
+-- so the key is added NOT VALID: new and changed rows are checked at once, and no scan of the old ones holds the lock.
+-- 0015 validates the old ones (squawk wants that in a migration of its own). No row is changed. Taken back, if ever
+-- needed, by dropping the key (in a later migration).
+ALTER TABLE "policy_event" ADD CONSTRAINT "policy_event_post_fk" FOREIGN KEY ("post_id","workspace_id") REFERENCES "public"."post"("id","workspace_id") ON DELETE SET NULL ("post_id") ON UPDATE no action NOT VALID;

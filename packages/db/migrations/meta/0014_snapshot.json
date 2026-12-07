@@ -1792,6 +1792,15 @@
           "columnsTo": ["id", "workspace_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "policy_event_post_fk": {
+          "name": "policy_event_post_fk",
+          "tableFrom": "policy_event",
+          "tableTo": "post",
+          "columnsFrom": ["post_id", "workspace_id"],
+          "columnsTo": ["id", "workspace_id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
