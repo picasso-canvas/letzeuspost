@@ -39,7 +39,7 @@ rest of each milestone is built after Picasso is live and before the first partn
 | M4 Review | the editor, versions, approval modes "none" and "agency", the first run and the checklist | the client review link and client comments, notifications, emails, two editors on one post (presence, take over) |
 | M5 Export and calendar | ZIP, provenance metadata, the brand calendar; the Metricool CSV once public image links work (R2, below) | LinkedIn PDF (Picasso has no LinkedIn), the all-brands calendar, drag to reschedule |
 
-**The slice (Zeus, 2026-12-07).** The open build tasks on the path brand kit → one post → export carry the label
+**The slice (Zeus, 2026-12-07; record: [#445 comment](https://github.com/picasso-canvas/letzeuspost/issues/445#issuecomment-7475458208)).** The open build tasks on the path brand kit → one post → export carry the label
 `slice`; the ones the table moves to "before the first partner" carry `later`. The lists below are the source of truth
 and the labels mirror them: a change to either needs a Zeus decision recorded on the issue (§19 #116).
 
