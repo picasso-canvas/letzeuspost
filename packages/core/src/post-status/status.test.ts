@@ -89,7 +89,9 @@ describe('checkStatusMove({ from, to, mode })', () => {
   });
 
   it('never lets a post that isn’t Approved become Exported', () => {
-    for (const from of POST_STATUSES.filter((status) => status !== 'approved')) {
+    const notApproved = POST_STATUSES.filter((each) => each !== 'approved' && each !== 'exported');
+    expect(notApproved).toHaveLength(6);
+    for (const from of notApproved) {
       for (const mode of MODES) {
         expect(checkStatusMove({ from, to: 'exported', mode })).toEqual({
           ok: false,
@@ -97,6 +99,10 @@ describe('checkStatusMove({ from, to, mode })', () => {
         });
       }
     }
+    expect(checkStatusMove({ from: 'exported', to: 'exported', mode: 'none' })).toEqual({
+      ok: false,
+      reason: 'The post is already Exported',
+    });
     expect(checkStatusMove({ from: 'approved', to: 'exported', mode: 'agency' })).toEqual({
       ok: true,
     });
