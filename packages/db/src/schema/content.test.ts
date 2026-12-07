@@ -205,28 +205,31 @@ describe('the content tables', () => {
         to: 'brand_kit_version',
         onDelete: 'no action',
       },
-      post_current_version_fk: {
-        columns: ['id', 'workspace_id', 'current_version'],
-        to: 'post_version',
-        onDelete: 'no action',
-      },
       post_version_post_fk: {
         columns: ['post_id', 'workspace_id'],
         to: 'post',
         onDelete: 'cascade',
       },
-      post_version_author_fk: { columns: ['author_id'], to: 'user', onDelete: 'set null' },
+      post_version_author_fk: {
+        columns: ['workspace_id', 'author_id'],
+        to: 'member',
+        onDelete: 'set null',
+      },
       render_workspace_fk: { columns: ['workspace_id'], to: 'workspace', onDelete: 'cascade' },
       audit_event_workspace_fk: {
         columns: ['workspace_id'],
         to: 'workspace',
         onDelete: 'cascade',
       },
-      audit_event_actor_fk: { columns: ['actor_user_id'], to: 'user', onDelete: 'set null' },
+      audit_event_actor_fk: {
+        columns: ['workspace_id', 'actor_user_id'],
+        to: 'member',
+        onDelete: 'set null',
+      },
       audit_event_post_fk: {
         columns: ['post_id', 'workspace_id'],
         to: 'post',
-        onDelete: 'cascade',
+        onDelete: 'set null',
       },
     });
     // A column list on SET NULL keeps the row in its workspace (Postgres 15+); Drizzle can't declare it.
@@ -234,6 +237,9 @@ describe('the content tables', () => {
       ['batch_owner_fk', 'owner_id'],
       ['post_idea_fk', 'idea_id'],
       ['post_linked_post_fk', 'linked_post_id'],
+      ['post_version_author_fk', 'author_id'],
+      ['audit_event_actor_fk', 'actor_user_id'],
+      ['audit_event_post_fk', 'post_id'],
     ]) {
       expect(text).toMatch(
         new RegExp(`"${String(name)}"[^\\n]*ON DELETE SET NULL \\("${String(column)}"\\)`),
