@@ -335,7 +335,7 @@ describe('writePost: one English post from an idea', () => {
     const slide = named(rejected, 'bn-golpo-name-world-claim-slide');
     const { content, facts } = slide.recorded;
     // A zero-width non-joiner inside a word: the reader sees গল্প and Golpo.
-    for (const name of ['গল্‌প ক্যাফে-তে', 'Gol‌po Café-র']) {
+    for (const name of ['গল্\u200Cপ ক্যাফে-তে', 'Gol\u200Cpo Café-র']) {
       const said = `${name} প্রতিদিন ২০০ কোটি কাপ চা পান হয়`;
       const answer = {
         content: { ...content, slides: [{ ...nth(content.slides, 0), body: `${said}।` }] },
@@ -350,7 +350,7 @@ describe('writePost: one English post from an idea', () => {
       expect(pathsOf(causeOf(error)), name).toContain('facts.0.claim');
     }
     const fact = named(accepted, 'fact');
-    const said = 'At Gol‌po Café, after water, tea is the most consumed drink in the world';
+    const said = 'At Gol\u200Cpo Café, after water, tea is the most consumed drink in the world';
     const english = {
       ...fact.recorded,
       content: {

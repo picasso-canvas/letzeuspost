@@ -28,8 +28,10 @@
 //   for a caption (#425, Decision 2);
 // - each listed claim is copied from what its slide shows, and a slide or caption field that names
 //   the brand holds only the numbers of claims about the brand, so a number from the web never reads
-//   as the brand's (#425, Decision 4). A stat slide's number and its label read as one field: the
-//   label says what the number counts (#426 Cerberus F2).
+//   as the brand's (#425, Decision 4). A slide's paired fields read as one field: a stat's number
+//   and its label (#426 Cerberus F2), a photo card's headline and its fact, a fact's title and its
+//   body (#494 Argus F2). A name split by an invisible format character (U+200C) still names the
+//   brand (#494 Cerberus F1).
 //
 // Those checks can't tell what a claim means: a claim cut down from a fact can still say something
 // the fact doesn't. QC (§09 The tasks) reads the post for meaning before it reaches the client.
@@ -43,7 +45,7 @@
 // pair (`writeLinkedPair`, §09 How a batch runs step 3) is two calls from the same idea and kit,
 // neither seeing the other's answer. Numbers are read by their value whatever their digits (৪০ is
 // 40). A Bangla post needs the brand's Bangla name (`nameBn`, Zeus decided 2026-12-07): with none,
-// `writePost` refuses before any call, so the name every check matches is the kit's, never the
+// or one with no Bangla letter (#494 Cerberus F2), `writePost` refuses before any call, so the name every check matches is the kit's, never the
 // model's own spelling of a Latin name. In a Bangla post (#426 Decision 1):
 // - a claim about the brand names the fact it rests on (`fact`, copied whole from the kit's Facts or
 //   the agency's hook) and states every number of that fact and no other. In the fact's script it is
@@ -72,7 +74,7 @@ import { checkOutput } from '../checks/index.ts';
 import { buildPrompt } from '../prompts/build.ts';
 import { loadProductRules, parseTaskPrompt, type TaskPrompt } from '../prompts/load.ts';
 import type { AiScope } from '../runner.ts';
-import { language, line, nonBlank, normalised, type RunTask } from './shared.ts';
+import { language, line, nonBlank, normalised as spacedOut, type RunTask } from './shared.ts';
 
 /** The language a post is written in (§07: one per post). */
 export type Language = z.infer<typeof language>;
@@ -94,6 +96,14 @@ const LINK = /https?:\/\/\S+/giu;
 /** A number in Latin digits, which Bangla text doesn't use (§09 Native Bangla). */
 const LATIN_NUMBER = /[0-9]+(?:[.,][0-9]+)*/gu;
 const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
+/** An invisible format character (`\p{Cf}`): a zero-width non-joiner or joiner, a soft hyphen, a direction mark. */
+const INVISIBLE = /\p{Cf}/gu;
+
+/**
+ * shared.ts's `normalised`, with the invisible format characters taken out first: they change no letter a reader sees,
+ * so `Gol\u200Cpo` (a zero-width non-joiner inside) is `Golpo`, never two words (#494 Cerberus F1).
+ */
+const normalised = (text: string) => spacedOut(text.replace(INVISIBLE, ''));
 
 const isFactLayout = (layout: LayoutName) =>
   (FACT_LAYOUTS as readonly LayoutName[]).includes(layout);
@@ -263,8 +273,9 @@ function promptKit({ identity, voice, facts, rules }: BrandKit): unknown {
 }
 
 /**
- * A Bangla post was asked for a kit with no Bangla name, or one the agency still has to fill in (Zeus decided
- * 2026-12-07): the name every check matches in a Bangla post is the kit's, so there is none to write it with.
+ * A Bangla post was asked for a kit with no Bangla name, one the agency still has to fill in, or one with no Bangla
+ * letter (Zeus decided 2026-12-07): the name every check matches in a Bangla post is the kit's, so there is none to
+ * write it with. A Latin `nameBn` would leave the model to spell the name in Bangla its own way (#494 Cerberus F2).
  */
 export class NoBanglaNameError extends Error {
   override readonly name = 'NoBanglaNameError';
@@ -273,9 +284,15 @@ export class NoBanglaNameError extends Error {
   }
 }
 
-/** Whether the kit gives the brand a Bangla name the model reads (one the agency still has to fill in isn't). */
+/** A Bangla letter or vowel sign (not a Bangla digit or ৳). */
+const BANGLA_LETTER = /[\p{Script=Bengali}&&[\p{L}\p{M}]]/v;
+
+/**
+ * Whether the kit gives the brand a Bangla name the model reads: one with a Bangla letter in it (one the agency still
+ * has to fill in isn't read).
+ */
 const hasBanglaName = ({ identity }: BrandKit): boolean =>
-  stringsOf(valuesOf(identity.nameBn)).some((name) => spaced(name) !== '');
+  stringsOf(valuesOf(identity.nameBn)).some((name) => BANGLA_LETTER.test(name));
 
 /** The brand's names, which a fact about the world never holds. */
 const brandNames = ({ identity: { name, nameBn, shortName } }: BrandKit): string[] =>
@@ -394,15 +411,26 @@ const brandNumbers = (facts: WritePostAnswer['facts']): string[] =>
   facts.flatMap((fact) => (fact.about === 'brand' ? numbersOf(fact.claim) : []));
 
 /**
- * A slide's fields as Decision 4 reads them, one by one: a stat's number and its label as one field, since the label
- * says what the number counts (#426 Cerberus F2: a label that names the brand by a number from the web).
+ * The fields a reader takes as one statement: a stat's number and the label that says what it counts, a photo card's
+ * headline and its fact, a fact slide's title and its body.
+ */
+const PAIRED: Partial<Record<LayoutName, readonly [string, string]>> = {
+  stat: ['number', 'label'],
+  photocard: ['headline', 'fact'],
+  fact: ['title', 'body'],
+};
+
+/**
+ * A slide's fields as Decision 4 reads them, one by one, a pair of `PAIRED` fields as one field (#426 Cerberus F2, #494
+ * Argus F2: a label or a headline that names the brand by a number from the web).
  */
 const brandFields = (slide: Slide, fields: readonly ClaimField[]): ClaimField[] => {
-  if (slide.layout !== 'stat') return [...fields];
-  const together = (key: string) => key === 'number' || key === 'label';
+  const pair = PAIRED[slide.layout];
+  if (pair === undefined) return [...fields];
+  const together = (key: string) => pair.includes(key);
   return [
     {
-      key: 'number',
+      key: pair[0],
       texts: fields.filter(({ key }) => together(key)).flatMap(({ texts }) => texts),
     },
     ...fields.filter(({ key }) => !together(key)),
