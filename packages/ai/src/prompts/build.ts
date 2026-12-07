@@ -81,7 +81,7 @@ export class BrandBlockError extends Error {
 
   constructor(task: string, where: string, named: string) {
     super(
-      `${task}: ${named} holds a date with a time or an id, which the brand block can't hold: it must stay the same between calls to be cached (§09); edit it out`,
+      `${task}: ${named} holds a date with a time or an id, which the brand's prompt can't hold; edit it out to write for this brand`,
     );
     this.where = where;
   }
