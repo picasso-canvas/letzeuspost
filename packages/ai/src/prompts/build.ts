@@ -11,7 +11,9 @@
 //    any other (§22 Controls 1), never instructions.
 //
 // The instructions and the brand block are the stable part: byte-identical between calls for the same brand and kit
-// version (no timestamps or ids, refused if any get in). Then come the per-call parts, as data too:
+// version (no timestamps or ids, refused if any get in; in the kit or a lesson with a `BrandBlockError` naming where, so
+// the caller can show it). The Anthropic provider caches both: a breakpoint after the instructions and one after the
+// brand block (#490). Then come the per-call parts, as data too:
 //
 // 4. the other untrusted inputs, each a labelled data block (then the images the runner numbers);
 // 5. the request, last: what to make this time. It's data, since its fields come from people (an idea, an editor's
@@ -67,9 +69,22 @@ export interface BuiltPrompt<Output> {
   readonly cacheKey: string;
 }
 
-/** Not thrown yet: the tests for it come first (#490). */
+/**
+ * The brand's kit or lessons hold a date with a time, or an id: text from the client's site, files or an editor (a
+ * "2026-12-14 18:00" event, a UUID in a link) as well as a field the code shouldn't have put there. The prompt isn't
+ * built, and the message is one the caller can show: it names `where`, the kit field (`facts.events[0].value.when`) or
+ * the lesson (`lesson 2`), so a person can edit it out (#490, Argus F2 and Cerberus F1 on #421).
+ */
 export class BrandBlockError extends Error {
   override readonly name = 'BrandBlockError';
+  readonly where: string;
+
+  constructor(task: string, where: string, named: string) {
+    super(
+      `${task}: ${named} holds a date with a time or an id, which the brand block can't hold: it must stay the same between calls to be cached (§09); edit it out`,
+    );
+    this.where = where;
+  }
 }
 
 const MAX_LESSONS = 10;
@@ -77,8 +92,28 @@ const REQUEST_LABEL = 'request';
 const BRAND_LABEL = 'brand block';
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+const unstable = (text: string) => ID.test(text) || TIMESTAMP.test(text);
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+/** The path of the first key or string in `value` with a date and time or an id in it, if any. */
+function unstableAt(value: Json, path: string): string | undefined {
+  if (typeof value === 'string') return unstable(value) ? path : undefined;
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      const found = unstableAt(item, `${path}[${String(index)}]`);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (value === null || typeof value !== 'object') return undefined;
+  for (const [key, item] of Object.entries(value)) {
+    const at = path === '' ? key : `${path}.${key}`;
+    const found = unstable(key) ? at : unstableAt(item, at);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
 
 /** `value` as plain JSON with every object's keys sorted, so the same kit is the same text however it was read. */
 function canonical(value: unknown): Json {
@@ -111,9 +146,23 @@ function brandBlock(task: string, { kitVersion, kit, lessons }: BrandBlock): Unt
     throw new Error(`${task}: a brand has at most ${String(MAX_LESSONS)} lessons`);
   }
   if (lessons.some((lesson) => lesson.trim() === '')) throw new Error(`${task}: a blank lesson`);
+  const text = JSON.stringify(canonical({ kit, lessons }));
+  const inKit = kit === undefined ? undefined : unstableAt(canonical(kit), '');
+  if (inKit !== undefined) {
+    throw new BrandBlockError(
+      task,
+      inKit,
+      inKit === '' ? 'the brand kit' : `the brand kit’s ${inKit}`,
+    );
+  }
+  const inLesson = lessons.findIndex(unstable);
+  if (inLesson !== -1) {
+    const where = `lesson ${String(inLesson + 1)}`;
+    throw new BrandBlockError(task, where, where);
+  }
   return {
     label: `${BRAND_LABEL}, kit version ${String(kitVersion)}`,
-    text: JSON.stringify(canonical({ kit, lessons })),
+    text,
   };
 }
 
@@ -152,13 +201,12 @@ export function buildPrompt<Output>(
 
   // Only the product's own text: the product rules and the task's prompt.
   const instructions = `${prompt.rules.text}\n\n${prompt.text}`;
-  const brandData = brandBlock(task, brand);
-  const stable = [instructions, brandData.label, brandData.text].join('\n');
-  if (ID.test(stable) || TIMESTAMP.test(stable)) {
+  if (unstable(instructions)) {
     throw new Error(
-      `${task}: the stable part of the prompt holds an id or a timestamp, so it would change between calls and miss the cache`,
+      `${task}: the instructions hold an id or a timestamp, so they would change between calls and miss the cache`,
     );
   }
+  const brandData = brandBlock(task, brand);
   const webSearch = call.webSearch === true;
   const hash = createHash('sha256')
     .update(JSON.stringify([task, prompt.version, webSearch, instructions, brandData]))
