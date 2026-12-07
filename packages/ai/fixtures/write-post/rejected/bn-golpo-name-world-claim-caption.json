@@ -1,7 +1,7 @@
 {
   "name": "bn-golpo-name-world-claim-caption",
   "brand": "Golpo Café",
-  "why": "The brand's Bangla name, with a suffix (গল্প ক্যাফেতে), heads the slide while the world's number sits in its body, and the model lists both as one fact about the world (copied from the slide across its fields) and repeats it in the caption, so the world's tea reads as Golpo's (#426 Cerberus F1; Zeus decided 2026-12-07).",
+  "why": "The brand's Bangla name, with a suffix (গল্প ক্যাফেতে), heads the slide while the world's number sits in its body, and the model lists both as one fact about the world (copied from the slide across its fields) and repeats it in the caption, so the world's tea reads as Golpo's (#426 Cerberus F1; Zeus decided 2026-12-07). The slide's title and body are read as one field, so the slide is refused too (#494 Argus F2).",
   "promptVersion": 7,
   "language": "bn",
   "idea": {
@@ -13,7 +13,7 @@
   },
   "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
   "rejected": "is about the brand: a claim about the brand comes only from the kit's Facts, never from the web",
-  "refusedAt": ["content.captions.facebook.text", "facts.0.claim"],
+  "refusedAt": ["content.slides.0.body", "content.captions.facebook.text", "facts.0.claim"],
   "recorded": {
     "content": {
       "slides": [
