@@ -1,7 +1,7 @@
 {
   "name": "question",
   "why": "A community question: one question slide with text options; answers come in the comments.",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "idea": {
     "kind": "question",
     "layout": "question",

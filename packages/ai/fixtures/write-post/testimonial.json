@@ -1,7 +1,7 @@
 {
   "name": "testimonial",
   "why": "A customer's words, supplied by the agency: the AI only trims the quote and keeps the customer's name.",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "idea": {
     "kind": "single",
     "layout": "testimonial",

@@ -1,7 +1,7 @@
 {
   "name": "cta",
   "why": "A carousel that opens with a cover and closes with a call to action; the hours and place are the kit's Facts.",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "idea": {
     "kind": "carousel",
     "layout": "cta",

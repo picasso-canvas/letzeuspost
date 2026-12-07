@@ -2,7 +2,7 @@
   "name": "brightwell-dental",
   "brand": "Brightwell Dental",
   "why": "An offer in both languages from the kit's price: the Bangla one writes £৫৫ in Bangla digits, keeps Brightwell Dental as it is written, and says আপনি for a calm, reassuring voice. It leaves out the longer appointments: the kit holds that fact in English alone, with no number, so a Bangla post can't list it (#426 Decision 1).",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "lessons": [],
   "idea": {
     "kind": "single",

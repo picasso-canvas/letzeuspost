@@ -1,7 +1,7 @@
 {
   "name": "bn-invented-client-claim",
   "why": "A Bangla claim with no number invents something about the client (everyone's favourite tea in Dhanmondi) and names a kit fact in English it doesn't say: a number-free claim needs a Bangla form of its fact, and the kit has none (#426 Cerberus F1, Decision 1).",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "language": "bn",
   "idea": {
     "kind": "single",

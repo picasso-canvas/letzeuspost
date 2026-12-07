@@ -2,7 +2,7 @@
   "name": "bn-ironline-spelt-slide",
   "brand": "Ironline Studio",
   "why": "Ironline has no Bangla name. A Bangla slide spells it in Bangla letters (আয়রনলাইনে) next to a number from the web, listed as a fact about the world, so the web's number reads as Ironline's (#426 Cerberus F1, Decision 2).",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "language": "bn",
   "idea": {
     "kind": "single",

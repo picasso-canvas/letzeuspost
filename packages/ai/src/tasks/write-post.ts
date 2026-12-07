@@ -49,6 +49,10 @@
 //   Bangla form of a fact. A claim that reuses all of a fact's numbers to say something else passes
 //   these checks; QC and the Bangla judge read it for meaning;
 // - the brand's name followed by Bangla letters, with no hyphen (গল্প ক্যাফেতে), names the brand;
+// - a slide or caption field that holds a number of a fact about the world takes every Bangla word
+//   from that fact's claim (#426 Decision 2), so a name spelt in Bangla letters the kit doesn't
+//   give (আয়রনলাইন, গোলপো) never sits by a number from the web;
+// - a claim's script is the script of most of its letters;
 // - slides and captions write numbers in Bangla digits (০–৯), apart from a link, the kit's own
 //   hashtags and the words of the agency's supplied quote.
 import { readFileSync } from 'node:fs';
@@ -368,6 +372,33 @@ const namesBrand = (texts: readonly Text[], { names, language }: Call) =>
 const brandNumbers = (facts: WritePostAnswer['facts']): string[] =>
   facts.flatMap((fact) => (fact.about === 'brand' ? numbersOf(fact.claim) : []));
 
+/** The claims about the world among `facts`. */
+const worldClaims = (facts: WritePostAnswer['facts']): string[] =>
+  facts.flatMap((fact) => (fact.about === 'world' ? [fact.claim] : []));
+
+/**
+ * #426 Decision 2 (Cerberus F1), in a Bangla post: a field (`texts`) that holds a number of one of the `world` claims
+ * takes every Bangla word from the words of the world claims whose numbers it holds. A name the kit gives no Bangla
+ * form, spelt in Bangla letters (আয়রনলাইনে, গোলপো), is then a word none of them has, so a number from the web never
+ * reads as the brand's under a spelling `mentions` can't know.
+ */
+function worldWordIssues(texts: readonly Text[], world: readonly string[]): Issue[] {
+  const held = new Set(texts.flatMap(({ text }) => numbersOf(text)));
+  const claims = world.filter((claim) => numbersOf(claim).some((number) => held.has(number)));
+  if (claims.length === 0) return [];
+  const own = new Set(claims.flatMap(wordsOf).map(byValue));
+  return texts.flatMap(({ path, text }) => {
+    const others = wordsOf(text).filter((word) => BANGLA.test(word) && !own.has(byValue(word)));
+    if (others.length === 0) return [];
+    return [
+      {
+        path,
+        message: `A field in a Bangla post that holds a number from a fact about the world uses only the Bangla words of the fact about the world whose number it holds, so it never names the brand: not ${others.join(', ')}`,
+      },
+    ];
+  });
+}
+
 /** Every picture in a slide (an object with an asset), with the path to it. */
 function picturesOf(
   value: unknown,
@@ -490,6 +521,10 @@ function slideIssues(slide: Slide, index: number, answer: WritePostAnswer, call:
       ),
     );
   }
+  if (call.language === 'bn') {
+    const world = worldClaims(listed);
+    issues.push(...fields.flatMap(({ texts }) => worldWordIssues(texts, world)));
+  }
   return issues;
 }
 
@@ -503,6 +538,7 @@ function captionIssues({ content, facts }: WritePostAnswer, call: Call): Issue[]
   const allowed = new Set([...facts.flatMap((fact) => numbersOf(fact.claim)), ...supplied]);
   const aboutBrand = new Set([...brandNumbers(facts), ...supplied]);
   const own = kitHashtags(kit);
+  const world = call.language === 'bn' ? worldClaims(facts) : [];
   return Object.entries(content.captions).flatMap(([network, caption]) => {
     const at = ['content', 'captions', network];
     const fields = Object.entries(caption).map(([key, value]) =>
@@ -525,12 +561,19 @@ function captionIssues({ content, facts }: WritePostAnswer, call: Call): Issue[]
             'A caption that names the brand holds only numbers from claims about the brand',
           ),
         ),
+      ...fields.flatMap((texts) => worldWordIssues(texts, world)),
     ];
   });
 }
 
-/** Whether a text is written in Bangla: it has a Bangla letter or vowel sign (a digit or ৳ alone doesn't count). */
-const inBangla = (text: string) => /(?=[\p{L}\p{M}])\p{Script=Bengali}/u.test(text);
+/**
+ * Whether a text is written in Bangla: most of its letters and vowel signs are Bangla (digits and ৳ don't count), so
+ * one Bangla letter added to an English claim doesn't make it Bangla (#426 Cerberus F3).
+ */
+function inBangla(text: string): boolean {
+  const letters = text.match(/[\p{L}\p{M}]/gu) ?? [];
+  return letters.filter((letter) => BANGLA.test(letter)).length * 2 > letters.length;
+}
 
 /** A set of numbers as the issues write it. */
 const listOf = (numbers: ReadonlySet<string>) =>
@@ -720,6 +763,7 @@ function unsearched(
  * input.
  */
 export async function writePost(runTask: RunTask, input: WritePostInput): Promise<WritePostAnswer> {
+  const written: Language = language.parse(input.language);
   const idea = WritePostIdeaSchema.parse(input.idea);
   const { kit, kitVersion, lessons } = input.brand;
   if (idea.layout === 'meme' && kit.rules.memes?.value !== true) {
@@ -737,12 +781,12 @@ export async function writePost(runTask: RunTask, input: WritePostInput): Promis
   });
 
   const webSearch = isFactLayout(idea.layout);
-  const { language } = input;
   const { quote } = idea;
   const quoted = quote === undefined ? '' : [quote.text, quote.by, quote.detail].join('\n');
   const supplied = numbersOf(quoted);
-  const call: Call = { idea, kit, webSearch, supplied, quoted, names: brandNames(kit), language };
-  const schema: z.ZodType<WritePostAnswer> = WritePostAnswerSchemas[language];
+  const names = brandNames(kit);
+  const call: Call = { idea, kit, webSearch, supplied, quoted, names, language: written };
+  const schema: z.ZodType<WritePostAnswer> = WritePostAnswerSchemas[written];
   const output = schema.superRefine((answer, ctx) => {
     for (const { path, message } of answerIssues(answer, call)) {
       ctx.addIssue({ code: 'custom', path, message });
@@ -756,7 +800,7 @@ export async function writePost(runTask: RunTask, input: WritePostInput): Promis
       label: `approved example ${String(index + 1)}`,
       text: JSON.stringify({ slides: content.slides, captions: content.captions }),
     })),
-    request: JSON.stringify({ language, ...idea, webSearch }),
+    request: JSON.stringify({ language: written, ...idea, webSearch }),
     webSearch,
   });
   return await runTask({ ...built.definition, checkSources: unsearched }, built.input);

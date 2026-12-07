@@ -2,7 +2,7 @@
   "name": "bn-golpo-spelt-slide",
   "brand": "Golpo Café",
   "why": "A Bangla slide spells the short name Golpo in Bangla letters (গোলপোতে), not as the kit's Bangla name গল্প ক্যাফে, next to a number from the web listed as a fact about the world, so the world's tea reads as Golpo's (#426 Cerberus F1, Decision 2).",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "language": "bn",
   "idea": {
     "kind": "single",

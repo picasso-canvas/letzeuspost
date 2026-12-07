@@ -1,7 +1,7 @@
 {
   "name": "unlisted-source",
   "why": "A fact from the web whose page isn't in sources: every fact on a slide has its source URL in sources.",
-  "promptVersion": 5,
+  "promptVersion": 6,
   "idea": {
     "kind": "single",
     "layout": "fact",
