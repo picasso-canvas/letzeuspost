@@ -9,9 +9,11 @@ import { loadEnv } from '@lzp/config';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkStatusMove } from '../../core/src/post-status/index.ts';
 import { createDb, type Db, type Tx } from './db.ts';
 import { migrate } from './migrate.ts';
-import { batch, idea, post, postVersion, render } from './schema.ts';
+import { movePostStatus } from './post-status.ts';
+import { batch, brand, idea, post, postVersion, render } from './schema.ts';
 
 const { DATABASE_OWNER_URL: ownerUrl } = loadEnv('migrate');
 const { DATABASE_URL: appUrl } = loadEnv('worker');
@@ -102,7 +104,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.close();
-  await owner.query('delete from workspace where id = any($1)', [[ws.a.id, ws.b.id]]);
+  // A and B, and the workspaces the deletion cases below make (if one stopped before removing its own).
+  await owner.query('delete from workspace where slug like $1', [`content-%-${run}`]);
   await owner.query('delete from "user" where email like $1', [`content-%-${run}@tenancy.invalid`]);
   await owner.end();
 });
@@ -412,5 +415,148 @@ describe('the keys between the content tables', () => {
         Object.keys(change).join(),
       ).toBe(INSUFFICIENT_PRIVILEGE);
     }
+  });
+});
+
+describe('deleting a brand or a workspace', () => {
+  /** A workspace of its own, with an editor, a brand and its kit, a batch, an idea, and a post made from the idea
+   * that has a version, has moved once (its audit event) and a render beside it. */
+  async function workspaceWithContent(label: string) {
+    const id = await one('insert into workspace (name, slug) values ($1, $2) returning id', [
+      `Content ${label} ${run}`,
+      `content-${label}-${run}`,
+    ]);
+    const editor = await one('insert into "user" (name, email) values ($1, $2) returning id', [
+      `Nadia ${label}`,
+      `content-${label}-${run}@tenancy.invalid`,
+    ]);
+    await owner.query(
+      "insert into member (workspace_id, user_id, role) values ($1, $2, 'editor')",
+      [id, editor],
+    );
+    const brandId = await brandWithKit(id, `Golpo Café ${label}`);
+    const ctxOf = { workspaceId: id };
+    const made = await db.forWorkspace(ctxOf).transaction(async (tx) => {
+      const [madeBatch] = await tx
+        .insert(batch)
+        .values({ workspaceId: id, brandId, job: 'calendar', ownerId: editor })
+        .returning({ id: batch.id });
+      const batchId = String(madeBatch?.id);
+      const [madeIdea] = await tx
+        .insert(idea)
+        .values({
+          workspaceId: id,
+          batchId,
+          date: new Date('2027-04-14T09:00:00+06:00'),
+          kind: 'festival',
+          layout: 'headline',
+          hook: 'Pohela Boishakh at Golpo Café',
+          networks: ['facebook'],
+          languages: ['bn'],
+        })
+        .returning({ id: idea.id });
+      const [madePost] = await tx
+        .insert(post)
+        .values({
+          workspaceId: id,
+          batchId,
+          brandId,
+          ideaId: String(madeIdea?.id),
+          language: 'bn',
+          networks: ['facebook'],
+          date: new Date('2027-04-14T09:00:00+06:00'),
+          kitVersion: 1,
+        })
+        .returning({ id: post.id });
+      const postId = String(madePost?.id);
+      await tx.insert(postVersion).values({
+        workspaceId: id,
+        postId,
+        version: 1,
+        content: { version: 2, slides: [{ headline: 'শুভ নববর্ষ' }] },
+        authorKind: 'member',
+        authorId: editor,
+      });
+      await tx.insert(render).values({
+        workspaceId: id,
+        contentHash: HASH,
+        size: '1080x1350',
+        format: 'png',
+        storageKey: `ws/${id}/renders/${HASH}.png`,
+        rendererVersion: '1.0.0',
+        lookVersion: 'warm-1',
+      });
+      return { batchId, postId };
+    });
+    await movePostStatus(
+      db,
+      ctxOf,
+      {
+        postId: made.postId,
+        to: 'failed',
+        reason: 'the render timed out',
+        actor: { kind: 'system' },
+      },
+      checkStatusMove,
+    );
+    return { id, brandId, ...made };
+  }
+
+  async function countWhere(table: string, column: string, value: string): Promise<number> {
+    const { rows } = await owner.query<{ count: string }>(
+      `select count(*) from ${table} where ${column} = $1`,
+      [value],
+    );
+    return Number(rows[0]?.count);
+  }
+
+  it('removes a brand with its batches, ideas, posts and versions; its posts’ audit events stay', async () => {
+    const c = await workspaceWithContent('c');
+    expect(await countWhere('audit_event', 'post_id', c.postId)).toBe(1);
+    // As the app removes a brand: lzp_app, in the workspace's unit of work.
+    await db
+      .forWorkspace({ workspaceId: c.id })
+      .transaction((tx) => tx.delete(brand).where(eq(brand.id, c.brandId)));
+    for (const table of ['batch', 'post', 'brand_kit_version']) {
+      expect(await countWhere(table, 'brand_id', c.brandId), table).toBe(0);
+    }
+    expect(await countWhere('idea', 'batch_id', c.batchId)).toBe(0);
+    expect(await countWhere('post_version', 'post_id', c.postId)).toBe(0);
+    const { rows } = await owner.query<{ post_id: string | null }>(
+      "select post_id from audit_event where workspace_id = $1 and action = 'post.status'",
+      [c.id],
+    );
+    expect(rows).toEqual([{ post_id: null }]);
+  });
+
+  it('removes a workspace with every content row in it', async () => {
+    const d = await workspaceWithContent('d');
+    // As the owner role removes one (an account deletion, and every suite's clean-up).
+    await owner.query('delete from workspace where id = $1', [d.id]);
+    for (const table of [
+      'member',
+      'brand',
+      'brand_kit_version',
+      'batch',
+      'idea',
+      'post',
+      'post_version',
+      'render',
+      'audit_event',
+    ]) {
+      expect(await countWhere(table, 'workspace_id', d.id), table).toBe(0);
+    }
+  });
+
+  it('still refuses to remove, on its own, a kit version a post was made with', async () => {
+    await newPost('a');
+    expect(
+      await refusal(
+        owner.query('delete from brand_kit_version where brand_id = $1 and version = 1', [
+          ws.a.brandId,
+        ]),
+      ),
+    ).toBe(FOREIGN_KEY_VIOLATION);
+    expect(await countWhere('brand_kit_version', 'brand_id', ws.a.brandId)).toBe(1);
   });
 });

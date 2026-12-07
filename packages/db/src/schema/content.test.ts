@@ -232,6 +232,12 @@ describe('the content tables', () => {
         onDelete: 'set null',
       },
     });
+    // A post's kit version is checked when its transaction commits: deleting a brand or a workspace removes its kit
+    // versions and its posts by two cascades, in an order Postgres doesn't promise, and the check must come after
+    // both. Deleting a kit version a post uses is still refused, at commit. Drizzle can't declare it.
+    expect(text).toMatch(
+      /"post_kit_version_fk"[^\n]*ON DELETE no action ON UPDATE no action DEFERRABLE INITIALLY DEFERRED,\n/,
+    );
     // A column list on SET NULL keeps the row in its workspace (Postgres 15+); Drizzle can't declare it.
     for (const [name, column] of [
       ['batch_owner_fk', 'owner_id'],
