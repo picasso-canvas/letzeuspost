@@ -3,9 +3,7 @@
   "why": "A Bangla cover's title is too long for the square size: fitFix shortens it in Bangla, with the same words where it can, never an English one.",
   "promptVersion": 1,
   "language": "bn",
-  "networks": [
-    "instagram"
-  ],
+  "networks": ["instagram"],
   "content": {
     "slides": [
       {
@@ -18,9 +16,7 @@
     "captions": {
       "instagram": {
         "text": "শীতের পিঠা সপ্তাহ শুরু!",
-        "hashtags": [
-          "#golpocafe"
-        ]
+        "hashtags": ["#golpocafe"]
       }
     },
     "sources": [],

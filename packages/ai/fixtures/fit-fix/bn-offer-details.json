@@ -3,9 +3,7 @@
   "why": "A Bangla offer states its hours in Bangla digits, and fails on two sizes: fitFix shortens the words for the stricter size (the story) and keeps every number, in Bangla digits.",
   "promptVersion": 1,
   "language": "bn",
-  "networks": [
-    "instagram"
-  ],
+  "networks": ["instagram"],
   "content": {
     "slides": [
       {
@@ -20,15 +18,11 @@
     "captions": {
       "instagram": {
         "text": "আজই আসুন গল্প ক্যাফেতে।",
-        "hashtags": [
-          "#golpocafe"
-        ]
+        "hashtags": ["#golpocafe"]
       }
     },
     "sources": [],
-    "imageRequests": [
-      null
-    ]
+    "imageRequests": [null]
   },
   "reports": [
     {

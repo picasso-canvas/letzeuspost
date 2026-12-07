@@ -3,9 +3,7 @@
   "why": "The agency's supplied quote is too long: fitFix may only trim it (its words in their order, some left out), never reword it.",
   "promptVersion": 1,
   "language": "en",
-  "networks": [
-    "instagram"
-  ],
+  "networks": ["instagram"],
   "content": {
     "slides": [
       {
@@ -19,15 +17,11 @@
     "captions": {
       "instagram": {
         "text": "A word from a regular.",
-        "hashtags": [
-          "#golpocafe"
-        ]
+        "hashtags": ["#golpocafe"]
       }
     },
     "sources": [],
-    "imageRequests": [
-      null
-    ]
+    "imageRequests": [null]
   },
   "reports": [
     {

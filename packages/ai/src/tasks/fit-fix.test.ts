@@ -96,9 +96,12 @@ function runnerFor(outputs: readonly unknown[]) {
 }
 
 /** Runs fitFix on the mock answering `outputs`: the post or the error, and the mock. */
-async function run(input: FitFixInput, outputs: readonly unknown[]) {
+async function run(
+  input: FitFixInput,
+  outputs: readonly unknown[],
+): Promise<{ value?: PostContent; error?: unknown; mock: ReturnType<typeof runnerFor>['mock'] }> {
   const { mock, runTask } = runnerFor(outputs);
-  const outcome = await fitFix(runTask, input).then(
+  const outcome: { value?: PostContent; error?: unknown } = await fitFix(runTask, input).then(
     (value) => ({ value }),
     (error: unknown) => ({ error }),
   );
@@ -111,9 +114,14 @@ const causeOf = (error: unknown): string =>
 
 /** A post with the field at `path` (`slides[0].title`) set to `value`, the rest as it was. */
 function with_(content: PostContent, path: string, value: unknown): PostContent {
-  const [, index, key] = found(/^slides\[(\d+)\]\.([A-Za-z]+)$/.exec(path), `a field path: ${path}`);
+  const [, index, key] = found(
+    /^slides\[(\d+)\]\.([A-Za-z]+)$/.exec(path) ?? undefined,
+    `a field path: ${path}`,
+  );
   const copy = structuredClone(content);
-  Object.assign(found(copy.slides[Number(index)], `slide of ${path}`), { [found(key, 'a key')]: value });
+  Object.assign(found(copy.slides[Number(index)], `slide of ${path}`), {
+    [found(key, 'a key')]: value,
+  });
   return copy;
 }
 
@@ -161,8 +169,8 @@ describe('fitFix: shorter words for the fields a fit report names', () => {
     const { mock } = await run(inputOf(fixture), [fixture.recorded]);
     const [call] = mock.calls;
     expect(fixture.reports).toHaveLength(2);
-    expect(call?.data).toContain('"targetGraphemes":30');
-    expect(call?.data).not.toContain('"targetGraphemes":32');
+    expect(call?.data).toContain('&quot;targetGraphemes&quot;:30');
+    expect(call?.data).not.toContain('&quot;targetGraphemes&quot;:32');
   });
 
   it("gives the model the slide and the report as data, and the instructions don't hold either", async () => {
@@ -172,7 +180,7 @@ describe('fitFix: shorter words for the fields a fit report names', () => {
     expect(call?.data).toContain('label="slide 1"');
     expect(call?.data).toContain('anything else on earth');
     expect(call?.data).toContain('slides[0].title');
-    expect(call?.data).toContain('"language":"en"');
+    expect(call?.data).toContain('&quot;language&quot;:&quot;en&quot;');
     expect(call?.instructions).not.toContain('anything else on earth');
     expect(call?.promptVersion).toBe(fitFixPrompt.version);
   });

@@ -8,10 +8,7 @@
     "fields": [
       {
         "field": "slides[0].items",
-        "value": [
-          "Fresh bhapa pitha",
-          "Coconut patishapta"
-        ]
+        "value": ["Fresh bhapa pitha", "Coconut patishapta"]
       }
     ]
   }

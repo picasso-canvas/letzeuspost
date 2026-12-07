@@ -3,9 +3,7 @@
   "why": "A list's items are one block to the page and an array of texts in the post: fitFix answers with as many texts as the list has, their total under the target.",
   "promptVersion": 1,
   "language": "en",
-  "networks": [
-    "instagram"
-  ],
+  "networks": ["instagram"],
   "content": {
     "slides": [
       {
@@ -22,15 +20,11 @@
     "captions": {
       "instagram": {
         "text": "Three winter treats, made fresh.",
-        "hashtags": [
-          "#golpocafe"
-        ]
+        "hashtags": ["#golpocafe"]
       }
     },
     "sources": [],
-    "imageRequests": [
-      null
-    ]
+    "imageRequests": [null]
   },
   "reports": [
     {
@@ -53,11 +47,7 @@
     "fields": [
       {
         "field": "slides[0].items",
-        "value": [
-          "Fresh bhapa pitha",
-          "Coconut patishapta",
-          "Khejur gur"
-        ]
+        "value": ["Fresh bhapa pitha", "Coconut patishapta", "Khejur gur"]
       }
     ]
   }
