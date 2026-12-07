@@ -1,7 +1,7 @@
 {
   "name": "beforeafter",
   "why": "Two panels of the same real subject: both pictures are left for pickImages.",
-  "promptVersion": 6,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "beforeafter",

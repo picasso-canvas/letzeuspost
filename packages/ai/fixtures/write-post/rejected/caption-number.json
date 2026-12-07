@@ -1,7 +1,7 @@
 {
   "name": "caption-number",
   "why": "The slides are fine, but a caption states a number about the client (12 branches) that no listed fact holds (Cerberus F2, Argus F2, Decision 2).",
-  "promptVersion": 6,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "cover",

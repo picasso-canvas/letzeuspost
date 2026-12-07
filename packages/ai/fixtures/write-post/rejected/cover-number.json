@@ -1,7 +1,7 @@
 {
   "name": "cover-number",
   "why": "A cover slide states a number about the client (500 plates a day) that no listed fact holds (Cerberus F2, Argus F2, Decision 2).",
-  "promptVersion": 6,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "cover",

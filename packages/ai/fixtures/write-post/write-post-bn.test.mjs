@@ -1,6 +1,7 @@
 // writePost in Bangla, and linked EN + BN posts (#426, §09 Native Bangla, How a batch runs step 3; §07 one language
 // per post). They run on the mock provider with the recordings in linked/: for each of the 3 sample brands (the seed's
-// kits, §17 Test data), one idea written in English and in Bangla. A Bangla post is written natively, never
+// kits, §17 Test data, each with a Bangla name: sample-kits.mjs), one idea written in English and in Bangla. A Bangla
+// post needs the brand's Bangla name (Zeus decided 2026-12-07). A Bangla post is written natively, never
 // translated: there is no translate task, neither call of a pair sees the other's answer, and no Bangla recording has
 // the shape a translation of its English twin would have.
 //
@@ -13,19 +14,19 @@ import { sampleBrands } from '../../../db/src/seed/sample-brands.ts';
 import { mockProvider } from '../../src/mock-provider.ts';
 import { AiOutputError, createRunner } from '../../src/runner.ts';
 import { scope } from '../../src/tasks/test-runner.ts';
-import { writeLinkedPair, writePost, writePostPrompt } from '../../src/tasks/write-post.ts';
+import {
+  NoBanglaNameError,
+  writeLinkedPair,
+  writePost,
+  writePostPrompt,
+} from '../../src/tasks/write-post.ts';
+import { sampleKit as kitOf, seedKit } from './sample-kits.mjs';
 
 const LINKED = new URL('linked/', import.meta.url);
 const linked = readdirSync(LINKED)
   .filter((file) => file.endsWith('.json'))
   .toSorted()
   .map((file) => JSON.parse(readFileSync(new URL(file, LINKED), 'utf8')));
-
-const kitOf = (brand) => {
-  const sample = sampleBrands().find(({ nameEn }) => nameEn === brand);
-  if (sample === undefined) throw new Error(`no sample brand ${brand}`);
-  return sample.kit;
-};
 
 const usage = { inputTokens: 1_000, outputTokens: 500, cachedTokens: 0, cacheWriteTokens: 0 };
 
@@ -170,6 +171,42 @@ describe('writePost: one Bangla post, written natively', () => {
     }
   });
 
+  it('refuses a Bangla post for a kit with no Bangla name, before any call, and still writes it in English (Zeus, 2026-12-07)', async () => {
+    const ironline = linked.find((fixture) => fixture.name === 'ironline-studio');
+    const unnamed = kitOf('Golpo Café');
+    delete unnamed.identity.nameBn;
+    const unfilled = kitOf('Golpo Café');
+    unfilled.identity.nameBn = { ...unfilled.identity.nameBn, confidence: 'needs-you' };
+    for (const [fixture, kit] of [
+      [ironline, seedKit('Ironline Studio')],
+      [golpo, unnamed],
+      [golpo, unfilled],
+    ]) {
+      const { error, mock } = await run(fixture, 'bn', [fixture.bn], { kit });
+      expect(error, fixture.name).toBeInstanceOf(NoBanglaNameError);
+      expect(error.message).toBe("writePost: add the brand's Bangla name to write Bangla posts");
+      expect(mock.calls).toHaveLength(0);
+    }
+    const { value, error } = await run(ironline, 'en', [ironline.en], {
+      kit: seedKit('Ironline Studio'),
+    });
+    expect(error).toBeUndefined();
+    expect(value).toEqual(ironline.en);
+  });
+
+  it('refuses a linked pair for a kit with no Bangla name, before either call', async () => {
+    const ironline = linked.find((fixture) => fixture.name === 'ironline-studio');
+    const { mock, runTask } = runnerFor([ironline.en, ironline.bn]);
+    const result = writeLinkedPair(runTask, {
+      scope,
+      brand: brandOf(ironline, seedKit('Ironline Studio')),
+      examples: { en: [], bn: [] },
+      idea: ironline.idea,
+    });
+    await expect(result).rejects.toBeInstanceOf(NoBanglaNameError);
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it('asks for the post in the request’s language, under the same instructions for both', async () => {
     const en = await run(golpo, 'en', [golpo.en]);
     const bn = await run(golpo, 'bn', [golpo.bn]);
@@ -184,6 +221,7 @@ describe('writePost: one Bangla post, written natively', () => {
     expect(text).toMatch(/form of address the brand block sets[^\n]*আপনি or তুমি/u);
     expect(text).toContain('Bangla digits (০–৯)');
     expect(text).toMatch(/own spelling[^\n]*`nameBn`/u);
+    expect(text).not.toMatch(/when the brand block has one/u);
     expect(text).toMatch(/common Bangla word[^\n]*unless the brand's own examples/u);
     expect(text).toMatch(/never a translation/u);
   });

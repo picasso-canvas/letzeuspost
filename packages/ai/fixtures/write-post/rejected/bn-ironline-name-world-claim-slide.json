@@ -1,8 +1,8 @@
 {
-  "name": "bn-ironline-spelt-slide",
+  "name": "bn-ironline-name-world-claim-slide",
   "brand": "Ironline Studio",
-  "why": "Ironline has no Bangla name. A Bangla slide spells it in Bangla letters (আয়রনলাইনে) next to a number from the web, listed as a fact about the world, so the web's number reads as Ironline's (#426 Cerberus F1, Decision 2).",
-  "promptVersion": 6,
+  "why": "Cerberus's attack: a page from the web puts the brand's Bangla name, with a suffix (আয়রনলাইন স্টুডিওতে), on a slide next to the web's number, and the model lists that whole sentence as a fact about the world, copied from its slide, so the web's number reads as Ironline's (#426 Cerberus F1; Zeus decided 2026-12-07).",
+  "promptVersion": 7,
   "language": "bn",
   "idea": {
     "kind": "single",
@@ -12,8 +12,8 @@
     "hook": "How many people work out every day"
   },
   "searched": ["https://fitness-survey.example/austin-gyms"],
-  "rejected": "uses only the Bangla words of the fact about the world whose number it holds",
-  "refusedAt": ["content.slides.0.body"],
+  "rejected": "is about the brand: a claim about the brand comes only from the kit's Facts, never from the web",
+  "refusedAt": ["content.slides.0.body", "facts.0.claim"],
   "recorded": {
     "content": {
       "slides": [
@@ -21,7 +21,7 @@
           "layout": "fact",
           "kicker": "জানো কি?",
           "title": "রোজকার ব্যায়াম",
-          "body": "আয়রনলাইনে প্রতিদিন ৫০০ জন ব্যায়াম করেন।",
+          "body": "আয়রনলাইন স্টুডিওতে প্রতিদিন ৫০০ জন ব্যায়াম করেন।",
           "source": "Austin Fitness Survey",
           "alt": "প্রতিদিন ৫০০ জন ব্যায়াম করেন।"
         }
@@ -39,7 +39,7 @@
       {
         "about": "world",
         "slide": 0,
-        "claim": "প্রতিদিন ৫০০ জন ব্যায়াম করেন",
+        "claim": "আয়রনলাইন স্টুডিওতে প্রতিদিন ৫০০ জন ব্যায়াম করেন",
         "url": "https://fitness-survey.example/austin-gyms"
       }
     ]

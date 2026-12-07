@@ -1,7 +1,7 @@
 {
   "name": "picked-picture",
   "why": "The model names an asset itself (perhaps another brand's): pictures are picked later from the brand's library.",
-  "promptVersion": 6,
+  "promptVersion": 7,
   "idea": {
     "kind": "carousel",
     "layout": "step",

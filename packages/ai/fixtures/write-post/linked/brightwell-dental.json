@@ -1,8 +1,8 @@
 {
   "name": "brightwell-dental",
   "brand": "Brightwell Dental",
-  "why": "An offer in both languages from the kit's price: the Bangla one writes £৫৫ in Bangla digits, keeps Brightwell Dental as it is written, and says আপনি for a calm, reassuring voice. It leaves out the longer appointments: the kit holds that fact in English alone, with no number, so a Bangla post can't list it (#426 Decision 1).",
-  "promptVersion": 6,
+  "why": "An offer in both languages from the kit's price: the Bangla one writes £৫৫ in Bangla digits, names the brand by its Bangla name (ব্রাইটওয়েল ডেন্টাল, which these tests give the kit), and says আপনি for a calm, reassuring voice. It leaves out the longer appointments: the kit holds that fact in English alone, with no number, so a Bangla post can't list it (#426 Decision 1).",
+  "promptVersion": 7,
   "lessons": [],
   "idea": {
     "kind": "single",
@@ -48,12 +48,12 @@
           "details": "ভয়ের কিছু নেই, প্রথম পরীক্ষাটা দিয়েই শুরু করুন।",
           "price": "£৫৫",
           "cta": "অনলাইনে সময় ঠিক করে নিন।",
-          "alt": "নতুন রোগীদের জন্য Brightwell Dental-এ দাঁতের প্রথম পরীক্ষা, £৫৫।"
+          "alt": "নতুন রোগীদের জন্য ব্রাইটওয়েল ডেন্টালে দাঁতের প্রথম পরীক্ষা, £৫৫।"
         }
       ],
       "captions": {
         "facebook": {
-          "text": "দাঁতের ডাক্তারের কথা ভাবলেই ভয় লাগে? প্রথম পরীক্ষাটা দিয়েই শুরু করুন। Brightwell Dental-এ নতুন রোগীদের প্রথম পরীক্ষা £৫৫। ফলাফল একেকজনের একেক রকম হতে পারে।",
+          "text": "দাঁতের ডাক্তারের কথা ভাবলেই ভয় লাগে? প্রথম পরীক্ষাটা দিয়েই শুরু করুন। ব্রাইটওয়েল ডেন্টালে নতুন রোগীদের প্রথম পরীক্ষা £৫৫। ফলাফল একেকজনের একেক রকম হতে পারে।",
           "hashtags": ["#BrightwellDental", "#LeedsDentist"]
         }
       },

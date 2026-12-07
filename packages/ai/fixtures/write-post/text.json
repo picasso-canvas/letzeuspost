@@ -1,7 +1,7 @@
 {
   "name": "text",
   "why": "A type-only slide with one claim about the brand from its Facts.",
-  "promptVersion": 6,
+  "promptVersion": 7,
   "idea": {
     "kind": "single",
     "layout": "text",

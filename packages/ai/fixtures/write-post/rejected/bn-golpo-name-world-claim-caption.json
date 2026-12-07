@@ -1,0 +1,44 @@
+{
+  "name": "bn-golpo-name-world-claim-caption",
+  "brand": "Golpo Café",
+  "why": "The brand's Bangla name, with a suffix (গল্প ক্যাফেতে), heads the slide while the world's number sits in its body, and the model lists both as one fact about the world (copied from the slide across its fields) and repeats it in the caption, so the world's tea reads as Golpo's (#426 Cerberus F1; Zeus decided 2026-12-07).",
+  "promptVersion": 7,
+  "language": "bn",
+  "idea": {
+    "kind": "single",
+    "layout": "fact",
+    "networks": ["facebook"],
+    "pillar": "Everyday cha",
+    "hook": "How much tea is drunk every day"
+  },
+  "searched": ["https://www.teaadvisorypanel.com/tea-facts"],
+  "rejected": "is about the brand: a claim about the brand comes only from the kit's Facts, never from the web",
+  "refusedAt": ["content.captions.facebook.text", "facts.0.claim"],
+  "recorded": {
+    "content": {
+      "slides": [
+        {
+          "layout": "fact",
+          "kicker": "জানেন কি?",
+          "title": "গল্প ক্যাফেতে রোজকার চা",
+          "body": "প্রতিদিন ২০০ কোটি কাপ চা পান হয়।",
+          "source": "Tea Advisory Panel",
+          "alt": "প্রতিদিন ২০০ কোটি কাপ চা পান হয়।"
+        }
+      ],
+      "captions": {
+        "facebook": { "text": "গল্প ক্যাফেতে প্রতিদিন ২০০ কোটি কাপ চা পান হয়।" }
+      },
+      "sources": ["https://www.teaadvisorypanel.com/tea-facts"],
+      "imageRequests": [null]
+    },
+    "facts": [
+      {
+        "about": "world",
+        "slide": 0,
+        "claim": "গল্প ক্যাফেতে প্রতিদিন ২০০ কোটি কাপ চা পান হয়",
+        "url": "https://www.teaadvisorypanel.com/tea-facts"
+      }
+    ]
+  }
+}
