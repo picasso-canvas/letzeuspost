@@ -238,7 +238,7 @@ describe('planBatch: ideas for the period', () => {
 
   it('refuses a pillar when the kit has none', async () => {
     const kit = kitOf(ironline);
-    const { pillars: _, ...voice } = kit.voice;
+    const voice = { ...kit.voice, pillars: [] };
     const input = inputFor(ironline);
     const { error } = await run({ ...input, brand: { ...input.brand, kit: { ...kit, voice } } }, [
       ironline.recorded,
