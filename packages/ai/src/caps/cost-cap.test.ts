@@ -83,9 +83,7 @@ function setUp(options: {
     globalSpend: ({ workspaceId }) => {
       reads.global.push(workspaceId);
       const today = clock.now.toISOString().slice(0, 10);
-      return Promise.resolve(
-        sum(log.filter((row) => row.at.toISOString().slice(0, 10) === today)),
-      );
+      return Promise.resolve(sum(log.filter((row) => row.at.toISOString().slice(0, 10) === today)));
     },
     recordCapHit: ({ workspaceId }, hit) => {
       hits.push({ workspaceId, hit });
