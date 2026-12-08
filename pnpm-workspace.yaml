@@ -43,5 +43,5 @@ allowBuilds:
 # scripts/accepted-advisories.test.ts ties each id here to: it fails once that entry's `ignoreUntil` passes.
 audit:
   ignore:
-    # GHSA-fc5q-39xc-vjpf (high, picomatch ReDoS, no patched version), dev tooling only. Zeus, 2026-11-17 (#259), until 2026-12-08.
+    # GHSA-fc5q-39xc-vjpf (high, picomatch ReDoS, no patched version), dev tooling only. Zeus, 2026-11-17 (#259), renewed 2026-12-08, until 2027-01-05.
     - GHSA-fc5q-39xc-vjpf
