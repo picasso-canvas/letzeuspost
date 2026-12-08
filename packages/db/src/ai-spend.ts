@@ -51,3 +51,10 @@ export async function workspaceAiSpend(
     return { ...space, spentMicroUsd };
   });
 }
+
+/** Every workspace's AI spend today (UTC), stub until its tests are committed. */
+export function globalAiSpendToday(db: Db, ctx: WorkspaceCtx): Promise<number> {
+  void db;
+  void ctx;
+  return Promise.reject(new Error('not yet'));
+}

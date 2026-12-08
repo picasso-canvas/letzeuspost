@@ -1,18 +1,19 @@
 // The cost caps' reads and writes against real Postgres (#431, §22 Controls 8 and 9): `workspaceAiSpend` adds up a
 // workspace's own `ai_usage` since a time, with its plan and the ceiling Zeus raised it to; only the owner role sets
 // that ceiling, to more than 0 (0016's trigger), and the app role still changes the workspace's other columns; and
-// `recordCapHit` writes one `cap-hit` event per cap and period. Runs in `pnpm check:services` and CI's `services` job;
-// every row is this run's and goes with its workspace.
+// `recordCapHit` writes one `cap-hit` event per cap and period; and `ai_spend_today()` (0017) gives the app role
+// today's total across every workspace as one number, and nothing else. Runs in `pnpm check:services` and CI's
+// `services` job; every row is this run's and goes with its workspace.
 import { randomUUID, randomUUIDv7 } from 'node:crypto';
 import { loadEnv } from '@lzp/config';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { workspaceAiSpend } from './ai-spend.ts';
+import { globalAiSpendToday, workspaceAiSpend } from './ai-spend.ts';
 import { createDb, type Db } from './db.ts';
 import { migrate } from './migrate.ts';
 import { recordCapHit } from './policy-event.ts';
-import { workspace } from './schema.ts';
+import { aiUsage, workspace } from './schema.ts';
 
 const { DATABASE_OWNER_URL: ownerUrl } = loadEnv('migrate');
 const { DATABASE_URL: appUrl } = loadEnv('worker');
@@ -115,6 +116,99 @@ describe('workspaceAiSpend', () => {
     expect(await workspaceAiSpend(db, { workspaceId: ids.b }, monthStart)).toMatchObject({
       spentMicroUsd: 10_000_000,
     });
+  });
+});
+
+describe("ai_spend_today() and globalAiSpendToday, the global daily cap's read (0017)", () => {
+  /** Far past any day's real spend: if it were counted, the total would show it. */
+  const YESTERDAY_COST = 1_000_000_000_000_000;
+  const FUNCTION = "'public.ai_spend_today()'::regprocedure";
+
+  it("adds up today's calls (UTC) across every workspace, as one number, and nothing from yesterday", async () => {
+    const today = new Date();
+    const yesterday = new Date(today.getTime() - 86_400_000);
+    await call(ids.a, ids.brandA, 1_000_001, today.toISOString());
+    await call(ids.b, ids.brandB, 2_000_002, today.toISOString());
+    await call(ids.a, ids.brandA, YESTERDAY_COST, yesterday.toISOString());
+
+    // What the app role reads of today's calls in workspace A's scope: A's own, never B's.
+    const aOnly = await db.forWorkspace({ workspaceId: ids.a }).transaction(async (tx) => {
+      const [row] = await tx
+        .select({ total: sql<string>`coalesce(sum(${aiUsage.costMicroUsd}), 0)::text` })
+        .from(aiUsage)
+        .where(sql`${aiUsage.createdAt} >= date_trunc('day', now(), 'UTC')`);
+      return Number(row?.total);
+    });
+    expect(aOnly).toBeGreaterThanOrEqual(1_000_001);
+
+    const total = await globalAiSpendToday(db, { workspaceId: ids.a });
+    expect(Number.isSafeInteger(total)).toBe(true);
+    // B's call is in it, though A's scope can't read it; other runs' calls today may be in it too.
+    expect(total).toBeGreaterThanOrEqual(aOnly + 2_000_002);
+    expect(total).toBeLessThan(YESTERDAY_COST);
+  });
+
+  it("lets the app role call it, while the app role still reads no row of another workspace's ai_usage", async () => {
+    const seen = await db.forWorkspace({ workspaceId: ids.a }).transaction(async (tx) => ({
+      total: await tx.execute<{ total: string }>(sql`select ai_spend_today()::text as total`),
+      bRows: await tx
+        .select({ id: aiUsage.id })
+        .from(aiUsage)
+        .where(eq(aiUsage.workspaceId, ids.b)),
+    }));
+    expect(seen.total.rows).toHaveLength(1);
+    expect(Number(seen.total.rows[0]?.total)).toBeGreaterThanOrEqual(2_000_002);
+    expect(seen.bRows).toEqual([]);
+  });
+
+  it("is the owner role's definer function, with a fixed search path, returning one bigint from no arguments", async () => {
+    const { rows } = await owner.query<{
+      owned: boolean;
+      definer: boolean;
+      config: string[] | null;
+      args: number;
+      returns: string;
+      retset: boolean;
+    }>(
+      `select pg_get_userbyid(proowner) = current_user as owned, prosecdef as definer, proconfig as config,
+              pronargs::int as args, pg_get_function_result(oid) as returns, proretset as retset
+         from pg_proc where oid = ${FUNCTION}`,
+    );
+    expect(rows).toEqual([
+      {
+        owned: true,
+        definer: true,
+        config: ['search_path=pg_catalog'],
+        args: 0,
+        returns: 'bigint',
+        retset: false,
+      },
+    ]);
+  });
+
+  it('refuses every role but the app role and its owner: PUBLIC, lzp_auth and the rest', async () => {
+    const { rows } = await owner.query<{ me: string; acl: string[] }>(
+      `select current_user as me, proacl::text[] as acl from pg_proc where oid = ${FUNCTION}`,
+    );
+    const me = String(rows[0]?.me);
+    // No entry that starts with "=" (PUBLIC): only the owner and lzp_app hold EXECUTE.
+    expect([...(rows[0]?.acl ?? [])].sort()).toEqual([`${me}=X/${me}`, `lzp_app=X/${me}`].sort());
+    const others = await owner.query<{ rolname: string }>(
+      `select rolname from pg_roles
+        where not rolsuper and rolname not in (current_user, 'lzp_app')
+          and has_function_privilege(oid, ${FUNCTION}, 'EXECUTE')`,
+    );
+    expect(others.rows).toEqual([]);
+
+    // lzp_auth, taken the way the auth handle takes it (lzp_app switching to it), is refused the call.
+    const plain = new pg.Client({ connectionString: appUrl });
+    await plain.connect();
+    try {
+      await plain.query('set role lzp_auth');
+      expect(await refusal(plain.query('select ai_spend_today()'))).toBe(INSUFFICIENT_PRIVILEGE);
+    } finally {
+      await plain.end();
+    }
   });
 });
 

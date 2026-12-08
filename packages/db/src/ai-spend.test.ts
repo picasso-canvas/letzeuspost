@@ -2,7 +2,7 @@
 // are no times, a cap hit that is no policy event. Nothing is read or written and no transaction is opened. What they
 // read and write, and what the database refuses, is in ai-spend.int.test.ts (CI's services job).
 import { describe, expect, it } from 'vitest';
-import { workspaceAiSpend } from './ai-spend.ts';
+import { globalAiSpendToday, workspaceAiSpend } from './ai-spend.ts';
 import type { Db } from './db.ts';
 import { recordCapHit, type NewCapHit } from './policy-event.ts';
 
@@ -45,6 +45,22 @@ describe('workspaceAiSpend(db, ctx, since)', () => {
   it('reads in a transaction scoped to the workspace when its arguments are sound', async () => {
     const { db, opened } = countingDb();
     await expect(workspaceAiSpend(db, ctx, monthStart)).rejects.toThrow(/no database/);
+    expect(opened()).toBe(1);
+  });
+});
+
+describe('globalAiSpendToday(db, ctx)', () => {
+  it('refuses a workspace id that is no UUIDv7, without opening a transaction', async () => {
+    const { db, opened } = countingDb();
+    await expect(globalAiSpendToday(db, { workspaceId: 'northwind' })).rejects.toThrow(
+      /workspace id/,
+    );
+    expect(opened()).toBe(0);
+  });
+
+  it('reads in a transaction scoped to the workspace being checked when its id is sound', async () => {
+    const { db, opened } = countingDb();
+    await expect(globalAiSpendToday(db, ctx)).rejects.toThrow(/no database/);
     expect(opened()).toBe(1);
   });
 });

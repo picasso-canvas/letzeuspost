@@ -50,7 +50,7 @@ function setUp(options: {
   const log: Spent[] = [...(options.earlier ?? [])];
   const hits: { workspaceId: string; hit: CapHit }[] = [];
   const warnings: { scope: AiScope; warnings: readonly CapName[] }[] = [];
-  const reads: { workspace: Date[]; global: Date[] } = { workspace: [], global: [] };
+  const reads: { workspace: Date[]; global: string[] } = { workspace: [], global: [] };
   const mock = mockProvider([
     {
       task: 'tagAsset',
@@ -79,9 +79,13 @@ function setUp(options: {
         spentMicroUsd: sum(log.filter((row) => row.workspaceId === workspaceId && row.at >= since)),
       });
     },
-    globalSpend: (since) => {
-      reads.global.push(since);
-      return Promise.resolve(sum(log.filter((row) => row.at >= since)));
+    // Like the database's ai_spend_today(): today's total, the UTC day by its own clock, across every workspace.
+    globalSpend: ({ workspaceId }) => {
+      reads.global.push(workspaceId);
+      const today = clock.now.toISOString().slice(0, 10);
+      return Promise.resolve(
+        sum(log.filter((row) => row.at.toISOString().slice(0, 10) === today)),
+      );
     },
     recordCapHit: ({ workspaceId }, hit) => {
       hits.push({ workspaceId, hit });
@@ -173,10 +177,8 @@ describe('the cost caps, with tiny limits', () => {
       new Date('2026-12-01T00:00:00Z'),
       new Date('2026-12-01T00:00:00Z'),
     ]);
-    expect(reads.global).toEqual([
-      new Date('2026-12-01T00:00:00Z'),
-      new Date('2026-12-31T00:00:00Z'),
-    ]);
+    // The day's total comes from the database's own clock, read in the scope of the workspace being checked.
+    expect(reads.global).toEqual([workspaceA, workspaceA]);
   });
 
   it('warn from 80% of a cap and still let the call run', async () => {
