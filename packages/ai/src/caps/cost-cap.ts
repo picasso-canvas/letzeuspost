@@ -87,6 +87,10 @@ export function createCostCap(deps: CostCapDeps): CostCap {
     const monthStart = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
     const dayStart = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
     const ctx = { workspaceId: scope.workspaceId };
+    // The spends are read here, before the call, and its cost lands in `ai_usage` only after it: calls already running
+    // aren't counted yet, so a cap can be overshot by a few calls, bounded by the AI jobs a workspace runs at once (4,
+    // the `ai` queue's group concurrency) and, for the global cap, by all workspaces' running calls. A small overshoot
+    // is accepted for now (Argus F2 and Cerberus F2 on #431).
     const [workspace, globalSpentMicroUsd] = await Promise.all([
       deps.workspaceSpend(ctx, monthStart),
       deps.globalSpend(ctx),
