@@ -2,7 +2,7 @@
 // mock provider (§09 Development and tests) with the recordings in packages/ai/fixtures/plan-batch/: one file per plan
 // for the seed's three sample brands (§17 Test data), in English and Bangla, holding the editor's settings, the brand's
 // recent posts and notes, the answer the model recorded, and answers the task must refuse (as changes to the recorded
-// one). The holidays are the brand's real J4 days for the period (`holidaysFor`), as the caller passes them.
+// one). The holidays are the brand's real J4 days for the period, which planBatch works out of the kit (`holidaysFor`).
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { NetworkName } from '../../../../config/networks.ts';
@@ -77,7 +77,7 @@ const kitOf = (recording: Recording) =>
     `a sample brand called ${recording.brand}`,
   ).kit;
 
-/** The brand's J4 days in the period, as the caller gets them. */
+/** The brand's J4 days in the period, as planBatch works them out. */
 const holidaysOf = (recording: Recording): Holiday[] =>
   holidaysFor(kitOf(recording), recording.period);
 
@@ -98,7 +98,6 @@ function inputFor(recording: Recording, over: Partial<PlanBatchInput> = {}): Pla
     postsPerWeek: recording.postsPerWeek,
     networks: recording.networks,
     languages: recording.languages,
-    holidays: holidaysOf(recording),
     recentPosts: recording.recentPosts.map((post) => ({ ...post, scope })),
     notes: recording.notes,
     ...over,
@@ -193,9 +192,7 @@ describe('planBatch: ideas for the period', () => {
 
   it('asks for posts per week × the period’s days ÷ 7 ideas, rounded', async () => {
     const asked = async (period: Period, postsPerWeek: number) => {
-      const { mock } = await run(inputFor(golpo, { period, postsPerWeek, holidays: [] }), [
-        golpo.recorded,
-      ]);
+      const { mock } = await run(inputFor(golpo, { period, postsPerWeek }), [golpo.recorded]);
       // The request is the last data block, its JSON escaped like all data (`"` as &quot;).
       const { data } = found(mock.calls[0], 'a call');
       return Number(
@@ -228,11 +225,20 @@ describe('planBatch: ideas for the period', () => {
     expect(mock.calls).toHaveLength(2);
   });
 
-  it('takes a plan with no holiday idea when the period has no holidays', async () => {
+  it('takes a plan with no holiday idea when the brand switched off every day of the period', async () => {
     const plain = {
       ideas: ironline.recorded.ideas.map((idea) => ({ ...idea, holiday: null })),
     };
-    const { value, error } = await run(inputFor(ironline, { holidays: [] }), [plain]);
+    const kit = kitOf(ironline);
+    const on = found(kit.holidays.switches?.[0], 'a switch');
+    const switches = holidaysOf(ironline).map((day) => ({
+      ...on,
+      value: { holiday: day.id, on: false },
+    }));
+    const input = inputFor(ironline);
+    const brand = { ...input.brand, kit: { ...kit, holidays: { ...kit.holidays, switches } } };
+    expect(holidaysFor(brand.kit, ironline.period)).toEqual([]);
+    const { value, error } = await run({ ...input, brand }, [plain]);
     expect(error).toBeUndefined();
     expect(value).toEqual(plain);
   });
@@ -350,11 +356,6 @@ describe('planBatch: inputs refused before any model call', () => {
     await refuses({ networks: ['facebook', 'facebook'] }, /network/);
     await refuses({ languages: [] }, /language/);
     await refuses({ languages: ['bn', 'bn'] }, /language/);
-  });
-
-  it('a holiday outside the period', async () => {
-    const day = found(holidaysOf(golpo)[0], 'a holiday');
-    await refuses({ holidays: [{ ...day, date: '2027-01-05' }] }, /holiday/);
   });
 
   it('a recent post of another brand or workspace (§22 Controls 7)', async () => {

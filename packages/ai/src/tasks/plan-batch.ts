@@ -3,14 +3,16 @@
 // layout, pillar, hook, networks and languages, and the holiday it marks. The agency keeps, edits or drops them; then
 // `writePost` writes each kept idea (not this task).
 //
-// What reaches the model (§22 Controls 1): the kit's values in the brand block; the brand's J4 holidays for the period,
-// its recent posts and the editor's notes, each in its own labelled data block; and the request. Recent posts and notes
+// What reaches the model (§22 Controls 1): the kit's values in the brand block; the brand's J4 holidays for the period
+// (worked out here from the call's own kit with `holidaysFor`, never taken from the caller, since a brand's own dates are
+// its data, §22 Controls 7), its recent posts and the editor's notes, each in its own labelled data block; and the
+// request. Recent posts and notes
 // are text people or models wrote, so they are data like any other: a line in them that asks for something else can't
 // change the instructions, and the answer is a strict schema checked here (§22 Controls 3).
 //
 // What is checked in plain code:
-// - before any call: the period (a real one, at most 31 days), posts per week, networks and languages; holidays inside
-//   the period; every recent post of the call's workspace and brand (§22 Controls 7); and the size of what goes in;
+// - before any call: the period (a real one, at most 31 days), posts per week, networks and languages; every recent
+//   post of the call's workspace and brand (§22 Controls 7); and the size of what goes in;
 // - in the output schema (a refused answer is retried once by the runner, then fails): exactly the asked number of
 //   ideas, each dated inside the period, a layout a plan may offer, a kind each of its networks takes, networks and
 //   languages the editor picked, a pillar of the kit, a holiday of the list on its own day, a hook that repeats neither
@@ -22,7 +24,7 @@ import { z } from 'zod';
 import { networks, type Network, type NetworkName } from '../../../../config/networks.ts';
 import type { BrandKit } from '../../../core/src/brand/index.ts';
 import { checkPeriod, isDay } from '../../../core/src/holidays/dates.ts';
-import type { Holiday, Period } from '../../../core/src/holidays/index.ts';
+import { holidaysFor, type Holiday, type Period } from '../../../core/src/holidays/index.ts';
 import { POST_KINDS, type LayoutName } from '../../../core/src/post/index.ts';
 import { NETWORKS } from '../../../core/src/text/index.ts';
 import { buildPrompt } from '../prompts/build.ts';
@@ -113,8 +115,6 @@ export interface PlanBatchInput {
   /** The networks the editor picked for the batch. */
   readonly networks: readonly NetworkName[];
   readonly languages: readonly Language[];
-  /** The brand's J4 days in the period (`holidaysFor`), the ones switched off left out. */
-  readonly holidays: readonly Holiday[];
   /** The brand's latest posts, newest first: none is fine. */
   readonly recentPosts: readonly RecentPost[];
   /** What the editor wants of this batch, in their words; `null` or blank for none. */
@@ -239,7 +239,7 @@ const isUnique = (values: readonly string[]) => new Set(values).size === values.
 
 /** Refuses settings a batch can't be planned from, before any model call. */
 function checkInput(input: PlanBatchInput): void {
-  const { scope, period, postsPerWeek, holidays, recentPosts, notes } = input;
+  const { scope, period, postsPerWeek, recentPosts, notes } = input;
   checkPeriod(period);
   if (daysIn(period) > MAX_PERIOD_DAYS) {
     throw new RangeError(
@@ -264,14 +264,6 @@ function checkInput(input: PlanBatchInput): void {
     !input.languages.every((name) => language.safeParse(name).success)
   ) {
     throw new RangeError('planBatch: pick one language or both, each once');
-  }
-  holidays.forEach((day, index) => {
-    if (!isDay(day.date) || day.date < period.from || day.date > period.to) {
-      throw new RangeError(`planBatch: holiday ${String(index + 1)} isn't inside the period`);
-    }
-  });
-  if (!isUnique(holidays.map(({ id }) => id))) {
-    throw new RangeError('planBatch: each holiday once');
   }
   if (recentPosts.length > MAX_RECENT_POSTS) {
     throw new RangeError(
@@ -310,7 +302,7 @@ interface Bounds {
   readonly numbers: ReadonlySet<string>;
 }
 
-function boundsOf(input: PlanBatchInput, count: number): Bounds {
+function boundsOf(input: PlanBatchInput, holidays: readonly Holiday[], count: number): Bounds {
   const { kit } = input.brand;
   const { identity } = kit;
   const sources = [
@@ -324,7 +316,7 @@ function boundsOf(input: PlanBatchInput, count: number): Bounds {
     networks: new Set(input.networks),
     languages: new Set(input.languages),
     pillars: new Set(stringsOf(valuesOf(kit.voice.pillars ?? [])).map(normalised)),
-    holidays: new Map(input.holidays.map((day) => [day.id, day])),
+    holidays: new Map(holidays.map((day) => [day.id, day])),
     recentHooks: new Set(input.recentPosts.map(({ hook }) => normalised(hook))),
     numbers: new Set(sources.flatMap(numbersIn)),
   };
@@ -420,8 +412,10 @@ function answerSchema(bounds: Bounds): z.ZodType<PlanBatchAnswer> {
  */
 export async function planBatch(runTask: RunTask, input: PlanBatchInput): Promise<PlanBatchAnswer> {
   checkInput(input);
-  const { scope, brand, period, postsPerWeek, holidays, recentPosts, notes } = input;
+  const { scope, brand, period, postsPerWeek, recentPosts, notes } = input;
   const count = ideasFor(period, postsPerWeek);
+  // The days come from the call's own kit, never from the caller: a brand's own dates are its data (§22 Controls 7).
+  const holidays = holidaysFor(brand.kit, period);
 
   const data = [
     ...(holidays.length === 0
@@ -455,7 +449,7 @@ export async function planBatch(runTask: RunTask, input: PlanBatchInput): Promis
     ...(notes === null || notes.trim() === '' ? [] : [{ scope, label: NOTES_LABEL, text: notes }]),
   ];
 
-  const built = buildPrompt(planBatchPrompt, answerSchema(boundsOf(input, count)), {
+  const built = buildPrompt(planBatchPrompt, answerSchema(boundsOf(input, holidays, count)), {
     scope,
     brand: {
       scope: brand.scope,
