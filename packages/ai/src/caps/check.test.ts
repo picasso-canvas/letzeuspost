@@ -21,15 +21,11 @@ describe("a workspace's monthly ceiling", () => {
     ['agency', 'bdt', 50],
     ['scale', 'bdt', 125],
   ] as const)("is the %s plan's in %s: $%d", (plan, currency, dollars) => {
-    expect(workspaceCeiling({ plan, currency, aiCeilingMicroUsd: null })).toBe(
-      $(dollars),
-    );
+    expect(workspaceCeiling({ plan, currency, aiCeilingMicroUsd: null })).toBe($(dollars));
   });
 
   it("holds a workspace billing hasn't given a plan yet to Starter's, as storage does (Zeus, 2026-11-26)", () => {
-    expect(
-      workspaceCeiling({ plan: null, currency: 'usd', aiCeilingMicroUsd: null }),
-    ).toBe($(20));
+    expect(workspaceCeiling({ plan: null, currency: 'usd', aiCeilingMicroUsd: null })).toBe($(20));
   });
 
   it("holds a workspace with no currency to the lower of its plan's two ceilings, never the higher", () => {
@@ -38,9 +34,7 @@ describe("a workspace's monthly ceiling", () => {
   });
 
   it('is the one Zeus raised it to, when he has', () => {
-    expect(workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: $(120) })).toBe(
-      $(120),
-    );
+    expect(workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: $(120) })).toBe($(120));
   });
 
   it('refuses a plan config/plans.ts has no ceiling for, rather than guess one', () => {
@@ -50,9 +44,9 @@ describe("a workspace's monthly ceiling", () => {
   });
 
   it.each([0, -1, 1.5, Number.NaN])('refuses a raised ceiling of %s micro-dollars', (raised) => {
-    expect(() =>
-      workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: raised }),
-    ).toThrow(/ceiling/);
+    expect(() => workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: raised })).toThrow(
+      /ceiling/,
+    );
   });
 });
 
