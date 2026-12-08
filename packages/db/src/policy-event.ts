@@ -55,3 +55,18 @@ export async function recordPolicyEvent(
     return written;
   });
 }
+
+/** A cost cap that paused a call (#431). Not written yet: the failing tests come first. */
+export interface NewCapHit {
+  readonly rule: string;
+  readonly note: string;
+  readonly since: Date;
+}
+
+export function recordCapHit(
+  db: Db,
+  ctx: WorkspaceCtx,
+  _hit: NewCapHit,
+): Promise<{ recorded: boolean }> {
+  return db.forWorkspace(ctx).transaction(() => Promise.resolve({ recorded: false }));
+}
