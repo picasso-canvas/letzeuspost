@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parsePatternList } from '../lib/paths.ts';
 import { parseConfig } from './collect.ts';
-import { bodyHash, doneWhenBoxes, doneWhenMarks, evaluate, scopedJobRan } from './evaluate.ts';
+import {
+  bodyHash,
+  doneWhenBoxes,
+  doneWhenMarks,
+  evaluate,
+  scopedJobRan,
+  stagingReviewers,
+} from './evaluate.ts';
 import type { Facts, ReviewRecord } from './types.ts';
 
 const SHA = 'a'.repeat(40);
@@ -1082,5 +1090,17 @@ describe("evaluate: Areas are a build task's (#138, Argus F2 on #152)", () => {
       ],
     });
     expect(evaluate(task).items[1]?.detail).toContain("#42's Areas can't be read");
+  });
+});
+
+describe('stagingReviewers on the real risky-areas list', () => {
+  const list = parsePatternList(
+    readFileSync(new URL('../../.github/cerberus-paths.txt', import.meta.url), 'utf8'),
+  );
+
+  it('sends the cost caps and their limits to Cerberus (Cerberus F1 on #510)', () => {
+    expect(stagingReviewers(['config/ai-limits.ts'], list)).toEqual(['cerberus']);
+    expect(stagingReviewers(['packages/ai/src/caps/cost-cap.ts'], list)).toEqual(['cerberus']);
+    expect(stagingReviewers(['packages/ai/src/index.ts'], list)).toEqual([]);
   });
 });
