@@ -4,7 +4,7 @@
 // recent posts and notes, the answer the model recorded, and answers the task must refuse (as changes to the recorded
 // one). The holidays are the brand's real J4 days for the period (`holidaysFor`), as the caller passes them.
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { NetworkName } from '../../../../config/networks.ts';
 import { holidaysFor, type Holiday, type Period } from '../../../core/src/holidays/index.ts';
 import { sampleBrands } from '../../../db/src/seed/sample-brands.ts';
@@ -69,6 +69,7 @@ const recordingOf = (name: string): Recording =>
   );
 const golpo = recordingOf('golpo-cafe');
 const ironline = recordingOf('ironline-studio');
+const brightwell = recordingOf('brightwell-dental');
 
 const kitOf = (recording: Recording) =>
   found(
@@ -283,6 +284,35 @@ describe('planBatch: what reaches the model', () => {
     const call = found(mock.calls[0], 'a call');
     expect(call.data).not.toContain('label="editor\'s notes"');
     expect(call.data).not.toContain('label="recent posts"');
+  });
+
+  it('works the holidays out of the call’s own kit: the brand’s own day reaches its prompt (§22 Controls 7)', async () => {
+    const kit = kitOf(brightwell);
+    const relaunch = {
+      ...found(kit.holidays.custom?.[0], 'a custom day'),
+      value: { name: 'Brightwell relaunch', monthDay: '03-10' },
+    };
+    const holidays = { ...kit.holidays, custom: [...(kit.holidays.custom ?? []), relaunch] };
+    const input = inputFor(brightwell);
+    const { mock } = await run({ ...input, brand: { ...input.brand, kit: { ...kit, holidays } } }, [
+      brightwell.recorded,
+    ]);
+    const call = found(mock.calls[0], 'a call');
+    const block = call.data.slice(call.data.indexOf('<untrusted-data label="holidays">'));
+    expect(block).toContain('Brightwell relaunch');
+    expect(block).toContain('custom:1');
+  });
+
+  it('has no input path for another brand’s days: they never reach this brand’s prompt', async () => {
+    expectTypeOf<PlanBatchInput>().not.toHaveProperty('holidays');
+    // Golpo Café's own day, 3 March, falls in Brightwell's period; a caller that hands it in is not heard.
+    const golpoDays = holidaysFor(kitOf(golpo), brightwell.period);
+    expect(golpoDays.map(({ name }) => name)).toContain('Golpo’s birthday');
+    const input = { ...inputFor(brightwell), holidays: golpoDays } as PlanBatchInput;
+    const { mock } = await run(input, [brightwell.recorded]);
+    const call = found(mock.calls[0], 'a call');
+    expect(call.data).not.toContain('Golpo’s birthday');
+    expect(call.data).not.toContain('bd:');
   });
 
   it('sends the kit’s values without when or where they were recorded', async () => {
