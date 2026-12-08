@@ -111,6 +111,7 @@ docs/               plan/, design/
 packages/auth/**            packages/core/src/permissions/**    packages/core/src/quotas/**
 packages/db/**              packages/ai/prompts/**              packages/ai/policy/**
 config/models.ts            config/providers.ts                 config/plans.ts             config/env.ts
+config/ai-limits.ts         packages/ai/src/caps/**
 package.json  **/package.json  pnpm-lock.yaml  pnpm-workspace.yaml  docker/**  .github/**  .claude/**
 **/CLAUDE.md  DESIGN.md  docs/plan/**  tsconfig*.json  **/tsconfig*.json  **/eslint.config.*  **/vitest.config.*  **/playwright.config.*
 scripts/**  .prettierrc*  .prettierignore  .gitleaks.toml  .npmrc  .nvmrc  .mcp.json  .husky/**  .gitattributes  .vscode/**
@@ -123,6 +124,8 @@ The `scripts/**` line and the one after it (2026-11-07) cover the harness script
 review runner, licence check), per-package tool configs and the files that could weaken a scanner. This list is kept
 identical to `.github/sensitive-paths.txt`. The last line adds three areas §20 didn't name: the fetcher (the SSRF boundary), public image links (§12) and the
 client review page (no-account access).
+`config/ai-limits.ts` and `packages/ai/src/caps/**` (the cost caps and their limits, §22 control 8) were added on 2026-12-08
+(Zeus, in chat; record: [#509 comment](https://github.com/picasso-canvas/letzeuspost/issues/509#issuecomment-7520886878)).
 
 ### Data model
 
