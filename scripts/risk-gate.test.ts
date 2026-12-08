@@ -97,4 +97,11 @@ describe("the repo's own sensitive-paths list", () => {
     expect(judge(['.gitignore'], list).tier).toBe('sensitive');
     expect(judge(['packages/ui/.gitignore'], list).tier).toBe('sensitive');
   });
+
+  it('holds the cost caps and their limits: billing and quota controls (Cerberus F1 on #505)', () => {
+    expect(judge(['config/ai-limits.ts'], list).tier).toBe('sensitive');
+    expect(judge(['packages/ai/src/caps/cost-cap.ts'], list).tier).toBe('sensitive');
+    expect(judge(['packages/ai/src/caps/check.test.ts'], list).tier).toBe('sensitive');
+    expect(judge(['packages/ai/src/index.ts'], list).tier).toBe('routine');
+  });
 });
