@@ -10,6 +10,7 @@ import { eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { globalAiSpendToday, workspaceAiSpend } from './ai-spend.ts';
+import { createAuthDb } from './auth.ts';
 import { createDb, type Db } from './db.ts';
 import { migrate } from './migrate.ts';
 import { recordCapHit } from './policy-event.ts';
@@ -200,14 +201,14 @@ describe("ai_spend_today() and globalAiSpendToday, the global daily cap's read (
     );
     expect(others.rows).toEqual([]);
 
-    // lzp_auth, taken the way the auth handle takes it (lzp_app switching to it), is refused the call.
-    const plain = new pg.Client({ connectionString: appUrl });
-    await plain.connect();
+    // lzp_auth, through the auth handle (the one place that runs as it), is refused the call.
+    const authDb = createAuthDb(appUrl);
     try {
-      await plain.query('set role lzp_auth');
-      expect(await refusal(plain.query('select ai_spend_today()'))).toBe(INSUFFICIENT_PRIVILEGE);
+      expect(await refusal(authDb.db.execute(sql`select ai_spend_today()`))).toBe(
+        INSUFFICIENT_PRIVILEGE,
+      );
     } finally {
-      await plain.end();
+      await authDb.close();
     }
   });
 });
