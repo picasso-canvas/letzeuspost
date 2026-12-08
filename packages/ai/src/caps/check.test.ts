@@ -21,37 +21,37 @@ describe("a workspace's monthly ceiling", () => {
     ['agency', 'bdt', 50],
     ['scale', 'bdt', 125],
   ] as const)("is the %s plan's in %s: $%d", (plan, currency, dollars) => {
-    expect(workspaceCeiling({ plan, currency, aiCeilingMicroUsd: null }, capLimits)).toBe(
+    expect(workspaceCeiling({ plan, currency, aiCeilingMicroUsd: null })).toBe(
       $(dollars),
     );
   });
 
   it("holds a workspace billing hasn't given a plan yet to Starter's, as storage does (Zeus, 2026-11-26)", () => {
     expect(
-      workspaceCeiling({ plan: null, currency: 'usd', aiCeilingMicroUsd: null }, capLimits),
+      workspaceCeiling({ plan: null, currency: 'usd', aiCeilingMicroUsd: null }),
     ).toBe($(20));
   });
 
   it("holds a workspace with no currency to the lower of its plan's two ceilings, never the higher", () => {
-    expect(workspaceCeiling({ plan: 'agency', aiCeilingMicroUsd: null }, capLimits)).toBe($(50));
-    expect(workspaceCeiling({ plan: 'scale', aiCeilingMicroUsd: null }, capLimits)).toBe($(125));
+    expect(workspaceCeiling({ plan: 'agency', aiCeilingMicroUsd: null })).toBe($(50));
+    expect(workspaceCeiling({ plan: 'scale', aiCeilingMicroUsd: null })).toBe($(125));
   });
 
   it('is the one Zeus raised it to, when he has', () => {
-    expect(workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: $(120) }, capLimits)).toBe(
+    expect(workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: $(120) })).toBe(
       $(120),
     );
   });
 
   it('refuses a plan config/plans.ts has no ceiling for, rather than guess one', () => {
     expect(() =>
-      workspaceCeiling({ plan: 'enterprise', currency: 'usd', aiCeilingMicroUsd: null }, capLimits),
+      workspaceCeiling({ plan: 'enterprise', currency: 'usd', aiCeilingMicroUsd: null }),
     ).toThrow(/plan/);
   });
 
   it.each([0, -1, 1.5, Number.NaN])('refuses a raised ceiling of %s micro-dollars', (raised) => {
     expect(() =>
-      workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: raised }, capLimits),
+      workspaceCeiling({ ...agencyAbroad, aiCeilingMicroUsd: raised }),
     ).toThrow(/ceiling/);
   });
 });
