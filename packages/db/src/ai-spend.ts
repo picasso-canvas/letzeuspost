@@ -1,6 +1,7 @@
-// What the cost caps read about a workspace before each AI call (#431, §22 Controls 8): its plan, the ceiling Zeus
-// raised it to (none until he has), and what its calls cost since a time (the start of the month), added up from its
-// `ai_usage` rows. Read through `db.forWorkspace`, so row-level security keeps it to the workspace's own calls. The
+// What the cost caps read before each AI call (#431, §22 Controls 8): the workspace's plan, the ceiling Zeus raised it
+// to (none until he has), and what its calls cost since a time (the start of the month), added up from its `ai_usage`
+// rows; and every workspace's spend today, as one number from 0017's `ai_spend_today()`. Both read through
+// `db.forWorkspace`, so row-level security keeps every row read to the workspace's own calls. The
 // rule itself (which ceiling, the warning, the pause) is @lzp/ai's `checkAiCaps`, with the amounts from
 // config/plans.ts.
 import { and, eq, gte, sql } from 'drizzle-orm';
@@ -52,9 +53,21 @@ export async function workspaceAiSpend(
   });
 }
 
-/** Every workspace's AI spend today (UTC), stub until its tests are committed. */
-export function globalAiSpendToday(db: Db, ctx: WorkspaceCtx): Promise<number> {
-  void db;
-  void ctx;
-  return Promise.reject(new Error('not yet'));
+/**
+ * What every workspace's AI calls have cost today (the UTC day, by the database's clock), in micro-dollars, for the
+ * global daily cap: 0017's `ai_spend_today()`, the owner role's function that gives the app role this one number and
+ * no row. Called in the transaction of the workspace whose call is being checked, as every app-role read is.
+ */
+export async function globalAiSpendToday(db: Db, ctx: WorkspaceCtx): Promise<number> {
+  checkedId('workspace', ctx.workspaceId);
+  const result = await db
+    .forWorkspace(ctx)
+    .transaction((tx) =>
+      tx.execute<{ total: string }>(sql`select ai_spend_today()::text as total`),
+    );
+  const total = Number(result.rows[0]?.total);
+  if (!Number.isSafeInteger(total) || total < 0) {
+    throw new Error("globalAiSpendToday: today's spend did not come back as a count");
+  }
+  return total;
 }

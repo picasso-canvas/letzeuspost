@@ -6,7 +6,8 @@
 // be checked is not passed.
 //
 // Periods are UTC: the calendar month for a workspace's ceiling (there is no billing day yet, §02), the day for the
-// global cap. The reads come in as dependencies, so this package doesn't hold a database handle and a test can make
+// global cap, whose total the database adds up by its own clock (0017's `ai_spend_today()`, the one way the app role
+// sees past its workspace, as a single number). The reads come in as dependencies, so this package doesn't hold a database handle and a test can make
 // the limits tiny.
 import type { AiScope } from '../runner.ts';
 import type { RunTask } from '../tasks/shared.ts';
@@ -29,8 +30,11 @@ export interface CapHit {
 export interface CostCapDeps {
   /** The workspace's plan, raised ceiling, and what its calls cost since `since`, through `db.forWorkspace`. */
   readonly workspaceSpend: (ctx: { workspaceId: string }, since: Date) => Promise<WorkspaceSpend>;
-  /** What every workspace's calls cost since `since`, in micro-dollars. */
-  readonly globalSpend: (since: Date) => Promise<number>;
+  /**
+   * What every workspace's calls cost today (the UTC day), in micro-dollars, read in the scope of the workspace being
+   * checked: @lzp/db's `globalAiSpendToday`.
+   */
+  readonly globalSpend: (ctx: { workspaceId: string }) => Promise<number>;
   /** Writes the hit in the workspace whose call it paused, once per cap and period. */
   readonly recordCapHit: (ctx: { workspaceId: string }, hit: CapHit) => Promise<unknown>;
   /** Told on each call that starts at or past the warning share of a cap. */
@@ -85,7 +89,7 @@ export function createCostCap(deps: CostCapDeps): CostCap {
     const ctx = { workspaceId: scope.workspaceId };
     const [workspace, globalSpentMicroUsd] = await Promise.all([
       deps.workspaceSpend(ctx, monthStart),
-      deps.globalSpend(dayStart),
+      deps.globalSpend(ctx),
     ]);
     const check = checkAiCaps({ workspace, globalSpentMicroUsd }, limits);
     if (!check.ok) {
