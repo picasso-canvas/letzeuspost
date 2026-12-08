@@ -303,9 +303,10 @@ describe('pnpm audit ignores only what osv-scanner.toml still accepts (#262)', (
     expect(auditIgnoreProblems(extra, OSV_CONFIG, new Date())).toEqual([
       'GHSA-0000-0000-0000 is in audit.ignore but has no entry in osv-scanner.toml',
     ]);
-    const later = new Date('2026-12-08T00:00:01Z');
+    const until = acceptedUntil(OSV_CONFIG, 'GHSA-fc5q-39xc-vjpf') as Date;
+    const later = new Date(until.getTime() + 1000);
     expect(auditIgnoreProblems(WORKSPACE, OSV_CONFIG, later)).toEqual([
-      "GHSA-fc5q-39xc-vjpf's acceptance ended on 2026-12-08: look at it again",
+      `GHSA-fc5q-39xc-vjpf's acceptance ended on ${until.toISOString().slice(0, 10)}: look at it again`,
     ]);
   });
 
@@ -336,7 +337,7 @@ describe('pnpm audit ignores only what osv-scanner.toml still accepts (#262)', (
   });
 
   it('refuses an ignoreUntil it cannot read, and an id that only appears in another reason (Cerberus F2, F3)', () => {
-    const typo = OSV_CONFIG.replaceAll('ignoreUntil = 2026-12-08T00:00:00Z', 'ignoreUntil = soon');
+    const typo = OSV_CONFIG.replaceAll(/^ignoreUntil = \S+$/gm, 'ignoreUntil = soon');
     expect(auditIgnoreProblems(WORKSPACE, typo, new Date()).join(' ')).toMatch(
       /GHSA-fc5q-39xc-vjpf.*date/,
     );
