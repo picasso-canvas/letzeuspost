@@ -40,8 +40,18 @@ export { workspaceRateLimitHit } from './schema/rate-limits.ts';
 // The AI usage log (#404, §09 Cost): one row per AI call, written by @lzp/ai's runner.
 export { recordAiUsage, type NewAiUsage } from './ai-usage.ts';
 export { aiUsage } from './schema/ai-usage.ts';
-// The policy event log (#429, §22 Controls 9): one row per policy rule that fired, written by @lzp/ai's qc.
-export { recordPolicyEvent, type NewPolicyEvent } from './policy-event.ts';
+// What the cost caps read before each AI call (#431, §22 Controls 8): a workspace's plan, raised ceiling and spend,
+// and every workspace's spend today.
+export { globalAiSpendToday, workspaceAiSpend, type WorkspaceAiSpend } from './ai-spend.ts';
+// The policy event log (#429, §22 Controls 9): one row per policy rule that fired, written by @lzp/ai's qc, and one
+// per cost cap and period that paused generation (#431).
+export {
+  CAP_HIT_LOCK,
+  recordCapHit,
+  recordPolicyEvent,
+  type NewCapHit,
+  type NewPolicyEvent,
+} from './policy-event.ts';
 export { policyEvent, policyEventKinds, type PolicyEventKind } from './schema/policy-event.ts';
 // The content tables (#450, §13): a batch, its ideas and posts, every version of a post (append-only), the renders,
 // and the audit log. A post's status changes only through `movePostStatus`, with @lzp/core's `checkStatusMove`.
