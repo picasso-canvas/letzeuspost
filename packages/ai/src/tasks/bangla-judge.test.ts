@@ -59,8 +59,8 @@ interface Rejected {
 }
 
 const FIXTURES = new URL('../../fixtures/bangla-judge/', import.meta.url);
-const readJson = <T>(file: string): T =>
-  JSON.parse(readFileSync(new URL(file, FIXTURES), 'utf8')) as T;
+const readJson = (file: string): unknown =>
+  JSON.parse(readFileSync(new URL(file, FIXTURES), 'utf8'));
 
 const NAMES = [
   'strong-post',
@@ -68,8 +68,8 @@ const NAMES = [
   'translated-still-weak',
   'rewrite-refused',
 ] as const;
-const accepted = NAMES.map((name) => readJson<Recording>(`${name}.json`));
-const rejected = readJson<Rejected[]>('rejected/answers.json');
+const accepted = NAMES.map((name) => readJson(`${name}.json`) as Recording);
+const rejected = readJson('rejected/answers.json') as Rejected[];
 
 function recording(name: (typeof NAMES)[number]): Recording {
   const found = accepted.find((each) => each.name === name);
