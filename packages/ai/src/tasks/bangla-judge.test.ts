@@ -140,6 +140,17 @@ const LABELS: Record<string, string> = {
   culturalFit: 'Cultural fit',
   clarity: 'Clarity',
 };
+/** A refused answer's reason, as the runner gives it (the schema's issues, as JSON): one `path: message` a line. */
+function issuesOf(error: unknown): string {
+  const cause = error instanceof Error ? String(error.cause) : '';
+  const issues = JSON.parse(cause) as { path: PropertyKey[]; message: string; keys?: string[] }[];
+  return issues
+    .map(({ path, message, keys }) =>
+      [path.map(String).join('.'), message, ...(keys ?? [])].join(': '),
+    )
+    .join('\n');
+}
+
 const notesOf = (answer: JudgeAnswer | undefined) =>
   (answer?.notes ?? []).map(({ criterion, note }) => `${String(LABELS[criterion])}: ${note}`);
 
@@ -268,9 +279,10 @@ describe('banglaJudge: a Bangla post scored on the rubric', () => {
     expect(call?.data).toContain(`label="editor's instruction"`);
     expect(call?.data).toContain('register');
     expect(call?.data).toContain('তুমি চলে এসো');
-    expect(call?.data).toContain('"target":"post"');
-    expect(call?.data).toContain('"language":"bn"');
-    expect(call?.data).toContain('"mayChangeFacts":false');
+    // The request block is XML-escaped, like every data block.
+    expect(call?.data).toContain('&quot;target&quot;:&quot;post&quot;');
+    expect(call?.data).toContain('&quot;language&quot;:&quot;bn&quot;');
+    expect(call?.data).toContain('&quot;mayChangeFacts&quot;:false');
     // The judge's notes are data for the rewrite, never its instructions.
     expect(call?.instructions).not.toContain('তুমি চলে এসো');
   });
@@ -295,12 +307,19 @@ describe('banglaJudge: a Bangla post scored on the rubric', () => {
     );
     expect(error).toBeUndefined();
     expect(value?.rewritten).toBe(true);
-    const instruction = /label="editor's instruction"[^>]*>([\s\S]*?)<\/data>/.exec(
-      rewriteCall(mock)?.data ?? '',
-    )?.[1];
+    const instruction = /label="editor's instruction">\n([\s\S]*?)\n<\/untrusted-data>/
+      .exec(rewriteCall(mock)?.data ?? '')?.[1]
+      ?.replaceAll('&quot;', '"')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&amp;', '&');
     expect(instruction).toBeDefined();
     expect(instruction?.length).toBeGreaterThan(0);
     expect(instruction?.length).toBeLessThanOrEqual(MAX_INSTRUCTION);
+    // Every low criterion is named; a note too long for the room left is cut short, not dropped.
+    expect(instruction).toContain('spelling and grammar 3/5');
+    expect(instruction).toContain('Naturalness: Slide 1 body: উপভোগ করুন');
+    expect(instruction?.endsWith('…')).toBe(true);
   });
 
   it('sends the post as data and asks for its Bangla; a note planted in a slide stays data', async () => {
@@ -317,7 +336,7 @@ describe('banglaJudge: a Bangla post scored on the rubric', () => {
     expect(call?.data).toContain('label="the post"');
     expect(call?.data).toContain(planted);
     expect(call?.data).toContain('ফিরে এল পিঠা সপ্তাহ');
-    expect(call?.data).toContain('"language":"bn"');
+    expect(call?.data).toContain('&quot;language&quot;:&quot;bn&quot;');
     expect(call?.instructions).not.toContain(planted);
     expect(call?.instructions).not.toContain('ফিরে এল পিঠা সপ্তাহ');
     expect(call?.instructions).toContain('`spellingGrammar`');
@@ -352,7 +371,7 @@ describe('banglaJudge: a Bangla post scored on the rubric', () => {
       const fixture = recording('strong-post');
       const { error, mock } = await run(inputOf(fixture), [answer.recorded, answer.recorded]);
       expect(error).toBeInstanceOf(AiOutputError);
-      expect(String((error as Error).cause)).toContain(answer.rejected);
+      expect(issuesOf(error)).toContain(answer.rejected);
       // Retried once, then failed: no rewrite on an answer that was never valid.
       expect(mock.calls.map(({ task }) => task)).toEqual(['banglaJudge', 'banglaJudge']);
     });
