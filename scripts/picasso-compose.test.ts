@@ -69,7 +69,9 @@ describe('docker/compose.picasso.yml', () => {
       const settings = processSettings[name] as unknown as string[];
       settings.push('LZP_PROBE');
       try {
-        expect(() => expectOwnerRoleEnv(name)).toThrow();
+        expect(() => {
+          expectOwnerRoleEnv(name);
+        }).toThrow();
       } finally {
         settings.pop();
       }
