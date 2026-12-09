@@ -22,6 +22,11 @@ function envNames(block: string): string[] {
   return [...after.matchAll(/^ {6}([A-Z_]+):/gm)].map((m) => m[1] ?? '');
 }
 
+/** Checks that an owner-role container passes exactly the settings its process lists in config/env.ts. */
+function expectOwnerRoleEnv(name: 'migrate' | 'seed') {
+  expect(envNames(service(picasso, name)).sort()).toEqual([...processSettings.migrate].sort());
+}
+
 describe('docker/compose.picasso.yml', () => {
   it('is its own project, so its volumes and containers are apart from dev:up', () => {
     expect(picasso).toMatch(/^name: letzeuspost-picasso$/m);
@@ -53,8 +58,8 @@ describe('docker/compose.picasso.yml', () => {
     for (const name of ['web', 'worker', 'postgres', 'storage', 'mail']) {
       expect(service(picasso, name)).not.toContain('DATABASE_OWNER_URL');
     }
-    for (const name of ['migrate', 'seed']) {
-      expect(envNames(service(picasso, name)).sort()).toEqual([...processSettings.migrate].sort());
+    for (const name of ['migrate', 'seed'] as const) {
+      expectOwnerRoleEnv(name);
     }
   });
 
