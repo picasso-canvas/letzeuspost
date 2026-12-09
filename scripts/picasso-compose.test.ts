@@ -24,7 +24,7 @@ function envNames(block: string): string[] {
 
 /** Checks that an owner-role container passes exactly the settings its process lists in config/env.ts. */
 function expectOwnerRoleEnv(name: 'migrate' | 'seed') {
-  expect(envNames(service(picasso, name)).sort()).toEqual([...processSettings.migrate].sort());
+  expect(envNames(service(picasso, name)).sort()).toEqual([...processSettings[name]].sort());
 }
 
 describe('docker/compose.picasso.yml', () => {
