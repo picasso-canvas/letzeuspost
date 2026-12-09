@@ -270,6 +270,92 @@ describe('a post’s versions (append-only, §13)', () => {
   });
 });
 
+/** An AI version of a Bangla post with `banglaJudge`'s scores (#430): register 3, so one note. */
+const judgedValues = (label: 'a' | 'b', postId: string, version = 1) => ({
+  ...versionValues(label, postId, version),
+  authorKind: 'ai' as const,
+  authorId: null,
+  authorTask: 'rewrite',
+  banglaNaturalness: 5,
+  banglaSpellingGrammar: 5,
+  banglaRegister: 3,
+  banglaCulturalFit: 4,
+  banglaClarity: 5,
+  banglaNotes: ['Register: Slide 1 body: "তুমি চলে এসো" in a post that uses আপনি.'],
+  banglaJudgeVersion: 1,
+});
+
+describe('a version’s banglaJudge scores (#430, §09 Native Bangla)', () => {
+  it('are written with the version by lzp_app, read back as given, and never changed', async () => {
+    const postId = await newPost('a');
+    const [made] = await as<{ id: string }[]>('a', (tx) =>
+      tx.insert(postVersion).values(judgedValues('a', postId)).returning({ id: postVersion.id }),
+    );
+    const id = String(made?.id);
+    const [read] = await as('a', (tx) =>
+      tx.select().from(postVersion).where(eq(postVersion.id, id)),
+    );
+    expect(read).toMatchObject({
+      banglaNaturalness: 5,
+      banglaSpellingGrammar: 5,
+      banglaRegister: 3,
+      banglaCulturalFit: 4,
+      banglaClarity: 5,
+      banglaNotes: ['Register: Slide 1 body: "তুমি চলে এসো" in a post that uses আপনি.'],
+      banglaJudgeVersion: 1,
+    });
+    expect(
+      await refusal(
+        as('a', (tx) =>
+          tx.update(postVersion).set({ banglaRegister: 5 }).where(eq(postVersion.id, id)),
+        ),
+      ),
+    ).toBe(INSUFFICIENT_PRIVILEGE);
+    // A version nobody judged (a member's edit) keeps all seven empty.
+    const plain = await newVersion('a', postId, 2);
+    expect(await rowOf('post_version', plain)).toMatchObject({
+      bangla_naturalness: null,
+      bangla_notes: null,
+      bangla_judge_version: null,
+    });
+  });
+
+  it('hold a whole judgement or none: each score 1 to 5, at most 10 notes, a note for any score below 4', async () => {
+    const postId = await newPost('a');
+    const refused = (over: Record<string, unknown>) =>
+      refusal(
+        as('a', (tx) => tx.insert(postVersion).values({ ...judgedValues('a', postId), ...over })),
+      );
+    expect(await refused({ banglaRegister: 0 })).toBe(CHECK_VIOLATION);
+    expect(await refused({ banglaClarity: 6 })).toBe(CHECK_VIOLATION);
+    // Part of a judgement: a NULL must not let the check pass.
+    expect(await refused({ banglaClarity: null })).toBe(CHECK_VIOLATION);
+    expect(await refused({ banglaNotes: null })).toBe(CHECK_VIOLATION);
+    expect(await refused({ banglaJudgeVersion: null })).toBe(CHECK_VIOLATION);
+    expect(await refused({ banglaJudgeVersion: 0 })).toBe(CHECK_VIOLATION);
+    // Register 3 with no note: the editor would have nothing to go on.
+    expect(await refused({ banglaNotes: [] })).toBe(CHECK_VIOLATION);
+    expect(await refused({ banglaNotes: Array.from({ length: 11 }, () => 'Clarity: x') })).toBe(
+      CHECK_VIOLATION,
+    );
+    expect(await refused({ banglaNotes: ['x'.repeat(6001)] })).toBe(CHECK_VIOLATION);
+    // Scores on a version that isn't judged at all.
+    expect(
+      await refusal(
+        as('a', (tx) =>
+          tx.insert(postVersion).values({ ...versionValues('a', postId), banglaRegister: 4 }),
+        ),
+      ),
+    ).toBe(CHECK_VIOLATION);
+    // 4 or more everywhere needs no note.
+    await as('a', (tx) =>
+      tx
+        .insert(postVersion)
+        .values({ ...judgedValues('a', postId), banglaRegister: 4, banglaNotes: [] }),
+    );
+  });
+});
+
 describe('the renders (append-only, reused by hash)', () => {
   it('can be read and added by lzp_app, never changed or removed', async () => {
     const [made] = await as<{ id: string }[]>('a', (tx) =>
