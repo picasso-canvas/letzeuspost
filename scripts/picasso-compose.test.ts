@@ -63,6 +63,19 @@ describe('docker/compose.picasso.yml', () => {
     }
   });
 
+  it("compares each owner-role container with its own process's settings, so a new setting there fails here", () => {
+    for (const name of ['migrate', 'seed'] as const) {
+      // config/env.ts is `as const` for the compiler only; the list is a plain array at run time.
+      const settings = processSettings[name] as unknown as string[];
+      settings.push('LZP_PROBE');
+      try {
+        expect(() => expectOwnerRoleEnv(name)).toThrow();
+      } finally {
+        settings.pop();
+      }
+    }
+  });
+
   it('has no env_file, which would hand every secret to every container', () => {
     expect(picasso).not.toMatch(/^\s*env_file:/m);
   });
