@@ -1,0 +1,68 @@
+# The CI job `evals` (§17 AI evals, §22, #519): the eval runner on the mock provider (packages/ai/evals/run.ts), so a
+# prompt, model or policy change can't merge while a suite is below its threshold. A suite that is missing, broken or
+# over budget is exit 2 and a red check too: no suites, no pass.
+#
+# Required by the merge gate (.github/merge-gate.json), so it runs on every PR, not only on ones that touch AI code;
+# scripts/evals-scope.ts decides, from the changed files, whether the runner runs or the job passes in seconds.
+# No repository secrets, and never LZP_LIVE_AI: this job runs the branch's code. The live runs, with the key, are in
+# evals-live.yml.
+name: evals
+
+on:
+  # Pull requests only, as `ci` and `design` (#160): the gate merges only a branch that's current with its base.
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true # pull requests only: a new push cancels the older run
+
+jobs:
+  evals:
+    name: evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # a PR's merge commit and its base, for the scope
+
+      - name: Set up pnpm (version from packageManager)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # Can this PR change an eval result? Only a file on the list in scripts/evals-scope.ts runs the evals; an empty
+      # diff or any doubt runs them too. A failing `git diff` fails the job: it never skips on an error.
+      - name: Scope (can this PR change an eval result?)
+        id: scope
+        run: node scripts/evals-scope.ts >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies (frozen lockfile)
+        if: ${{ steps.scope.outputs.run == 'true' }}
+        run: pnpm install --frozen-lockfile
+
+      # On the mock: every case on its recorded answers, no key, no network. Exit 1 is a suite below its threshold, 2 a
+      # runner that can't run (no suite, a broken suite). The failures are on stderr, in this step's log.
+      - name: Run the evals (mock)
+        if: ${{ steps.scope.outputs.run == 'true' }}
+        run: node packages/ai/evals/run.ts --out "$RUNNER_TEMP/evals/result.json"
+
+      - name: Upload the result
+        if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evals-mock-result
+          path: ${{ runner.temp }}/evals/result.json
+          if-no-files-found: ignore
+          retention-days: 14
