@@ -1,20 +1,30 @@
 // The eval runner's command line (#435, §22 Evals, §17 AI evals):
 //
-//   node packages/ai/evals/run.ts [--out result.json] [suite.json ...]
+//   node packages/ai/evals/run.ts [--max-cost-usd dollars] [--out result.json] [suite.json ...]
 //
 // With no file named, it runs every suite in packages/ai/evals/suites/. It runs on the mock, each case on its recorded
 // answers, unless LZP_LIVE_AI is exactly `1`: then on the Anthropic API, with the key in ANTHROPIC_API_KEY (set by the
-// live run's environment; nothing here reads a .env file, logs the key or puts it in the result). It prints what
-// failed on stderr, writes the JSON result to --out (stdout without it), and exits 0 when every suite reaches its
-// threshold, 1 when one doesn't, and 2 when it can't run: no suite, a broken suite, no key for a live run.
+// live run's environment; nothing here reads a .env file, logs the key or puts it in the result), within the budget
+// --max-cost-usd gives, which a live run requires (§17: about $10 a full run). No call is sent whose worst case would
+// take the run past it (./runner.ts). It prints what failed on stderr, writes the JSON result to --out (stdout without
+// it), and exits 0 when every suite reaches its threshold, 1 when one doesn't, and 2 when it can't run or is stopped:
+// no suite, a broken suite, no key or no budget for a live run, or the budget reached.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anthropicProvider, LIVE_AI_FLAG } from '../src/anthropic-provider.ts';
-import type { AiProvider } from '../src/provider.ts';
-import { parseSuite, runSuites, summary, type Suite } from './runner.ts';
+import {
+  EvalBudgetError,
+  parseSuite,
+  runSuites,
+  summary,
+  type EvalResult,
+  type RunOptions,
+  type Suite,
+} from './runner.ts';
 import { subjects } from './subjects.ts';
 
 const KEY = 'ANTHROPIC_API_KEY';
+const USAGE = 'run.ts [--max-cost-usd dollars] [--out result.json] [suite.json ...]';
 
 export interface CliIo {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -26,8 +36,27 @@ export interface CliIo {
   readonly suitesDir?: string;
 }
 
-function parseArgs(args: readonly string[]): { out: string | undefined; files: string[] } {
+/** A budget in dollars (`10`, `2.50`) as whole micro-dollars; throws unless it is more than 0. */
+function budgetOf(value: string | undefined): number {
+  const microUsd =
+    value !== undefined && /^\d+(?:\.\d+)?$/.test(value)
+      ? Math.round(Number(value) * 1_000_000)
+      : Number.NaN;
+  if (!Number.isSafeInteger(microUsd) || microUsd <= 0) {
+    throw new Error(
+      `--max-cost-usd needs the run's budget in dollars, more than 0 (--max-cost-usd 10), got ${JSON.stringify(value ?? null)}`,
+    );
+  }
+  return microUsd;
+}
+
+function parseArgs(args: readonly string[]): {
+  out: string | undefined;
+  budgetMicroUsd: number | undefined;
+  files: string[];
+} {
   let out: string | undefined;
+  let budgetMicroUsd: number | undefined;
   const files: string[] = [];
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? '';
@@ -35,13 +64,16 @@ function parseArgs(args: readonly string[]): { out: string | undefined; files: s
       out = args[index + 1];
       if (out === undefined) throw new Error('--out needs a file to write the result to');
       index += 1;
+    } else if (arg === '--max-cost-usd') {
+      budgetMicroUsd = budgetOf(args[index + 1]);
+      index += 1;
     } else if (arg.startsWith('-')) {
-      throw new Error(`Unknown option ${arg}: run.ts [--out result.json] [suite.json ...]`);
+      throw new Error(`Unknown option ${arg}: ${USAGE}`);
     } else {
       files.push(arg);
     }
   }
-  return { out, files };
+  return { out, budgetMicroUsd, files };
 }
 
 function suiteFiles(dir: string): string[] {
@@ -67,23 +99,34 @@ function loadSuite(file: string): Suite {
   return parseSuite(json, subjects, file);
 }
 
-/** The live provider with LZP_LIVE_AI=1; otherwise none, and each case runs on the mock. */
-function liveProvider(io: CliIo): AiProvider | undefined {
-  if (io.env[LIVE_AI_FLAG] !== '1') return undefined;
+/**
+ * With LZP_LIVE_AI=1, the live provider and the run's budget, which it requires; otherwise none, and each case runs on
+ * the mock, where nothing costs.
+ */
+function liveRun(io: CliIo, budgetMicroUsd: number | undefined): RunOptions {
+  if (io.env[LIVE_AI_FLAG] !== '1') return { subjects };
   const apiKey = io.env[KEY]?.trim() ?? '';
   if (apiKey === '')
     throw new Error(`A live run (${LIVE_AI_FLAG}=1) needs ${KEY} in its environment`);
-  return anthropicProvider({
+  if (budgetMicroUsd === undefined) {
+    throw new Error(
+      `A live run (${LIVE_AI_FLAG}=1) needs a budget: --max-cost-usd <dollars> (§17: about $10 a full run)`,
+    );
+  }
+  const provider = anthropicProvider({
     apiKey,
     env: io.env,
     ...(io.fetch === undefined ? {} : { fetch: io.fetch }),
   });
+  return { subjects, provider, budgetMicroUsd };
 }
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Runs the evals; resolves with the exit code. */
 export async function main(args: readonly string[], io: CliIo): Promise<number> {
   let suites: Suite[];
-  let provider: AiProvider | undefined;
+  let options: RunOptions;
   let out: string | undefined;
   try {
     const parsed = parseArgs(args);
@@ -93,15 +136,19 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
         ? parsed.files
         : suiteFiles(io.suitesDir ?? join(import.meta.dirname, 'suites'));
     suites = files.map(loadSuite);
-    provider = liveProvider(io);
+    options = liveRun(io, parsed.budgetMicroUsd);
   } catch (error) {
-    io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
+    io.stderr(`${messageOf(error)}\n`);
     return 2;
   }
-  const result = await runSuites(suites, {
-    subjects,
-    ...(provider === undefined ? {} : { provider }),
-  });
+  let result: EvalResult;
+  try {
+    result = await runSuites(suites, options);
+  } catch (error) {
+    if (!(error instanceof EvalBudgetError)) throw error;
+    io.stderr(`${error.message}\n`);
+    return 2;
+  }
   io.stderr(`${summary(result)}\n`);
   const json = `${JSON.stringify(result, null, 2)}\n`;
   if (out === undefined) io.stdout(json);

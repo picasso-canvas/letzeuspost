@@ -66,11 +66,8 @@ function suiteOf(overrides: Record<string, unknown> = {}) {
 const parsed = (overrides: Record<string, unknown> = {}) =>
   parseSuite(suiteOf(overrides), subjects, 'suites/rewrites.json');
 
-async function runOne(overrides: Record<string, unknown>, provider?: AiProvider) {
-  const result = await runSuites([parsed({ cases: [caseOf(overrides)] })], {
-    subjects,
-    ...(provider === undefined ? {} : { provider }),
-  });
+async function runOne(overrides: Record<string, unknown>) {
+  const result = await runSuites([parsed({ cases: [caseOf(overrides)] })], { subjects });
   const caseResult = result.suites[0]?.cases[0];
   if (caseResult === undefined) throw new Error('no case result');
   return caseResult;

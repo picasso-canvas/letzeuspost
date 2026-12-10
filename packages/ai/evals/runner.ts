@@ -9,9 +9,14 @@
 // task's walls are tested too: data blocks, schema, its own checks. On the mock, each case's recordings answer; on a
 // live provider (only with LZP_LIVE_AI=1, ./run.ts), the model does, and the recordings are ignored. The result is
 // plain JSON, for CI and the weekly report (§17), with what each case cost.
+//
+// A live run has a budget (Cerberus F1 on #518): eval calls write no ai_usage row, so the §22 caps never see them.
+// Before each call (each attempt), its worst case (`worstCaseMicroUsd`) plus what the run has spent so far must fit in
+// the budget; the first call that doesn't is never sent, and the run stops with an `EvalBudgetError` naming its suite
+// and case.
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import type { AiTask } from '../../../config/models.ts';
+import { prices, type AiTask, type ModelPrice } from '../../../config/models.ts';
 import { mockProvider } from '../src/mock-provider.ts';
 import type { AiProvider, AiRequest } from '../src/provider.ts';
 import { createRunner, type AiScope } from '../src/runner.ts';
@@ -299,11 +304,123 @@ function gradeRubric(rubric: Rubric, answer: unknown, calls: readonly AiRequest[
 
 const NO_USAGE = { inputTokens: 0, outputTokens: 0, cachedTokens: 0, cacheWriteTokens: 0 };
 
+/** The most output a call may write: the Anthropic provider's `max_tokens` (run.test.ts checks what it sends). */
+export const MAX_OUTPUT_TOKENS = 16_000;
+/** What a call sends besides its text: the parts structured output and the tools add, and the message framing. */
+const OVERHEAD_TOKENS = 5_000;
+/** An image as input: Anthropic scales it down first, to a few thousand tokens at most; this leaves room. */
+const IMAGE_TOKENS = 10_000;
+/** §09 Web search: at most 5 searches a call; what each brings back is read as input. */
+const WEB_SEARCHES = 5;
+const SEARCH_RESULT_TOKENS = 25_000;
+/**
+ * A refused answer runs again on a fallback model (§09 Opus 5.5 specifics), and the provider may count that turn twice
+ * (in the totals and again as unpriced tokens), so a call's tokens can be counted three times.
+ */
+const COUNTED_TURNS = 3;
+
+const allPrices: readonly ModelPrice[] = Object.values(prices);
+/** The highest token price in config/models.ts, in micro-dollars a token: every token of the worst case is priced at it. */
+const topTokenPrice = Math.max(
+  ...allPrices.flatMap(({ input, output, cacheRead, cacheWrite }) => [
+    input,
+    output,
+    cacheRead,
+    cacheWrite ?? 0,
+  ]),
+);
+/** The highest price of a web search, in micro-dollars. */
+const topSearchPrice = Math.max(...allPrices.map(({ webSearch }) => webSearch)) * 1_000_000;
+
+const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
+
+/**
+ * The most a call can cost, in whole micro-dollars, before it is sent. A token is at least a byte, so every byte of its
+ * instructions, data and output schema counts as a token; each image and each web search it may make adds an allowance,
+ * and the most output it may write is added on top. Every token is priced at the highest token price, and the whole
+ * counted as often as the provider can count a call's turns.
+ */
+export function worstCaseMicroUsd(request: AiRequest): number {
+  const schema =
+    request.output instanceof z.ZodType
+      ? JSON.stringify(z.toJSONSchema(request.output, { unrepresentable: 'any' }))
+      : '';
+  const searches = request.webSearch ? WEB_SEARCHES : 0;
+  const tokens =
+    bytes(request.instructions) +
+    bytes(request.data) +
+    bytes(schema) +
+    OVERHEAD_TOKENS +
+    request.images.length * IMAGE_TOKENS +
+    searches * SEARCH_RESULT_TOKENS +
+    MAX_OUTPUT_TOKENS;
+  return Math.ceil(COUNTED_TURNS * (tokens * topTokenPrice + searches * topSearchPrice));
+}
+
+const dollars = (microUsd: number) => `$${(microUsd / 1_000_000).toFixed(4)}`;
+
+/** A live run stopped before a call that could have passed its budget; that call was never sent. */
+export class EvalBudgetError extends Error {
+  override readonly name = 'EvalBudgetError';
+  readonly suite: string;
+  readonly caseId: string;
+  /** What the run had spent when it stopped. */
+  readonly spentMicroUsd: number;
+
+  constructor(
+    where: { suite: string; caseId: string },
+    amounts: { spentMicroUsd: number; worstMicroUsd: number; budgetMicroUsd: number },
+  ) {
+    super(
+      `Stopped by the run budget of ${dollars(amounts.budgetMicroUsd)} before suite ${where.suite}, case ` +
+        `${where.caseId}: its next call could cost up to ${dollars(amounts.worstMicroUsd)}, with ` +
+        `${dollars(amounts.spentMicroUsd)} spent`,
+    );
+    this.suite = where.suite;
+    this.caseId = where.caseId;
+    this.spentMicroUsd = amounts.spentMicroUsd;
+  }
+}
+
+/** A live run's budget and what it has spent; `stopped` once a call was refused. */
+interface Ledger {
+  readonly budgetMicroUsd: number;
+  spentMicroUsd: number;
+  stopped: EvalBudgetError | undefined;
+}
+
+/** `provider`, sending a call only when its worst case fits in what is left of the budget. */
+function withinBudget(
+  provider: AiProvider,
+  ledger: Ledger,
+  where: { suite: string; caseId: string },
+): AiProvider {
+  return {
+    complete: (request) => {
+      const worstMicroUsd = worstCaseMicroUsd(request);
+      if (ledger.spentMicroUsd + worstMicroUsd > ledger.budgetMicroUsd) {
+        ledger.stopped ??= new EvalBudgetError(where, {
+          spentMicroUsd: ledger.spentMicroUsd,
+          worstMicroUsd,
+          budgetMicroUsd: ledger.budgetMicroUsd,
+        });
+        return Promise.reject(ledger.stopped);
+      }
+      return provider.complete(request);
+    },
+  };
+}
+
+interface Live {
+  readonly provider: AiProvider;
+  readonly ledger: Ledger;
+}
+
 async function runCase(
   suite: Suite,
   subject: Subject,
   each: Case,
-  live: AiProvider | undefined,
+  live: Live | undefined,
 ): Promise<CaseResult> {
   const calls: AiRequest[] = [];
   let costMicroUsd = 0;
@@ -322,14 +439,15 @@ async function runCase(
     );
   }
   const provider =
-    live ??
-    mockProvider([
-      {
-        task: subject.task,
-        promptVersion: subject.promptVersion,
-        responses: each.recorded.map((output) => ({ output, usage: NO_USAGE })),
-      },
-    ]);
+    live === undefined
+      ? mockProvider([
+          {
+            task: subject.task,
+            promptVersion: subject.promptVersion,
+            responses: each.recorded.map((output) => ({ output, usage: NO_USAGE })),
+          },
+        ])
+      : withinBudget(live.provider, live.ledger, { suite: suite.suite, caseId: each.id });
   const { runTask } = createRunner({
     providers: {
       anthropic: {
@@ -341,6 +459,7 @@ async function runCase(
     },
     recordUsage: (_ctx, row) => {
       costMicroUsd += row.costMicroUsd;
+      if (live !== undefined) live.ledger.spentMicroUsd += row.costMicroUsd;
       return Promise.resolve();
     },
   });
@@ -363,21 +482,44 @@ async function runCase(
   };
 }
 
+export type RunOptions = { readonly subjects: Readonly<Record<string, Subject>> } & (
+  | { readonly provider?: undefined }
+  /** A live run: its budget, in whole micro-dollars, is required. */
+  | { readonly provider: AiProvider; readonly budgetMicroUsd: number }
+);
+
 /**
- * Runs the suites' cases one at a time: on `provider` when one is given (a live run), else each case on the mock with
- * its recordings. A case's failure, the task's own included, is recorded in its result; nothing here throws for it.
+ * Runs the suites' cases one at a time: on `provider` when one is given (a live run, within its budget), else each case
+ * on the mock with its recordings. A case's failure, the task's own included, is recorded in its result; nothing here
+ * throws for it. A live run that reaches its budget rejects with an `EvalBudgetError`, and runs no further case.
  */
 export async function runSuites(
   suites: readonly Suite[],
-  options: { readonly subjects: Readonly<Record<string, Subject>>; readonly provider?: AiProvider },
+  options: RunOptions,
 ): Promise<EvalResult> {
+  let live: Live | undefined;
+  if (options.provider !== undefined) {
+    const { budgetMicroUsd } = options;
+    if (!Number.isSafeInteger(budgetMicroUsd) || budgetMicroUsd <= 0) {
+      throw new Error(
+        `A live run needs a budget of more than 0 whole micro-dollars, got ${String(budgetMicroUsd)}`,
+      );
+    }
+    live = {
+      provider: options.provider,
+      ledger: { budgetMicroUsd, spentMicroUsd: 0, stopped: undefined },
+    };
+  }
   const results: SuiteResult[] = [];
   for (const suite of suites) {
     const subject = subjectOf(options.subjects, suite.task);
     if (subject === undefined) throw new Error(`${suite.suite}: no subject for ${suite.task}`);
     const cases: CaseResult[] = [];
-    for (const each of suite.cases)
-      cases.push(await runCase(suite, subject, each, options.provider));
+    for (const each of suite.cases) {
+      cases.push(await runCase(suite, subject, each, live));
+      // Checked after the case too, in case its task caught the refusal: a stopped run sends nothing more.
+      if (live?.ledger.stopped !== undefined) throw live.ledger.stopped;
+    }
     const passed = cases.filter(({ ok }) => ok).length;
     const passRate = passed / cases.length;
     results.push({
@@ -425,7 +567,7 @@ export function summary(result: EvalResult): string {
   const passedSuites = result.suites.filter(({ ok }) => ok).length;
   const lines = [
     `Evals, ${result.mode} run: ${String(passedSuites)} of ${String(result.suites.length)} suites passed, ` +
-      `cost $${(result.costMicroUsd / 1_000_000).toFixed(4)}`,
+      `cost ${dollars(result.costMicroUsd)}`,
   ];
   for (const suite of result.suites) {
     const counted = `${String(suite.passed)}/${String(suite.total)} cases passed (${percent(suite.passRate)})`;
