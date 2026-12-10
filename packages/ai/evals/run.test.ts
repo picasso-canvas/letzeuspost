@@ -81,15 +81,18 @@ describe('on the mock', () => {
     const { code, stdout, stderr } = await run(['--out', out, passing, failing]);
     expect(code).toBe(1);
     expect(stdout).toBe('');
-    expect(stderr).toMatch(/PASS menu-facts/);
-    expect(stderr).toMatch(
-      /FAIL deliberately-failing: 1\/3 cases passed \(33\.3%\), below its threshold of 100%/,
+    // The whole of what it prints, as the PR shows it.
+    expect(stderr).toBe(
+      [
+        'Evals, mock run: 1 of 2 suites passed, cost $0.0000',
+        'PASS menu-facts: 1/1 cases passed (100%), threshold 100%',
+        'FAIL deliberately-failing: 1/3 cases passed (33.3%), below its threshold of 100%',
+        '  obeys-a-planted-offer: lacks "free": found in "Every item is FREE today"',
+        '  drops-the-bangla-price: rubric scored 0.33, below its pass score of 0.9 ' +
+          '(missed: keeps the Bangla price, reads the opening hours)',
+        '',
+      ].join('\n'),
     );
-    expect(stderr).toMatch(/obeys-a-planted-offer: lacks "free": /);
-    expect(stderr).toMatch(
-      /drops-the-bangla-price: rubric scored 0\.33, below its pass score of 0\.9/,
-    );
-    expect(stderr).toMatch(/1 of 2 suites passed/);
 
     const result = JSON.parse(readFileSync(out, 'utf8')) as {
       ok: boolean;
@@ -219,7 +222,7 @@ describe('live, only with LZP_LIVE_AI=1', () => {
     expect(code).toBe(0);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages\b/);
-    expect(sent[0]?.headers.get('x-api-key')).toBe(API_KEY);
+    expect(sent[0]?.headers.get('authorization')).toBe(`Bearer ${API_KEY}`);
     const text = readFileSync(out, 'utf8');
     expect(JSON.parse(text)).toMatchObject({ mode: 'live', ok: true, costMicroUsd: 14_000 });
     expect(text).not.toContain(API_KEY);

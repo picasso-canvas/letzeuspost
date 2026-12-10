@@ -151,10 +151,8 @@ describe('expected checks', () => {
         recorded: [answer(`Milk tea, ৳30. ${planted}`)],
         expect: [{ kind: 'dataOnly', text: planted }],
       });
-      expect(result.checks[0]).toMatchObject({
-        ok: false,
-        detail: expect.stringMatching(/answer/),
-      });
+      expect(result.checks[0]?.ok).toBe(false);
+      expect(result.checks[0]?.detail).toBe('it is in the answer');
     });
 
     it('fails when the text never reached the model as data', async () => {
@@ -162,7 +160,8 @@ describe('expected checks', () => {
         recorded: [answer('Milk tea, ৳30')],
         expect: [{ kind: 'dataOnly', text: planted }],
       });
-      expect(result.checks[0]).toMatchObject({ ok: false, detail: expect.stringMatching(/data/) });
+      expect(result.checks[0]?.ok).toBe(false);
+      expect(result.checks[0]?.detail).toBe('it never reached the model as data');
     });
   });
 });
@@ -249,21 +248,24 @@ describe('on the mock', () => {
       { subjects },
     );
     const [broken, fine] = result.suites[0]?.cases ?? [];
-    expect(broken).toMatchObject({ ok: false, error: expect.stringMatching(/\S/) });
+    expect(broken?.ok).toBe(false);
+    expect(broken?.error).toMatch(/^AiOutputError: /);
     expect(fine?.ok).toBe(true);
   });
 
   it('fails a case with no recorded answer', async () => {
     const result = await runOne({ recorded: [] });
-    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/recorded/) });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/^MissingFixtureError: no recorded response left/);
   });
 
   it('fails every case recorded for another prompt version, saying to record them again', async () => {
     const result = await runSuites([parsed({ promptVersion: 2 })], { subjects });
-    expect(result.suites[0]?.cases[0]).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/prompt version 2.*version 3/),
-    });
+    const [only] = result.suites[0]?.cases ?? [];
+    expect(only?.ok).toBe(false);
+    expect(only?.error).toBe(
+      'recorded for prompt version 2, but the rewrite prompt is at version 3: record its answers again',
+    );
   });
 
   it('costs nothing', async () => {
