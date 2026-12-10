@@ -14,7 +14,11 @@ describe('evalsScope', () => {
   });
 
   it('skips when nothing that can change an eval result changed', () => {
-    const scope = evalsScope(['apps/web/src/page.tsx', 'docs/plan/17-testing.md', 'config/plans.ts']);
+    const scope = evalsScope([
+      'apps/web/src/page.tsx',
+      'docs/plan/17-testing.md',
+      'config/plans.ts',
+    ]);
     expect(scope.run).toBe(false);
     expect(scope.reason).toMatch(/nothing/i);
   });
