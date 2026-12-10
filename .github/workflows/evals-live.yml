@@ -3,7 +3,10 @@
 #
 # Never on pull_request: GitHub hands secrets to runs from branches in the same repo, and a PR's code must not meet the
 # key. It runs weekly on main, and by hand (workflow_dispatch): for a PR that touches AI paths, Athena starts it on the
-# PR branch after the reviews pass (§20 part 6).
+# PR branch after the reviews pass (§20 part 6). The command, with a small budget:
+#   gh workflow run evals-live.yml --ref <pr-branch> -f max_cost_usd=2
+# The merge gate asks for this job's run on the head commit of a PR that changes a file in the `conditionalChecks`
+# entry of .github/merge-gate.json (#521); a push after the run makes it a run on an older commit, so start it last.
 #
 # The key is `EVALS_ANTHROPIC_API_KEY`, a secret of the `evals-live` environment (a dedicated Anthropic Console
 # workspace with a $75 monthly limit, §17): Zeus creates the environment and the secret. Until then the runner exits 2
