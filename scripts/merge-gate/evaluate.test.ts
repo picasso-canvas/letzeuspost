@@ -267,12 +267,29 @@ describe('evaluate', () => {
     const config = parseConfig(
       readFileSync(new URL('../../.github/merge-gate.json', import.meta.url), 'utf8'),
     );
-    expect(config.requiredChecks).toEqual(['ci', 'risk-gate', 'design', 'services']);
+    expect(config.requiredChecks).toEqual(['ci', 'risk-gate', 'design', 'services', 'evals']);
     const withoutDesign = facts({
       config,
       reviews: [review('argus'), review('iris')],
     });
     expect(failedIds(withoutDesign)).toEqual([3]);
+  });
+
+  it("requires the evals job under the repo's own merge-gate.json (#519)", () => {
+    const config = parseConfig(
+      readFileSync(new URL('../../.github/merge-gate.json', import.meta.url), 'utf8'),
+    );
+    expect(config.requiredChecks).toContain('evals');
+    const passed = (name: string) => ({
+      name,
+      status: 'completed',
+      conclusion: 'success',
+      app: 'github-actions',
+    });
+    const others = config.requiredChecks.filter((name) => name !== 'evals').map(passed);
+    // Every other required check is green: a PR with no `evals` run is refused on item 3, and the run clears it.
+    expect(failedIds(facts({ config, checkRuns: others }))).toContain(3);
+    expect(failedIds(facts({ config, checkRuns: [...others, passed('evals')] }))).not.toContain(3);
   });
 
   it("requires the services job under the repo's own merge-gate.json (#67)", () => {
