@@ -1,5 +1,5 @@
 {
-  "requiredChecks": ["ci", "risk-gate", "design", "services"],
+  "requiredChecks": ["ci", "risk-gate", "design", "services", "evals"],
   "requireTierLabel": true,
   "requireIris": true,
   "uiPaths": [

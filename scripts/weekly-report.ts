@@ -7,7 +7,8 @@
 // report. Its Lessons section lists each finding type found on 2 or more PRs, with its prevention from
 // docs/ops/lessons.md (§19 Learning loop). Prints the report; --create opens it as an `audit` issue.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntryPoint } from './lib/entry.ts';
@@ -115,6 +116,79 @@ export interface ReportData {
   lessons?: LessonRow[];
   /** Each batch's features, from the `feature:<slug>` labels of the issues it closed (#139). */
   batchFeatures?: Record<number, string[]>;
+  /** The latest `evals-live` run on main (#519); `unreadable` when it exists but its result couldn't be read. */
+  evals?: { at: string; result: LiveEvals } | 'unreadable' | 'no-result';
+}
+
+/** The part of the eval runner's JSON result (packages/ai/evals/runner.ts) a live run's report line needs. */
+export interface LiveEvals {
+  mode: 'live';
+  ok: boolean;
+  costMicroUsd: number;
+  suites: {
+    suite: string;
+    passed: number;
+    total: number;
+    passRate: number;
+    threshold: number;
+    ok: boolean;
+  }[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+const count = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** A live run's result, or undefined for anything else: a mock run, a broken file, a number out of range. */
+export function parseEvalsResult(text: string): LiveEvals | undefined {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(raw) || raw.mode !== 'live' || typeof raw.ok !== 'boolean') return undefined;
+  if (!count(raw.costMicroUsd) || !Array.isArray(raw.suites)) return undefined;
+  const suites: LiveEvals['suites'] = [];
+  for (const entry of raw.suites as unknown[]) {
+    if (!isRecord(entry) || typeof entry.suite !== 'string' || typeof entry.ok !== 'boolean') {
+      return undefined;
+    }
+    const { suite, passed, total, passRate, threshold, ok } = entry;
+    if (![passed, total, passRate, threshold].every(count)) return undefined;
+    suites.push({
+      suite,
+      passed: passed as number,
+      total: total as number,
+      passRate: passRate as number,
+      threshold: threshold as number,
+      ok,
+    });
+  }
+  return { mode: 'live', ok: raw.ok, costMicroUsd: raw.costMicroUsd, suites };
+}
+
+const percent = (fraction: number) => `${String(Number((fraction * 100).toFixed(1)))}%`;
+
+function evalsLines(evals: ReportData['evals']): string[] {
+  if (evals === undefined) return ['No live eval run has finished yet.'];
+  if (evals === 'unreadable') return ['The latest live eval result could not be read.'];
+  if (evals === 'no-result') return ['Live eval runs have finished, but none produced a result.'];
+  const below = evals.result.suites.filter(({ ok }) => !ok).length;
+  return [
+    `Latest live run: ${evals.at.slice(0, 10)}, cost $${(evals.result.costMicroUsd / 1_000_000).toFixed(2)}; ` +
+      (below === 0
+        ? 'every suite reached its threshold.'
+        : `${String(below)} of ${String(evals.result.suites.length)} suites below their threshold.`),
+    '',
+    '| Suite | Cases passed | Pass rate | Threshold | Result |',
+    '|---|---|---|---|---|',
+    ...evals.result.suites.map(
+      (s) =>
+        `| \`${s.suite.replace(/[`|\r\n]/g, '')}\` | ${String(s.passed)}/${String(s.total)} | ${percent(s.passRate)} | ${percent(s.threshold)} | ${s.ok ? 'pass' : 'FAIL'} |`,
+    ),
+  ];
 }
 
 /** Every day of `now`'s month up to `now`, as `YYYY-MM-DD` (UTC). */
@@ -296,9 +370,10 @@ export function renderReport(d: ReportData): string {
         ),
       );
   }
+  lines.push('', '## Product evals', '', ...evalsLines(d.evals));
   lines.push(
     '',
-    "_AI usage against Zeus's limits, flaky tests and product evals are added as they start (§19)._",
+    "_AI usage against Zeus's limits and flaky tests are added as they start (§19)._",
     '',
     '🦉 Athena',
   );
@@ -314,6 +389,65 @@ function run(cmd: string, args: string[], input?: string): string {
     input,
     stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
   });
+}
+
+/**
+ * The latest finished `evals-live` run on main and its result (#519). A run whose suites missed a threshold finishes
+ * as a failure and counts: that is the result the report is for. Not a run before the workflow exists, and not a smoke
+ * run on a PR branch.
+ */
+/**
+ * The newest run with a result. A run that uploaded none (no key, the budget reached, cancelled) is skipped, so it
+ * doesn't hide the last good result; the newest result that is not valid is reported, not replaced by an older one.
+ */
+export function pickEvals(
+  runs: readonly { databaseId: number; createdAt: string }[],
+  fetchResult: (id: number) => string | undefined,
+): ReportData['evals'] {
+  if (runs.length === 0) return undefined;
+  for (const { databaseId, createdAt } of runs) {
+    const text = fetchResult(databaseId);
+    if (text === undefined) continue;
+    const result = parseEvalsResult(text);
+    return result === undefined ? 'unreadable' : { at: createdAt, result };
+  }
+  return 'no-result';
+}
+
+function latestEvals(): ReportData['evals'] {
+  try {
+    const runs = JSON.parse(
+      run('gh', [
+        'run',
+        'list',
+        '-R',
+        REPO,
+        '--workflow',
+        'evals-live.yml',
+        '--branch',
+        'main',
+        '--status',
+        'completed',
+        '--limit',
+        '10',
+        '--json',
+        'databaseId,createdAt',
+      ]),
+    ) as { databaseId: number; createdAt: string }[];
+    return pickEvals(runs, (id) => {
+      const dir = mkdtempSync(join(tmpdir(), 'lzp-evals-'));
+      try {
+        run('gh', ['run', 'download', String(id), '-R', REPO, '-n', 'evals-result', '-D', dir]);
+        return readFileSync(join(dir, 'result.json'), 'utf8');
+      } catch {
+        return undefined; // no artifact on this run
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  } catch {
+    return 'unreadable';
+  }
 }
 
 function readJsonLines<T>(path: string): T[] {
@@ -461,6 +595,7 @@ function main(argv: string[]): number {
       since,
     ),
     batchFeatures,
+    evals: latestEvals(),
     actionsMinutes: monthMinutes(),
     lessons: lessonRows(
       countLessons(readFindings()),
