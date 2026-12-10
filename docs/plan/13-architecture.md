@@ -111,7 +111,7 @@ docs/               plan/, design/
 packages/auth/**            packages/core/src/permissions/**    packages/core/src/quotas/**
 packages/db/**              packages/ai/prompts/**              packages/ai/policy/**
 config/models.ts            config/providers.ts                 config/plans.ts             config/env.ts
-config/ai-limits.ts         packages/ai/src/caps/**
+config/ai-limits.ts         packages/ai/src/caps/**             packages/ai/evals/**
 package.json  **/package.json  pnpm-lock.yaml  pnpm-workspace.yaml  docker/**  .github/**  .claude/**
 **/CLAUDE.md  DESIGN.md  docs/plan/**  tsconfig*.json  **/tsconfig*.json  **/eslint.config.*  **/vitest.config.*  **/playwright.config.*
 scripts/**  .prettierrc*  .prettierignore  .gitleaks.toml  .npmrc  .nvmrc  .mcp.json  .husky/**  .gitattributes  .vscode/**
@@ -126,6 +126,8 @@ identical to `.github/sensitive-paths.txt`. The last line adds three areas §20 
 client review page (no-account access).
 `config/ai-limits.ts` and `packages/ai/src/caps/**` (the cost caps and their limits, §22 control 8) were added on 2026-12-08
 (Zeus, in chat; record: [#509 comment](https://github.com/picasso-canvas/letzeuspost/issues/509#issuecomment-7520886878)).
+`packages/ai/evals/**` (the eval suites, cases and thresholds, §22) was added on 2026-12-10 (decided in chat; record:
+[#435 comment](https://github.com/picasso-canvas/letzeuspost/issues/435#issuecomment-7583744236)).
 
 ### Data model
 
