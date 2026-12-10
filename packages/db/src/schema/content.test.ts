@@ -113,6 +113,13 @@ describe('the content tables', () => {
         'authorTask',
         'reason',
         'changedFields',
+        'banglaNaturalness',
+        'banglaSpellingGrammar',
+        'banglaRegister',
+        'banglaCulturalFit',
+        'banglaClarity',
+        'banglaNotes',
+        'banglaJudgeVersion',
         'createdAt',
       ].sort(),
     );
@@ -291,9 +298,13 @@ describe('the content tables', () => {
     expect(checkOf(render, 'render_storage_key_check')).toContain(
       "storage_key = 'ws/' || workspace_id::text || '/renders/' || content_hash || '.' || format",
     );
+    // Each check is in a migration: 0014 made most; a later one adds its own (`ADD CONSTRAINT "…" CHECK (`).
     for (const table of TABLES) {
       for (const check of getTableConfig(table).checks) {
-        expect(text, check.name).toContain(`CONSTRAINT "${check.name}" CHECK (`);
+        expect(
+          migrations.some((each) => each.includes(`CONSTRAINT "${check.name}" CHECK (`)),
+          check.name,
+        ).toBe(true);
       }
     }
   });
@@ -342,6 +353,85 @@ describe('the content tables', () => {
       'GRANT UPDATE ("linked_post_id", "networks", "date", "status", "status_reason", "current_version", "flags", "updated_at") ON "post" TO lzp_app;',
     ]);
     expect(text).not.toMatch(/lzp_auth/);
+  });
+});
+
+const BANGLA_SCORES = [
+  'bangla_naturalness',
+  'bangla_spelling_grammar',
+  'bangla_register',
+  'bangla_cultural_fit',
+  'bangla_clarity',
+] as const;
+const banglaFile = files.find((name) => name.endsWith('_post_version_bangla.sql'));
+const banglaText =
+  banglaFile === undefined ? '' : readFileSync(new URL(banglaFile, folder), 'utf8');
+const validateFile = files.find((name) => name.endsWith('_post_version_bangla_validate.sql'));
+const validateText =
+  validateFile === undefined ? '' : readFileSync(new URL(validateFile, folder), 'utf8');
+/** A migration's statements, without its comments. */
+const statementsOf = (sqlText: string) => sqlText.replace(/^--.*$/gm, '');
+
+describe('the banglaJudge scores of a version (#430, §09 Native Bangla)', () => {
+  it('keeps the five scores, the notes and the prompt version with the version, empty on one not judged', () => {
+    const columns = Object.values(getTableColumns(postVersion));
+    const named = (name: string) => columns.find((column) => column.name === name);
+    for (const name of [...BANGLA_SCORES, 'bangla_judge_version']) {
+      expect(named(name)?.getSQLType(), name).toBe('bigint');
+      expect(named(name)?.notNull, name).toBe(false);
+      expect(named(name)?.hasDefault, name).toBe(false);
+    }
+    expect(named('bangla_notes')?.getSQLType()).toBe('text[]');
+    expect(named('bangla_notes')?.notNull).toBe(false);
+  });
+
+  it('holds all of a judgement or none, each score 1 to 5, and a note for each score below 4', () => {
+    const rule = checkOf(postVersion, 'post_version_bangla_check');
+    for (const name of [...BANGLA_SCORES, 'bangla_notes', 'bangla_judge_version']) {
+      // Each column is empty in one branch and named not null in the other: a NULL can't make the check pass.
+      expect(rule, name).toContain(`${name} is null`);
+      expect(rule, name).toContain(`${name} is not null`);
+    }
+    for (const name of BANGLA_SCORES) expect(rule, name).toContain(`${name} between 1 and 5`);
+    expect(rule).toContain('bangla_judge_version >= 1');
+    expect(rule).toContain('cardinality(bangla_notes) <= 10');
+    expect(rule).toContain('array_position(bangla_notes, null) is null');
+    expect(rule).toContain("length(array_to_string(bangla_notes, '')) <= 6000");
+    expect(rule).toContain(
+      'least(bangla_naturalness, bangla_spelling_grammar, bangla_register, bangla_cultural_fit, bangla_clarity) >= 4 or cardinality(bangla_notes) >= 1',
+    );
+  });
+
+  it('is added by an expand-only migration, its check NOT VALID and validated in the next one', () => {
+    expect(banglaFile).toBeDefined();
+    expect(validateFile).toBeDefined();
+    const at = (name: string | undefined) => files.indexOf(name ?? '');
+    expect(at(validateFile)).toBe(at(banglaFile) + 1);
+    for (const name of [...BANGLA_SCORES, 'bangla_judge_version']) {
+      expect(banglaText).toContain(
+        `ALTER TABLE "post_version" ADD COLUMN IF NOT EXISTS "${name}" bigint;`,
+      );
+    }
+    expect(banglaText).toContain(
+      'ALTER TABLE "post_version" ADD COLUMN IF NOT EXISTS "bangla_notes" text[];',
+    );
+    expect(banglaText).toMatch(
+      /ALTER TABLE "post_version" ADD CONSTRAINT "post_version_bangla_check" CHECK \([^;]*\) NOT VALID;/,
+    );
+    expect(validateText).toContain(
+      'ALTER TABLE "post_version" VALIDATE CONSTRAINT "post_version_bangla_check";',
+    );
+    for (const each of [banglaText, validateText]) {
+      expect(each).toContain("SET LOCAL lock_timeout = '5s';");
+      expect(each).toContain("SET LOCAL statement_timeout = '60s';");
+      expect(statementsOf(each)).not.toMatch(
+        /\b(DROP|RENAME|ALTER\s+COLUMN|UPDATE\s+"|DELETE\s+FROM|TRUNCATE|INSERT\s+INTO|GRANT|REVOKE|DEFAULT)\b/i,
+      );
+    }
+    // The app role adds versions with their scores and can't change one: 0014's grant covers the new columns.
+    expect(grantsOn('post_version')).toEqual([
+      'GRANT SELECT, INSERT ON "post_version" TO lzp_app;',
+    ]);
   });
 });
 

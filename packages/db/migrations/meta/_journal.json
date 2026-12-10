@@ -127,6 +127,20 @@
       "when": 1796745600000,
       "tag": "0017_ai_spend_today",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796836283004,
+      "tag": "0018_post_version_bangla",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796836283005,
+      "tag": "0019_post_version_bangla_validate",
+      "breakpoints": true
     }
   ]
 }

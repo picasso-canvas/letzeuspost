@@ -1,8 +1,8 @@
 // The content tables (#450; §13 Data model, Content; §07 Posts; §11 Post statuses): a batch (one run of a job, §04),
 // the ideas its plan holds, the posts made from them, every version of each post, and the renders the versions share.
 //
-// Written by hand in ../../migrations/0014_content.sql (§13 A4), like ./brands.ts. Change both together. Rules that live
-// only there:
+// Written by hand in ../../migrations/0014_content.sql (§13 A4), like ./brands.ts, and `post_version`'s banglaJudge
+// scores in 0018 and 0019 (#430). Change both together. Rules that live only there:
 // - the app role's grants: it reads and adds a post's versions and the renders, and never changes or removes one
 //   (`post_version` is append-only, §13); it never moves a batch, idea or post to another workspace, brand or batch;
 // - the post status guard: a trigger that lets `post.status` move only along @lzp/core's moves (§11) for the brand's
@@ -238,6 +238,30 @@ export const post = pgTable(
   ],
 );
 
+/** The columns of a version's `banglaJudge` scores, in the rubric's order (§09). */
+const BANGLA_SCORES =
+  'bangla_naturalness, bangla_spelling_grammar, bangla_register, bangla_cultural_fit, bangla_clarity';
+const banglaColumns = [...BANGLA_SCORES.split(', '), 'bangla_notes', 'bangla_judge_version'];
+/**
+ * A judgement is whole or absent: every column empty, or every one set (named `is not null`, so a NULL can't make the
+ * check pass), each score 1 to 5, at most 10 notes, none of them null and 6000 characters in all, and a note when any
+ * score is below 4 (§09: the notes go to the editor). 0018 adds it NOT VALID; 0019 validates it.
+ */
+const BANGLA_CHECK = [
+  `(${banglaColumns.map((column) => `${column} is null`).join(' and ')})`,
+  ' or (',
+  [
+    ...banglaColumns.map((column) => `${column} is not null`),
+    ...BANGLA_SCORES.split(', ').map((column) => `${column} between 1 and 5`),
+    'bangla_judge_version >= 1',
+    'cardinality(bangla_notes) <= 10',
+    'array_position(bangla_notes, null) is null',
+    "length(array_to_string(bangla_notes, '')) <= 6000",
+    `(least(${BANGLA_SCORES}) >= 4 or cardinality(bangla_notes) >= 1)`,
+  ].join(' and '),
+  ')',
+].join('');
+
 export const postVersion = pgTable(
   'post_version',
   {
@@ -260,6 +284,16 @@ export const postVersion = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    // `banglaJudge`'s scores of a Bangla version (#430, §09 Native Bangla; added by 0018), each 1 to 5, its notes ("Label:
+    // note") and its prompt's version, for the admin panel and the weekly Bangla review (M6). All empty on a version
+    // nobody judged (an English post, a member's edit), or all set: `post_version_bangla_check`.
+    banglaNaturalness: bigint('bangla_naturalness', { mode: 'number' }),
+    banglaSpellingGrammar: bigint('bangla_spelling_grammar', { mode: 'number' }),
+    banglaRegister: bigint('bangla_register', { mode: 'number' }),
+    banglaCulturalFit: bigint('bangla_cultural_fit', { mode: 'number' }),
+    banglaClarity: bigint('bangla_clarity', { mode: 'number' }),
+    banglaNotes: text('bangla_notes').array(),
+    banglaJudgeVersion: bigint('bangla_judge_version', { mode: 'number' }),
     createdAt: time('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -289,6 +323,7 @@ export const postVersion = pgTable(
       ),
     ),
     check('post_version_reason_check', sql.raw('length(reason) <= 2000')),
+    check('post_version_bangla_check', sql.raw(BANGLA_CHECK)),
     workspaceScope(),
   ],
 );

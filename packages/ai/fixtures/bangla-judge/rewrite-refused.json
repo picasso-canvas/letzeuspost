@@ -1,0 +1,82 @@
+{
+  "name": "rewrite-refused",
+  "why": "The automatic rewrite answers twice with a Latin digit, which rewrite's checks refuse: the post stays as it was, and the first judgement's notes go to the editor.",
+  "promptVersion": 1,
+  "rewritePromptVersion": 1,
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "শীতের গল্প",
+        "title": "পিঠা সপ্তাহ ফিরে এসেছে আবার",
+        "body": "আপনার শীতের সকাল উপভোগ করুন আমাদের গরম ভাপা পিঠা দিয়ে, সকাল ৮টা থেকে।",
+        "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "আপনার দিন উপভোগ করুন! সকাল ৮টা থেকে আমরা খোলা।",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [],
+    "imageRequests": [{ "description": "A plate of pitha on a wooden table" }]
+  },
+  "judged": [
+    {
+      "scores": {
+        "naturalness": 2,
+        "spellingGrammar": 5,
+        "register": 5,
+        "culturalFit": 5,
+        "clarity": 5
+      },
+      "notes": [
+        {
+          "criterion": "naturalness",
+          "note": "Slide 1 body and Instagram caption: \"উপভোগ করুন\" is a word-for-word \"enjoy\"; say it the way people do, like \"শীতের সকালে গরম ভাপা পিঠা\"."
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "শীতের গল্প",
+          "title": "পিঠা সপ্তাহ ফিরে এল",
+          "body": "শীতের সকালে গরম ভাপা পিঠা, সকাল 8টা থেকে।",
+          "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "আপনার দিন উপভোগ করুন! সকাল ৮টা থেকে আমরা খোলা।",
+          "hashtags": ["#golpocafe"]
+        }
+      },
+      "sources": []
+    },
+    {
+      "slides": [
+        {
+          "layout": "cover",
+          "kicker": "শীতের গল্প",
+          "title": "পিঠা সপ্তাহ ফিরে এল",
+          "body": "শীতের সকালে গরম ভাপা পিঠা, সকাল 8টা থেকে।",
+          "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+        }
+      ],
+      "captions": {
+        "instagram": {
+          "text": "আপনার দিন উপভোগ করুন! সকাল ৮টা থেকে আমরা খোলা।",
+          "hashtags": ["#golpocafe"]
+        }
+      },
+      "sources": []
+    }
+  ],
+  "expected": { "rewritten": false, "warning": true, "judgements": 1, "editorNotes": 1 }
+}
