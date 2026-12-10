@@ -9,6 +9,7 @@ import {
   renderReport,
   type LogEntry,
   type MainCommit,
+  parseEvalsResult,
   parseReportArgs,
 } from './weekly-report.ts';
 
@@ -390,5 +391,56 @@ describe("the month's minutes, a day at a time (Argus F1 on #168)", () => {
       actionsMinutes: { month: '2026-11', minutes: 1234, capped: true },
     });
     expect(text).toContain('at least 1234 of the 2,000 free');
+  });
+});
+
+describe('the product evals section (#519)', () => {
+  const live = {
+    mode: 'live',
+    ok: false,
+    costMicroUsd: 4_250_000,
+    suites: [
+      { suite: 'policy', passed: 12, total: 12, passRate: 1, threshold: 1, ok: true },
+      { suite: 'quality', passed: 100, total: 120, passRate: 100 / 120, threshold: 0.9, ok: false },
+    ],
+  };
+  const base = {
+    week: '2026-W50',
+    merges: [],
+    titles: {},
+    unknown: [],
+    froze: false,
+    openSensitive: [],
+    needsZeus: [],
+    guardrailHits: {},
+  };
+
+  it('parses a live result and refuses anything else', () => {
+    expect(parseEvalsResult(JSON.stringify(live))?.suites).toHaveLength(2);
+    expect(parseEvalsResult(JSON.stringify({ ...live, mode: 'mock' }))).toBeUndefined();
+    expect(parseEvalsResult(JSON.stringify({ ...live, suites: 'x' }))).toBeUndefined();
+    expect(parseEvalsResult(JSON.stringify({ ...live, costMicroUsd: -1 }))).toBeUndefined();
+    expect(parseEvalsResult('not json')).toBeUndefined();
+    expect(parseEvalsResult('null')).toBeUndefined();
+  });
+
+  it('shows the latest live run: each suite, its pass rate against its threshold, and the cost', () => {
+    const text = renderReport({
+      ...base,
+      evals: { at: '2026-12-07T03:00:00Z', result: live as never },
+    });
+    expect(text).toContain('## Product evals');
+    expect(text).toContain('2026-12-07');
+    expect(text).toContain('| `policy` | 12/12 | 100% | 100% | pass |');
+    expect(text).toContain('| `quality` | 100/120 | 83.3% | 90% | FAIL |');
+    expect(text).toContain('$4.25');
+    expect(text).not.toContain('product evals are added as they start');
+  });
+
+  it('says plainly when there is no live run yet, and when it could not be read', () => {
+    expect(renderReport(base)).toContain('No live eval run has finished yet.');
+    expect(renderReport({ ...base, evals: 'unreadable' })).toContain(
+      'The latest live eval result could not be read.',
+    );
   });
 });
