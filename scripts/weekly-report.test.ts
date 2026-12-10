@@ -437,6 +437,15 @@ describe('the product evals section (#519)', () => {
     expect(text).not.toContain('product evals are added as they start');
   });
 
+  it('keeps a suite name from breaking the table', () => {
+    const odd = { ...live, suites: [{ ...live.suites[0], suite: 'po`l|icy\nx' }] };
+    const text = renderReport({
+      ...base,
+      evals: { at: '2026-12-07T03:00:00Z', result: odd as never },
+    });
+    expect(text).toContain('| `policyx` | 12/12 | 100% | 100% | pass |');
+  });
+
   it('says plainly when there is no live run yet, and when it could not be read', () => {
     expect(renderReport(base)).toContain('No live eval run has finished yet.');
     expect(renderReport({ ...base, evals: 'unreadable' })).toContain(

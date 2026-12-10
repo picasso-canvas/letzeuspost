@@ -11,6 +11,16 @@ const RUNS_ON = [
   'packages/ai/', // the tasks, prompts, policy, caps and the eval suites themselves
   'config/models.ts', // which model answers, and its price
   'config/providers.ts',
+  // What packages/ai imports: the output schemas, caption limits, brand kit, fonts. scripts/evals-scope.test.ts fails
+  // when the AI package reaches a file this list doesn't cover.
+  'packages/core/',
+  'packages/render/',
+  'config/networks.ts',
+  // What it is built and run with: the SDK and zod versions, the Node version.
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  '.nvmrc',
 ];
 
 export function evalsScope(files: readonly string[]): { run: boolean; reason: string } {

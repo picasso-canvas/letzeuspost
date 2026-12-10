@@ -9,6 +9,10 @@
 # workspace with a $75 monthly limit, §17): Zeus creates the environment and the secret. Until then the runner exits 2
 # with "no key" before any request.
 #
+# The environment needs protection rules, or a dispatch on any branch gets the key, including a builder branch whose
+# code hasn't been reviewed. The workflow can't check them: Zeus sets them (required reviewers, or deployment branches
+# limited to `main`) and records the choice on #519 before the first live run.
+#
 # The result is the artifact `evals-result` (result.json); scripts/weekly-report.ts reads the latest one from main.
 name: evals-live
 
@@ -38,6 +42,9 @@ jobs:
     environment: evals-live
     permissions:
       contents: read
+    env:
+      # The schedule's 10 or the dispatch's input; checked below before the key is in any step's environment.
+      BUDGET_USD: ${{ github.event_name == 'workflow_dispatch' && inputs.max_cost_usd || '10' }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,13 +63,20 @@ jobs:
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      # The budget is the schedule's 10 or the dispatch's input; the runner refuses a live run without a valid one
-      # (exit 2, before any request), so a bad input costs nothing.
+      # One dispatch must not spend the shared $75 a month (staging uses it too): a positive decimal of at most 10, or
+      # no run. The runner checks its budget as well (exit 2); this is the cap on top, and the key isn't in this step.
+      - name: Check the budget
+        run: |
+          if ! printf '%s' "$BUDGET_USD" | grep -Eq '^[0-9]+(\.[0-9]+)?$' \
+            || ! awk -v b="$BUDGET_USD" 'BEGIN { exit !(b > 0 && b <= 10) }'; then
+            echo "::error::max_cost_usd must be a number above 0 and at most 10, got: $BUDGET_USD"
+            exit 1
+          fi
+
       - name: Run the evals (live)
         env:
           LZP_LIVE_AI: '1'
           ANTHROPIC_API_KEY: ${{ secrets.EVALS_ANTHROPIC_API_KEY }}
-          BUDGET_USD: ${{ github.event_name == 'workflow_dispatch' && inputs.max_cost_usd || '10' }}
         run: node packages/ai/evals/run.ts --max-cost-usd "$BUDGET_USD" --out "$RUNNER_TEMP/evals/result.json"
 
       - name: Upload the result

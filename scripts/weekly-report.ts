@@ -185,7 +185,7 @@ function evalsLines(evals: ReportData['evals']): string[] {
     '|---|---|---|---|---|',
     ...evals.result.suites.map(
       (s) =>
-        `| \`${s.suite}\` | ${String(s.passed)}/${String(s.total)} | ${percent(s.passRate)} | ${percent(s.threshold)} | ${s.ok ? 'pass' : 'FAIL'} |`,
+        `| \`${s.suite.replace(/[`|\r\n]/g, '')}\` | ${String(s.passed)}/${String(s.total)} | ${percent(s.passRate)} | ${percent(s.threshold)} | ${s.ok ? 'pass' : 'FAIL'} |`,
     ),
   ];
 }
