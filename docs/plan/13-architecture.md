@@ -126,8 +126,8 @@ identical to `.github/sensitive-paths.txt`. The last line adds three areas §20 
 client review page (no-account access).
 `config/ai-limits.ts` and `packages/ai/src/caps/**` (the cost caps and their limits, §22 control 8) were added on 2026-12-08
 (Zeus, in chat; record: [#509 comment](https://github.com/picasso-canvas/letzeuspost/issues/509#issuecomment-7520886878)).
-`packages/ai/evals/**` (the eval suites, cases and thresholds, §22) was added on 2026-12-10 (decided in chat; record:
-[#435 comment](https://github.com/picasso-canvas/letzeuspost/issues/435#issuecomment-7583744236)).
+`packages/ai/evals/**` (the eval suites, cases and thresholds, §22) was added on 2026-12-10 (Zeus, in chat; record:
+[#435 comment](https://github.com/picasso-canvas/letzeuspost/issues/435#issuecomment-7583744236), confirmed in [#516 comment](https://github.com/picasso-canvas/letzeuspost/issues/516#issuecomment-7594027446)).
 
 ### Data model
 
