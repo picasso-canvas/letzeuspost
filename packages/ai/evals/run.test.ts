@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { extractSourceTask } from '../src/tasks/extract-source.ts';
 import { tagAsset } from '../src/tasks/tag-asset.ts';
 import { main } from './run.ts';
+import { MAX_OUTPUT_TOKENS } from './runner.ts';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const passing = join(FIXTURES, 'passing-suite.json');
@@ -168,16 +169,22 @@ describe('on the mock', () => {
 });
 
 describe('live, only with LZP_LIVE_AI=1', () => {
-  /** A stubbed Messages API that answers each call with the passing case's recorded answer. */
-  function stubbedApi() {
-    const sent: { url: string; headers: Headers }[] = [];
+  const LIVE = { LZP_LIVE_AI: '1', ANTHROPIC_API_KEY: API_KEY };
+
+  /**
+   * A stubbed Messages API that answers each call with the passing case's recorded answer, reporting `outputTokens`
+   * (500 by default: $0.014 a call with the 1,000 input tokens).
+   */
+  function stubbedApi(outputTokens = 500) {
+    const sent: { url: string; headers: Headers; maxTokens: unknown }[] = [];
     const suite = JSON.parse(readFileSync(passing, 'utf8')) as {
       cases: { recorded: unknown[] }[];
     };
     const answer = suite.cases[0]?.recorded[0];
-    const stub: typeof globalThis.fetch = (input, init) => {
+    const stub: typeof globalThis.fetch = async (input, init) => {
       const request = new Request(input, init);
-      sent.push({ url: request.url, headers: request.headers });
+      const asked = (await request.json()) as { max_tokens?: unknown };
+      sent.push({ url: request.url, headers: request.headers, maxTokens: asked.max_tokens });
       const body = {
         id: 'msg_01',
         type: 'message',
@@ -192,7 +199,7 @@ describe('live, only with LZP_LIVE_AI=1', () => {
         diagnostics: null,
         usage: {
           input_tokens: 1_000,
-          output_tokens: 500,
+          output_tokens: outputTokens,
           cache_read_input_tokens: 0,
           cache_creation_input_tokens: 0,
           cache_creation: null,
@@ -200,12 +207,10 @@ describe('live, only with LZP_LIVE_AI=1', () => {
           iterations: null,
         },
       };
-      return Promise.resolve(
-        new Response(JSON.stringify(body), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      );
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
     };
     return { stub, sent };
   }
@@ -213,16 +218,16 @@ describe('live, only with LZP_LIVE_AI=1', () => {
   it('asks the Anthropic API with the key, records the cost, and never puts the key in the result', async () => {
     const { stub, sent } = stubbedApi();
     const out = join(tempDir(), 'live.json');
-    const { code, stderr } = await run(
-      ['--out', out, passing],
-      { LZP_LIVE_AI: '1', ANTHROPIC_API_KEY: API_KEY },
-      { fetch: stub },
-    );
+    const { code, stderr } = await run(['--max-cost-usd', '10', '--out', out, passing], LIVE, {
+      fetch: stub,
+    });
     expect(stderr).toMatch(/live run/);
     expect(code).toBe(0);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages\b/);
     expect(sent[0]?.headers.get('authorization')).toBe(`Bearer ${API_KEY}`);
+    // The budget's worst case counts the most output the provider asks for.
+    expect(sent[0]?.maxTokens).toBeLessThanOrEqual(MAX_OUTPUT_TOKENS);
     const text = readFileSync(out, 'utf8');
     expect(JSON.parse(text)).toMatchObject({ mode: 'live', ok: true, costMicroUsd: 14_000 });
     expect(text).not.toContain(API_KEY);
@@ -232,10 +237,61 @@ describe('live, only with LZP_LIVE_AI=1', () => {
 
   it('refuses to start without ANTHROPIC_API_KEY: exit 2, no call', async () => {
     const { stub, sent } = stubbedApi();
-    const { code, stderr } = await run([passing], { LZP_LIVE_AI: '1' }, { fetch: stub });
+    const { code, stderr } = await run(
+      ['--max-cost-usd', '10', passing],
+      { LZP_LIVE_AI: '1' },
+      { fetch: stub },
+    );
     expect(code).toBe(2);
     expect(stderr).toMatch(/ANTHROPIC_API_KEY/);
     expect(sent).toEqual([]);
+  });
+
+  it('refuses to start without a run budget: exit 2, no call', async () => {
+    const { stub, sent } = stubbedApi();
+    const { code, stdout, stderr } = await run([passing], LIVE, { fetch: stub });
+    expect(code).toBe(2);
+    expect(stderr).toMatch(/--max-cost-usd/);
+    expect(stdout).toBe('');
+    expect(sent).toEqual([]);
+  });
+
+  it.each([['0'], ['-1'], ['ten'], ['Infinity'], ['1e400'], ['']])(
+    'refuses a run budget of %j: exit 2, no call',
+    async (budget) => {
+      const { stub, sent } = stubbedApi();
+      const { code, stderr } = await run(['--max-cost-usd', budget, passing], LIVE, {
+        fetch: stub,
+      });
+      expect(code).toBe(2);
+      expect(stderr).toMatch(/--max-cost-usd/);
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it('stops when the budget runs out partway: exit 2, naming the case, and the rest send no request', async () => {
+    const dir = tempDir();
+    const suite = JSON.parse(readFileSync(passing, 'utf8')) as { cases: { id: string }[] };
+    const [only] = suite.cases;
+    const ids = ['first', 'second', 'third', 'fourth'];
+    const file = join(dir, 'four.json');
+    writeFileSync(file, JSON.stringify({ ...suite, cases: ids.map((id) => ({ ...only, id })) }));
+    // Each call reports $10.004 (1,000 input and 500,000 output tokens). A call's worst case is at least $0.32 (16,000
+    // output tokens at $20 a million) and well under $10, so $20.30 lets two calls through, and the third could pass it.
+    const { stub, sent } = stubbedApi(500_000);
+    const { code, stdout, stderr } = await run(['--max-cost-usd', '20.30', file], LIVE, {
+      fetch: stub,
+    });
+    expect(code).toBe(2);
+    expect(sent).toHaveLength(2);
+    expect(stderr).toMatch(/menu-facts.*third/);
+    expect(stderr).toMatch(/\$20\.0080 spent/);
+    expect(stdout).toBe('');
+  });
+
+  it('takes a budget on the mock too, where nothing costs', async () => {
+    const { code } = await run(['--max-cost-usd', '0.01', passing]);
+    expect(code).toBe(0);
   });
 });
 

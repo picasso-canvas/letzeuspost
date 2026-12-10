@@ -7,9 +7,12 @@ import type { AiProvider, AiRequest } from '../src/provider.ts';
 import type { TaskDefinition } from '../src/runner.ts';
 import {
   defineSubject,
+  EvalBudgetError,
+  MAX_OUTPUT_TOKENS,
   parseSuite,
   runSuites,
   summary,
+  worstCaseMicroUsd,
   type EvalResult,
   type Subject,
 } from './runner.ts';
@@ -292,7 +295,7 @@ describe('on a live provider', () => {
           cases: [caseOf({ recorded: [] }), caseOf({ id: 'two', recorded: [] })],
         }),
       ],
-      { subjects, provider: live },
+      { subjects, provider: live, budgetMicroUsd: 10_000_000 },
     );
     expect(result.mode).toBe('live');
     expect(calls.map(({ task, promptVersion }) => [task, promptVersion])).toEqual([
@@ -306,6 +309,136 @@ describe('on a live provider', () => {
     ]);
     expect(result.suites[0]?.costMicroUsd).toBe(28_000);
     expect(result.costMicroUsd).toBe(28_000);
+  });
+});
+
+describe('the worst case of a call, before it is sent', () => {
+  const request = (overrides: Partial<AiRequest> = {}): AiRequest => ({
+    task: 'rewrite',
+    promptVersion: 3,
+    model: 'claude-opus-5-5',
+    effort: 'low',
+    instructions: 'Rewrite the text for the brand.',
+    data: 'x',
+    images: [],
+    output: RewriteSchema,
+    webSearch: false,
+    ...overrides,
+  });
+  /** config/models.ts's highest token price, $20 a million: micro-dollars per token. */
+  const TOP = 20;
+
+  it('counts the most output a call may write, at the highest token price', () => {
+    expect(worstCaseMicroUsd(request())).toBeGreaterThanOrEqual(MAX_OUTPUT_TOKENS * TOP);
+  });
+
+  it('counts every byte of the data as a token: a Bangla letter is three', () => {
+    const bangla = 'দ'.repeat(10_000);
+    const more = worstCaseMicroUsd(request({ data: bangla })) - worstCaseMicroUsd(request());
+    expect(more).toBeGreaterThanOrEqual((Buffer.byteLength(bangla) - 1) * TOP);
+  });
+
+  it('counts the instructions and the output schema too', () => {
+    const long = 'Rewrite it. '.repeat(1_000);
+    expect(worstCaseMicroUsd(request({ instructions: long }))).toBeGreaterThan(
+      worstCaseMicroUsd(request()) + (long.length - 100) * TOP,
+    );
+    const wide = z.strictObject({ text: z.string().describe('the text '.repeat(500)) });
+    expect(worstCaseMicroUsd(request({ output: wide }))).toBeGreaterThan(
+      worstCaseMicroUsd(request()) + 4_000 * TOP,
+    );
+  });
+
+  it('counts each image, and each web search a call may make', () => {
+    const image = { mediaType: 'image/png' as const, bytes: new Uint8Array(10) };
+    const plain = worstCaseMicroUsd(request());
+    expect(worstCaseMicroUsd(request({ images: [image, image] }))).toBeGreaterThan(
+      worstCaseMicroUsd(request({ images: [image] })),
+    );
+    expect(worstCaseMicroUsd(request({ images: [image] }))).toBeGreaterThan(plain);
+    // §09: at most 5 searches, $0.01 each, and what they bring back is read as input.
+    expect(worstCaseMicroUsd(request({ webSearch: true }))).toBeGreaterThan(plain + 5 * 10_000);
+  });
+});
+
+describe('the run budget, on a live provider', () => {
+  /** What each call reports: $0.10 (5,000 output tokens at $20 a million). */
+  const usage = { inputTokens: 0, outputTokens: 5_000, cachedTokens: 0, cacheWriteTokens: 0 };
+  const CALL = 100_000;
+
+  /** A live provider that answers `answers` in turn (the last one again), keeping each request it is sent. */
+  function liveAnswering(...answers: unknown[]) {
+    const calls: AiRequest[] = [];
+    const provider: AiProvider = {
+      complete: (request) => {
+        calls.push(request);
+        const output = answers[Math.min(calls.length, answers.length) - 1];
+        return Promise.resolve({ output, usage });
+      },
+    };
+    return { provider, calls };
+  }
+
+  const three = parsed({
+    cases: ['one', 'two', 'three'].map((id) => caseOf({ id, recorded: [] })),
+  });
+
+  /** The worst case of the cases' call: every case here sends the same request. */
+  async function worstCase(): Promise<number> {
+    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
+    await runSuites([parsed()], { subjects, provider, budgetMicroUsd: Number.MAX_SAFE_INTEGER });
+    const [first] = calls;
+    if (first === undefined) throw new Error('no call');
+    return worstCaseMicroUsd(first);
+  }
+
+  it('stops the run before the call that could pass it, naming the suite and the case; no later case is sent', async () => {
+    const worst = await worstCase();
+    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
+    // Room for two calls' spend and one call's worst case, not three calls.
+    const run = runSuites([three], { subjects, provider, budgetMicroUsd: 2 * CALL + worst - 1 });
+    const error = await run.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(EvalBudgetError);
+    expect(calls).toHaveLength(2);
+    expect(error).toMatchObject({ suite: 'rewrites', caseId: 'three', spentMicroUsd: 2 * CALL });
+    expect((error as Error).message).toMatch(/rewrites.*three/);
+  });
+
+  it('lets the run finish when the budget holds the last call’s worst case, exactly', async () => {
+    const worst = await worstCase();
+    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
+    const result = await runSuites([three], {
+      subjects,
+      provider,
+      budgetMicroUsd: 2 * CALL + worst,
+    });
+    expect(calls).toHaveLength(3);
+    expect(result).toMatchObject({ ok: true, costMicroUsd: 3 * CALL });
+  });
+
+  it('checks a retry too: a case’s second attempt is a call of its own', async () => {
+    const worst = await worstCase();
+    // The first answer breaks the schema, so the runner asks again.
+    const { provider, calls } = liveAnswering({}, answer('Milk tea, only ৳30'));
+    const run = runSuites([parsed()], { subjects, provider, budgetMicroUsd: CALL + worst - 1 });
+    await expect(run).rejects.toMatchObject({ caseId: 'plain', spentMicroUsd: CALL });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('sends nothing when the first call alone could pass it', async () => {
+    const worst = await worstCase();
+    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
+    const run = runSuites([three], { subjects, provider, budgetMicroUsd: worst - 1 });
+    await expect(run).rejects.toMatchObject({ caseId: 'one', spentMicroUsd: 0 });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])('refuses a budget of %s', async (budgetMicroUsd) => {
+    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
+    await expect(runSuites([three], { subjects, provider, budgetMicroUsd })).rejects.toThrow(
+      /budget/,
+    );
+    expect(calls).toEqual([]);
   });
 });
 
