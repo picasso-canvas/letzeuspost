@@ -104,4 +104,10 @@ describe("the repo's own sensitive-paths list", () => {
     expect(judge(['packages/ai/src/caps/check.test.ts'], list).tier).toBe('sensitive');
     expect(judge(['packages/ai/src/index.ts'], list).tier).toBe('routine');
   });
+
+  it('holds the eval suites and their thresholds: a product AI guardrail, §22 (#435)', () => {
+    expect(judge(['packages/ai/evals/suites/policy.json'], list).tier).toBe('sensitive');
+    expect(judge(['packages/ai/evals/harness/run.ts'], list).tier).toBe('sensitive');
+    expect(judge(['packages/ai/src/index.ts'], list).tier).toBe('routine');
+  });
 });
