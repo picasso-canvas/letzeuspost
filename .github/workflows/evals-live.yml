@@ -9,9 +9,11 @@
 # workspace with a $75 monthly limit, §17): Zeus creates the environment and the secret. Until then the runner exits 2
 # with "no key" before any request.
 #
-# The environment needs protection rules, or a dispatch on any branch gets the key, including a builder branch whose
-# code hasn't been reviewed. The workflow can't check them: Zeus sets them (required reviewers, or deployment branches
-# limited to `main`) and records the choice on #519 before the first live run.
+# Order matters for Zeus: create the environment, set its protection rules (required reviewers, or deployment branches
+# limited to `main`), record the choice on #519, and only then add the secret. From the moment the secret exists, a
+# branch with its own workflow (or its own copy of this one) that names `environment: evals-live` is handed the key
+# before any review has read its code; the rules are the only barrier and this file can't check them. A reviewer who
+# approves a run approves that branch's own workflow and code, so Zeus reads its diff first.
 #
 # The result is the artifact `evals-result` (result.json); scripts/weekly-report.ts reads the latest one from main.
 name: evals-live
