@@ -1120,4 +1120,10 @@ describe('stagingReviewers on the real risky-areas list', () => {
     expect(stagingReviewers(['packages/ai/src/caps/cost-cap.ts'], list)).toEqual(['cerberus']);
     expect(stagingReviewers(['packages/ai/src/index.ts'], list)).toEqual([]);
   });
+
+  it('sends the eval suites, thresholds and runner to Cerberus (#523)', () => {
+    expect(stagingReviewers(['packages/ai/evals/suites/policy.json'], list)).toEqual(['cerberus']);
+    expect(stagingReviewers(['packages/ai/evals/run.ts'], list)).toEqual(['cerberus']);
+    expect(stagingReviewers(['packages/ai/src/index.ts'], list)).toEqual([]);
+  });
 });
