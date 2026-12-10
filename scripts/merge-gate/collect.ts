@@ -194,8 +194,24 @@ export function parseConfig(text: string | null): GateConfig {
     }
     return value;
   };
+  // Absent means none; a malformed entry is refused, and so is one that could never be required (no paths).
+  const conditional = (value: unknown): GateConfig['conditionalChecks'] => {
+    if (value === undefined) return [];
+    const bad = () =>
+      new Error('merge-gate.json: conditionalChecks must be a list of { name, paths }');
+    if (!Array.isArray(value)) throw bad();
+    return value.map((entry: unknown) => {
+      if (typeof entry !== 'object' || entry === null) throw bad();
+      const { name, paths } = entry as { name?: unknown; paths?: unknown };
+      if (typeof name !== 'string' || name === '') throw bad();
+      if (!Array.isArray(paths) || paths.length === 0) throw bad();
+      if (!paths.every((p) => typeof p === 'string' && p !== '')) throw bad();
+      return { name, paths: paths as string[] };
+    });
+  };
   return {
     requiredChecks: list(raw.requiredChecks, 'requiredChecks'),
+    conditionalChecks: conditional(raw.conditionalChecks),
     requireTierLabel: raw.requireTierLabel === true,
     requireIris: raw.requireIris === true,
     uiPaths: list(raw.uiPaths, 'uiPaths'),

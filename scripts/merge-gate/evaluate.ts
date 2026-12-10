@@ -267,6 +267,21 @@ export function evaluate(f: Facts): GateResult {
       checks.push(`required check "${name}" didn't come from GitHub Actions`);
     }
   }
+  // A check that applies only when certain paths change (#521): present, from Actions and on the head commit. Its
+  // result is judged with the others below.
+  for (const { name, paths } of f.config.conditionalChecks) {
+    const made = f.changedFiles.filter((file) => matchesAny(file, paths));
+    if (made.length === 0) continue;
+    const why = `required because ${made.slice(0, 3).join(', ')}${made.length > 3 ? ` and ${String(made.length - 3)} more` : ''} match${made.length === 1 ? 'es' : ''} ${paths.join(', ')}`;
+    const runs = f.checkRuns.filter(
+      (run) => run.name === name && (run.sha == null || run.sha === f.headSha),
+    );
+    if (runs.length === 0)
+      checks.push(`required check "${name}" missing on ${f.headSha.slice(0, 7)} (${why})`);
+    else if (runs.some((run) => run.app !== 'github-actions')) {
+      checks.push(`required check "${name}" didn't come from GitHub Actions (${why})`);
+    }
+  }
   for (const run of f.checkRuns) {
     if (run.status !== 'completed') checks.push(`"${run.name}" is ${run.status}`);
     else if (run.conclusion !== 'success') {

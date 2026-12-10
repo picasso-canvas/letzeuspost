@@ -323,9 +323,9 @@ describe('evaluate', () => {
     });
 
     it('does not name the files that did not make it required', () => {
-      expect(detail(withLive(['packages/ui/src/button.ts', 'packages/ai/src/plan.ts']))).not.toMatch(
-        /button\.ts/,
-      );
+      expect(
+        detail(withLive(['packages/ui/src/button.ts', 'packages/ai/src/plan.ts'])),
+      ).not.toMatch(/button\.ts/);
     });
 
     it('matches a file by the second path too', () => {
