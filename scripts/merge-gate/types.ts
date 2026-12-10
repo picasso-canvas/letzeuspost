@@ -24,6 +24,8 @@ export interface ReviewRecord {
 /** `.github/merge-gate.json`, always read from `main`. */
 export interface GateConfig {
   requiredChecks: string[];
+  /** Checks required only on a PR that changes a file matching one of `paths` (#521). */
+  conditionalChecks: { name: string; paths: string[] }[];
   requireTierLabel: boolean;
   requireIris: boolean;
   uiPaths: string[];
