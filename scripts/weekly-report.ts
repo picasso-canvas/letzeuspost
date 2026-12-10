@@ -117,7 +117,7 @@ export interface ReportData {
   /** Each batch's features, from the `feature:<slug>` labels of the issues it closed (#139). */
   batchFeatures?: Record<number, string[]>;
   /** The latest `evals-live` run on main (#519); `unreadable` when it exists but its result couldn't be read. */
-  evals?: { at: string; result: LiveEvals } | 'unreadable';
+  evals?: { at: string; result: LiveEvals } | 'unreadable' | 'no-result';
 }
 
 /** The part of the eval runner's JSON result (packages/ai/evals/runner.ts) a live run's report line needs. */
@@ -174,6 +174,7 @@ const percent = (fraction: number) => `${String(Number((fraction * 100).toFixed(
 function evalsLines(evals: ReportData['evals']): string[] {
   if (evals === undefined) return ['No live eval run has finished yet.'];
   if (evals === 'unreadable') return ['The latest live eval result could not be read.'];
+  if (evals === 'no-result') return ['Live eval runs have finished, but none produced a result.'];
   const below = evals.result.suites.filter(({ ok }) => !ok).length;
   return [
     `Latest live run: ${evals.at.slice(0, 10)}, cost $${(evals.result.costMicroUsd / 1_000_000).toFixed(2)}; ` +
@@ -395,8 +396,25 @@ function run(cmd: string, args: string[], input?: string): string {
  * as a failure and counts: that is the result the report is for. Not a run before the workflow exists, and not a smoke
  * run on a PR branch.
  */
+/**
+ * The newest run with a result. A run that uploaded none (no key, the budget reached, cancelled) is skipped, so it
+ * doesn't hide the last good result; the newest result that is not valid is reported, not replaced by an older one.
+ */
+export function pickEvals(
+  runs: readonly { databaseId: number; createdAt: string }[],
+  fetchResult: (id: number) => string | undefined,
+): ReportData['evals'] {
+  if (runs.length === 0) return undefined;
+  for (const { databaseId, createdAt } of runs) {
+    const text = fetchResult(databaseId);
+    if (text === undefined) continue;
+    const result = parseEvalsResult(text);
+    return result === undefined ? 'unreadable' : { at: createdAt, result };
+  }
+  return 'no-result';
+}
+
 function latestEvals(): ReportData['evals'] {
-  let dir: string | undefined;
   try {
     const runs = JSON.parse(
       run('gh', [
@@ -411,31 +429,24 @@ function latestEvals(): ReportData['evals'] {
         '--status',
         'completed',
         '--limit',
-        '1',
+        '10',
         '--json',
         'databaseId,createdAt',
       ]),
     ) as { databaseId: number; createdAt: string }[];
-    const latest = runs[0];
-    if (latest === undefined) return undefined;
-    dir = mkdtempSync(join(tmpdir(), 'lzp-evals-'));
-    run('gh', [
-      'run',
-      'download',
-      String(latest.databaseId),
-      '-R',
-      REPO,
-      '-n',
-      'evals-result',
-      '-D',
-      dir,
-    ]);
-    const result = parseEvalsResult(readFileSync(join(dir, 'result.json'), 'utf8'));
-    return result === undefined ? 'unreadable' : { at: latest.createdAt, result };
+    return pickEvals(runs, (id) => {
+      const dir = mkdtempSync(join(tmpdir(), 'lzp-evals-'));
+      try {
+        run('gh', ['run', 'download', String(id), '-R', REPO, '-n', 'evals-result', '-D', dir]);
+        return readFileSync(join(dir, 'result.json'), 'utf8');
+      } catch {
+        return undefined; // no artifact on this run
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   } catch {
     return 'unreadable';
-  } finally {
-    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
   }
 }
 

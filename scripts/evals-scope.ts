@@ -16,6 +16,7 @@ const RUNS_ON = [
   'packages/core/',
   'packages/render/',
   'config/networks.ts',
+  'packages/db/src/seed/', // the sample brands the write-post fixtures import
   // What it is built and run with: the SDK and zod versions, the Node version.
   'package.json',
   'pnpm-lock.yaml',

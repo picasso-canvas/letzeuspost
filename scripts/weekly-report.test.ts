@@ -10,6 +10,7 @@ import {
   type LogEntry,
   type MainCommit,
   parseEvalsResult,
+  pickEvals,
   parseReportArgs,
 } from './weekly-report.ts';
 
@@ -444,6 +445,40 @@ describe('the product evals section (#519)', () => {
       evals: { at: '2026-12-07T03:00:00Z', result: odd as never },
     });
     expect(text).toContain('| `policyx` | 12/12 | 100% | 100% | pass |');
+  });
+
+  it('takes the newest run that has a result, and skips a run that produced none', () => {
+    const runs = [
+      { databaseId: 3, createdAt: '2026-12-14T03:00:00Z' }, // exit 2: no key, nothing uploaded
+      { databaseId: 2, createdAt: '2026-12-07T03:00:00Z' },
+      { databaseId: 1, createdAt: '2026-11-30T03:00:00Z' },
+    ];
+    const seen: number[] = [];
+    const picked = pickEvals(runs, (id) => {
+      seen.push(id);
+      return id === 3 ? undefined : JSON.stringify(live);
+    });
+    expect(picked).toMatchObject({ at: '2026-12-07T03:00:00Z' });
+    expect(seen).toEqual([3, 2]);
+  });
+
+  it('says so when runs finished but none produced a result, and when there are no runs', () => {
+    const runs = [{ databaseId: 3, createdAt: '2026-12-14T03:00:00Z' }];
+    expect(pickEvals(runs, () => undefined)).toBe('no-result');
+    expect(pickEvals([], () => 'x')).toBeUndefined();
+    expect(renderReport({ ...base, evals: 'no-result' })).toContain(
+      'Live eval runs have finished, but none produced a result.',
+    );
+  });
+
+  it('reports a newest result that is not valid rather than falling back to an older one', () => {
+    const runs = [
+      { databaseId: 2, createdAt: '2026-12-07T03:00:00Z' },
+      { databaseId: 1, createdAt: '2026-11-30T03:00:00Z' },
+    ];
+    expect(pickEvals(runs, (id) => (id === 2 ? 'not json' : JSON.stringify(live)))).toBe(
+      'unreadable',
+    );
   });
 
   it('says plainly when there is no live run yet, and when it could not be read', () => {
