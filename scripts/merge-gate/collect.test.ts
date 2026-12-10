@@ -218,6 +218,39 @@ describe('collectFacts', () => {
     expect(() => collectFacts(7, deps({ readMainFile: () => null }))).toThrow(/missing on main/);
     expect(() => parseConfig('{"requiredChecks":"ci"}')).toThrow(/requiredChecks/);
   });
+
+  describe('conditionalChecks (#521)', () => {
+    const base = {
+      requiredChecks: ['ci'],
+      uiPaths: [],
+      harnessPaths: [],
+    };
+    const parse = (conditionalChecks: unknown) =>
+      parseConfig(JSON.stringify({ ...base, conditionalChecks }));
+
+    it('is empty when the file has none', () => {
+      expect(parseConfig(JSON.stringify(base)).conditionalChecks).toEqual([]);
+    });
+
+    it('reads a check with the paths that make it required', () => {
+      const entry = { name: 'evals-live', paths: ['packages/ai/**', 'config/models.ts'] };
+      expect(parse([entry]).conditionalChecks).toEqual([entry]);
+    });
+
+    it.each([
+      ['not a list', 'evals-live'],
+      ['an entry that is not an object', ['evals-live']],
+      ['an entry with no name', [{ paths: ['a/**'] }]],
+      ['an empty name', [{ name: '', paths: ['a/**'] }]],
+      ['a name that is not a string', [{ name: 7, paths: ['a/**'] }]],
+      ['an entry with no paths', [{ name: 'x' }]],
+      ['an empty path list (it could never be required)', [{ name: 'x', paths: [] }]],
+      ['paths that are not strings', [{ name: 'x', paths: [1] }]],
+      ['an empty path', [{ name: 'x', paths: [''] }]],
+    ])('refuses %s', (_why, value) => {
+      expect(() => parse(value)).toThrow(/conditionalChecks/);
+    });
+  });
 });
 
 describe('collectFacts re-checks every pass against its transcript', () => {
