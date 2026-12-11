@@ -56,7 +56,7 @@ jobs:
       # runner that can't run (no suite, a broken suite). The failures are on stderr, in this step's log.
       - name: Run the evals (mock)
         if: ${{ steps.scope.outputs.run == 'true' }}
-        run: node packages/ai/evals/run.ts --out "$RUNNER_TEMP/evals/result.json"
+        run: mkdir -p "$RUNNER_TEMP/evals" && node packages/ai/evals/run.ts --out "$RUNNER_TEMP/evals/result.json"
 
       - name: Upload the result
         if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
