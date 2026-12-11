@@ -15,6 +15,9 @@ describe('evalsScope', () => {
     'config/providers.ts',
     // what packages/ai imports or is built with (Cerberus F1)
     'config/networks.ts',
+    // the cost caps packages/ai/src/caps reads: a change there can stop a run or a call
+    'config/ai-limits.ts',
+    'config/plans.ts',
     'packages/core/src/post-content/index.ts',
     'packages/core/src/text/graphemes.ts',
     'packages/render/src/fonts/library.ts',
@@ -29,7 +32,7 @@ describe('evalsScope', () => {
     const scope = evalsScope([
       'apps/web/src/page.tsx',
       'docs/plan/17-testing.md',
-      'config/plans.ts',
+      'docs/ops/lessons.md',
     ]);
     expect(scope.run).toBe(false);
     expect(scope.reason).toMatch(/nothing/i);
