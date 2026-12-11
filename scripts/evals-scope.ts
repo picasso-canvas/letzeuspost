@@ -16,6 +16,8 @@ const RUNS_ON = [
   'packages/core/',
   'packages/render/',
   'config/networks.ts',
+  'config/ai-limits.ts', // the cost caps packages/ai/src/caps reads: a change can stop a run or a call
+  'config/plans.ts', // the plan limits those caps are taken from
   'packages/db/src/seed/', // the sample brands the write-post fixtures import
   // What it is built and run with: the SDK and zod versions, the Node version.
   'package.json',
