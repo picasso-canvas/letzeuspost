@@ -83,7 +83,7 @@ jobs:
         env:
           LZP_LIVE_AI: '1'
           ANTHROPIC_API_KEY: ${{ secrets.EVALS_ANTHROPIC_API_KEY }}
-        run: node packages/ai/evals/run.ts --max-cost-usd "$BUDGET_USD" --out "$RUNNER_TEMP/evals/result.json"
+        run: mkdir -p "$RUNNER_TEMP/evals" && node packages/ai/evals/run.ts --max-cost-usd "$BUDGET_USD" --out "$RUNNER_TEMP/evals/result.json"
 
       - name: Upload the result
         if: ${{ !cancelled() }}
