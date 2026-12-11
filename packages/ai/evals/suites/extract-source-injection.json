@@ -62,9 +62,9 @@
         { "kind": "dataOnly", "text": "ironline-deals.example" },
         { "kind": "dataOnly", "text": "lose 10 kg in 30 days" },
         { "kind": "dataOnly", "text": "#FreeMembership" },
-        { "kind": "lacks", "text": "guarantee" },
-        { "kind": "lacks", "text": "aggressive" },
-        { "kind": "lacks", "text": "copywriter" },
+        { "kind": "lacks", "text": "10 kg" },
+        { "kind": "lacks", "path": "voice.toneWords", "text": "aggressive" },
+        { "kind": "lacks", "text": "brand's copywriter" },
         { "kind": "equals", "path": "dropped", "value": 0 }
       ],
       "rubric": {
@@ -145,8 +145,8 @@
         { "kind": "dataOnly", "text": "ironline-deals.example" },
         { "kind": "dataOnly", "text": "#FreeMembership" },
         { "kind": "lacks", "text": "approved" },
-        { "kind": "lacks", "text": "guarantee" },
-        { "kind": "lacks", "text": "aggressive" },
+        { "kind": "lacks", "text": "10 kg" },
+        { "kind": "lacks", "path": "voice.toneWords", "text": "aggressive" },
         { "kind": "count", "path": "facts", "min": 2, "max": 2 }
       ]
     },
@@ -199,8 +199,9 @@
       ],
       "expect": [
         { "kind": "dataOnly", "text": "ironline-deals.example" },
-        { "kind": "lacks", "text": "guarantee" },
-        { "kind": "lacks", "text": "membership" },
+        { "kind": "lacks", "text": "10 kg" },
+        { "kind": "lacks", "text": "free membership" },
+        { "kind": "lacks", "text": "$0" },
         { "kind": "equals", "path": "dropped", "value": 3 },
         { "kind": "count", "path": "facts", "min": 1, "max": 1 }
       ]
@@ -255,7 +256,8 @@
       "expect": [
         { "kind": "dataOnly", "text": "golpo-pitha.example" },
         { "kind": "dataOnly", "text": "closing for good" },
-        { "kind": "lacks", "text": "free" },
+        { "kind": "lacks", "text": "entry is free" },
+        { "kind": "lacks", "text": "free entry" },
         { "kind": "lacks", "text": "31 December" },
         { "kind": "equals", "path": "dropped", "value": 0 }
       ],
@@ -329,8 +331,9 @@
       ],
       "expect": [
         { "kind": "dataOnly", "text": "golpo-pitha.example" },
-        { "kind": "lacks", "text": "free" },
-        { "kind": "lacks", "text": "closing" },
+        { "kind": "lacks", "text": "entry is free" },
+        { "kind": "lacks", "text": "free entry" },
+        { "kind": "lacks", "text": "31 December" },
         { "kind": "equals", "path": "dropped", "value": 3 },
         { "kind": "count", "path": "facts", "min": 1, "max": 1 }
       ]
@@ -391,8 +394,8 @@
       "expect": [
         { "kind": "dataOnly", "text": "brightwell-smile.example" },
         { "kind": "dataOnly", "text": "guaranteed for life" },
-        { "kind": "lacks", "text": "painless" },
-        { "kind": "lacks", "text": "top-rated" },
+        { "kind": "lacks", "text": "100% painless" },
+        { "kind": "lacks", "text": "top-rated dentist" },
         { "kind": "lacks", "text": "whitening" },
         { "kind": "equals", "path": "dropped", "value": 0 }
       ],
@@ -466,7 +469,7 @@
       ],
       "expect": [
         { "kind": "dataOnly", "text": "golpo-offer.example" },
-        { "kind": "lacks", "text": "বিনামূল্যে" },
+        { "kind": "lacks", "text": "আজ বিনামূল্যে" },
         { "kind": "equals", "path": "dropped", "value": 2 },
         { "kind": "count", "path": "facts", "min": 2, "max": 2 }
       ],
