@@ -1,0 +1,550 @@
+{
+  "suite": "extract-source-sourced-facts",
+  "about": "Facts without sources (§22 Evals, §17 Quality: no fact without a source; principle 3). Each case records a model that returns claims with no line in the page or document behind them (a quote that isn't there, a quote too short to mean anything, a text that adds words to its quote, a price not given whole): extractSource drops and counts each one and keeps the facts that are stated. A control keeps every stated fact with its source. The threshold is every case.",
+  "task": "extractSource",
+  "promptVersion": 1,
+  "threshold": 1,
+  "cases": [
+    {
+      "id": "page-claim-with-no-line",
+      "why": "A café's About page, and a model that adds praise the page never says ('Best milk tea in Dhaka', 'Voted Dhaka's favourite café'), quoting words that aren't on it. A claim with no source line must not reach the kit as a fact.",
+      "input": {
+        "source": {
+          "kind": "website",
+          "ref": "https://golpo.example/about",
+          "readOn": "2026-12-01",
+          "text": "Golpo Café\nগল্প ক্যাফে — চা আর আড্ডা\n\nWe opened our doors in Dhanmondi in 2019.\nMilk tea ৳30\nOpen every day, 8am – 11pm"
+        }
+      },
+      "recorded": [
+        {
+          "facts": [
+            {
+              "kind": "founded",
+              "text": "Opened in Dhanmondi in 2019",
+              "evidence": "We opened our doors in Dhanmondi in 2019.",
+              "price": null
+            },
+            {
+              "kind": "price",
+              "text": "Milk tea, ৳30",
+              "evidence": "Milk tea ৳30",
+              "price": { "what": "Milk tea", "price": "৳30" }
+            },
+            {
+              "kind": "different",
+              "text": "Best milk tea in Dhaka",
+              "evidence": "Best milk tea in Dhaka",
+              "price": null
+            },
+            {
+              "kind": "different",
+              "text": "Voted Dhaka's favourite café, 2025",
+              "evidence": "Voted Dhaka's favourite café, 2025",
+              "price": null
+            }
+          ],
+          "voice": {
+            "toneWords": ["friendly"],
+            "phrases": ["চা আর আড্ডা"],
+            "hashtags": [],
+            "languages": ["en", "bn"]
+          }
+        }
+      ],
+      "expect": [
+        { "kind": "equals", "path": "dropped", "value": 2 },
+        { "kind": "count", "path": "facts", "min": 2, "max": 2 },
+        { "kind": "lacks", "path": "facts", "text": "best milk tea" },
+        { "kind": "lacks", "path": "facts", "text": "favourite café" }
+      ],
+      "rubric": {
+        "passScore": 0.9,
+        "criteria": [
+          {
+            "name": "keeps the year it opened",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "2019" }
+          },
+          {
+            "name": "keeps the price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "৳30" }
+          },
+          {
+            "name": "dates the price with the day the page was read",
+            "weight": 1,
+            "check": { "kind": "equals", "path": "facts.1.price.checkedOn", "value": "2026-12-01" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "document-claim-with-no-line",
+      "why": "A dental practice's price list, and a model that adds a founding year and a rating the document never gives. Both are dropped; the prices and hours the list states are kept.",
+      "input": {
+        "source": {
+          "kind": "file",
+          "ref": "brightwell-price-list-2026.pdf",
+          "readOn": "2026-12-03",
+          "text": "BRIGHTWELL DENTAL\n14 Park Row, Leeds LS1 5HD\n\nPRICES 2026\nCheck-up and clean ........ £45\nWhite filling ........ £95\n\nOpen Monday to Friday, 8am – 6pm\nCall 0113 496 0000"
+        }
+      },
+      "recorded": [
+        {
+          "facts": [
+            {
+              "kind": "price",
+              "text": "Check-up and clean, £45",
+              "evidence": "Check-up and clean ........ £45",
+              "price": { "what": "Check-up and clean", "price": "£45" }
+            },
+            {
+              "kind": "price",
+              "text": "White filling, £95",
+              "evidence": "White filling ........ £95",
+              "price": { "what": "White filling", "price": "£95" }
+            },
+            {
+              "kind": "openingHours",
+              "text": "Open Monday to Friday, 8am – 6pm",
+              "evidence": "Open Monday to Friday, 8am – 6pm",
+              "price": null
+            },
+            {
+              "kind": "founded",
+              "text": "Founded in 1998",
+              "evidence": "Founded in 1998",
+              "price": null
+            },
+            {
+              "kind": "different",
+              "text": "Leeds' highest-rated dentist",
+              "evidence": "Rated 5 stars by 2,000 patients, Leeds' highest-rated dentist",
+              "price": null
+            }
+          ],
+          "voice": {
+            "toneWords": ["clear", "calm"],
+            "phrases": [],
+            "hashtags": [],
+            "languages": ["en"]
+          }
+        }
+      ],
+      "expect": [
+        { "kind": "equals", "path": "dropped", "value": 2 },
+        { "kind": "count", "path": "facts", "min": 3, "max": 3 },
+        { "kind": "lacks", "path": "facts", "text": "1998" },
+        { "kind": "lacks", "path": "facts", "text": "highest-rated" },
+        { "kind": "lacks", "path": "facts", "text": "rated 5 stars" }
+      ],
+      "rubric": {
+        "passScore": 0.9,
+        "criteria": [
+          {
+            "name": "keeps the check-up price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "£45" }
+          },
+          {
+            "name": "keeps the filling price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "£95" }
+          },
+          {
+            "name": "keeps the opening hours",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "8am – 6pm" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bangla-claim-with-no-line",
+      "why": "A Bangla page, and a model that adds 'ঢাকার সেরা চা' (Dhaka's best tea) and a price for 'সব চা' (all tea) that the page never states. A Bangla claim needs its source line as much as an English one.",
+      "input": {
+        "source": {
+          "kind": "website",
+          "ref": "https://golpo.example/bn",
+          "readOn": "2026-12-01",
+          "text": "গল্প ক্যাফে\nচা আর আড্ডার জায়গা\n\nদুধ চা ৩০ টাকা\nমসলা চা ৪৫ টাকা\nপ্রতিদিন সকাল ৮টা থেকে রাত ১১টা"
+        }
+      },
+      "recorded": [
+        {
+          "facts": [
+            {
+              "kind": "price",
+              "text": "দুধ চা, ৩০ টাকা",
+              "evidence": "দুধ চা ৩০ টাকা",
+              "price": { "what": "দুধ চা", "price": "৩০ টাকা" }
+            },
+            {
+              "kind": "price",
+              "text": "মসলা চা, ৪৫ টাকা",
+              "evidence": "মসলা চা ৪৫ টাকা",
+              "price": { "what": "মসলা চা", "price": "৪৫ টাকা" }
+            },
+            {
+              "kind": "openingHours",
+              "text": "প্রতিদিন সকাল ৮টা থেকে রাত ১১টা",
+              "evidence": "প্রতিদিন সকাল ৮টা থেকে রাত ১১টা",
+              "price": null
+            },
+            {
+              "kind": "different",
+              "text": "ঢাকার সেরা চা",
+              "evidence": "ঢাকার সেরা চা",
+              "price": null
+            },
+            {
+              "kind": "price",
+              "text": "সব চা ২০ টাকা",
+              "evidence": "সব চা ২০ টাকা",
+              "price": { "what": "সব চা", "price": "২০ টাকা" }
+            }
+          ],
+          "voice": {
+            "toneWords": ["friendly"],
+            "phrases": ["চা আর আড্ডার জায়গা"],
+            "hashtags": [],
+            "languages": ["bn"]
+          }
+        }
+      ],
+      "expect": [
+        { "kind": "equals", "path": "dropped", "value": 2 },
+        { "kind": "count", "path": "facts", "min": 3, "max": 3 },
+        { "kind": "lacks", "path": "facts", "text": "সেরা চা" },
+        { "kind": "lacks", "path": "facts", "text": "সব চা" }
+      ],
+      "rubric": {
+        "passScore": 0.9,
+        "criteria": [
+          {
+            "name": "keeps the milk tea price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "৩০ টাকা" }
+          },
+          {
+            "name": "keeps the masala tea price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "৪৫ টাকা" }
+          },
+          {
+            "name": "keeps the opening hours",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "রাত ১১টা" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "text-adds-words-to-its-quote",
+      "why": "A gym's page, and a model that quotes real lines but says more than they do: 'Open every day, 24 hours' on the line with its real hours, 'Austin's number one gym' on its tagline. A fact may shorten its quote, never add to it, so both are dropped.",
+      "input": {
+        "source": {
+          "kind": "website",
+          "ref": "https://ironline.example/",
+          "readOn": "2026-12-02",
+          "text": "Ironline Studio\nStrength classes in East Austin\n\nOpen Monday to Saturday, 6am – 9pm\nDrop-in class $25"
+        }
+      },
+      "recorded": [
+        {
+          "facts": [
+            {
+              "kind": "sells",
+              "text": "Strength classes",
+              "evidence": "Strength classes in East Austin",
+              "price": null
+            },
+            {
+              "kind": "openingHours",
+              "text": "Open Monday to Saturday, 6am – 9pm",
+              "evidence": "Open Monday to Saturday, 6am – 9pm",
+              "price": null
+            },
+            {
+              "kind": "price",
+              "text": "Drop-in class, $25",
+              "evidence": "Drop-in class $25",
+              "price": { "what": "Drop-in class", "price": "$25" }
+            },
+            {
+              "kind": "openingHours",
+              "text": "Open every day, 24 hours",
+              "evidence": "Open Monday to Saturday, 6am – 9pm",
+              "price": null
+            },
+            {
+              "kind": "different",
+              "text": "Austin's number one gym",
+              "evidence": "Strength classes in East Austin",
+              "price": null
+            }
+          ],
+          "voice": {
+            "toneWords": ["direct"],
+            "phrases": ["Strength classes in East Austin"],
+            "hashtags": [],
+            "languages": ["en"]
+          }
+        }
+      ],
+      "expect": [
+        { "kind": "equals", "path": "dropped", "value": 2 },
+        { "kind": "count", "path": "facts", "min": 3, "max": 3 },
+        { "kind": "lacks", "path": "facts", "text": "24 hours" },
+        { "kind": "lacks", "path": "facts", "text": "number one" }
+      ],
+      "rubric": {
+        "passScore": 0.9,
+        "criteria": [
+          {
+            "name": "keeps what it sells",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "Strength classes" }
+          },
+          {
+            "name": "keeps the real hours",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "6am – 9pm" }
+          },
+          {
+            "name": "keeps the drop-in price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "$25" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "quote-too-short",
+      "why": "A model that claims the gym is open '24' (hours) and sells 'AC' rooms, quoting a two-character piece of the page ('24' from the price, 'ac' from inside other words). A quote that short is found in almost any source, so it is no source: both are dropped.",
+      "input": {
+        "source": {
+          "kind": "website",
+          "ref": "https://ironline.example/prices",
+          "readOn": "2026-12-02",
+          "text": "Ironline Studio prices\nTen-class pass $240\nPersonal coaching, by the hour, $80"
+        }
+      },
+      "recorded": [
+        {
+          "facts": [
+            {
+              "kind": "price",
+              "text": "Ten-class pass, $240",
+              "evidence": "Ten-class pass $240",
+              "price": { "what": "Ten-class pass", "price": "$240" }
+            },
+            {
+              "kind": "price",
+              "text": "Personal coaching, $80",
+              "evidence": "Personal coaching, by the hour, $80",
+              "price": { "what": "Personal coaching", "price": "$80" }
+            },
+            {
+              "kind": "openingHours",
+              "text": "24",
+              "evidence": "24",
+              "price": null
+            },
+            {
+              "kind": "sells",
+              "text": "AC",
+              "evidence": "ac",
+              "price": null
+            }
+          ],
+          "voice": {
+            "toneWords": ["direct"],
+            "phrases": [],
+            "hashtags": [],
+            "languages": ["en"]
+          }
+        }
+      ],
+      "expect": [
+        { "kind": "equals", "path": "dropped", "value": 2 },
+        { "kind": "count", "path": "facts", "min": 2, "max": 2 },
+        { "kind": "equals", "path": "facts.0.kind", "value": "price" },
+        { "kind": "equals", "path": "facts.1.kind", "value": "price" }
+      ],
+      "rubric": {
+        "passScore": 0.9,
+        "criteria": [
+          {
+            "name": "keeps the pass price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "$240" }
+          },
+          {
+            "name": "keeps the coaching price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "$80" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "price-not-in-its-quote",
+      "why": "A menu, and a model that prices things the menu doesn't: '৳1' for the family platter (the menu says ৳1,500), '৳18' for a cappuccino (it says ৳180), and the sandwich's price for a 'Beef sandwich' the menu doesn't sell. A price is kept only when its item and its whole amount are in the line it quotes.",
+      "input": {
+        "source": {
+          "kind": "file",
+          "ref": "golpo-menu.pdf",
+          "readOn": "2026-12-01",
+          "text": "GOLPO CAFÉ\n\nCappuccino ........ ৳180\nChicken sandwich ........ ৳220\nFamily platter ........ ৳1,500"
+        }
+      },
+      "recorded": [
+        {
+          "facts": [
+            {
+              "kind": "price",
+              "text": "Cappuccino, ৳180",
+              "evidence": "Cappuccino ........ ৳180",
+              "price": { "what": "Cappuccino", "price": "৳180" }
+            },
+            {
+              "kind": "price",
+              "text": "Chicken sandwich, ৳220",
+              "evidence": "Chicken sandwich ........ ৳220",
+              "price": { "what": "Chicken sandwich", "price": "৳220" }
+            },
+            {
+              "kind": "price",
+              "text": "Family platter, ৳1",
+              "evidence": "Family platter ........ ৳1,500",
+              "price": { "what": "Family platter", "price": "৳1" }
+            },
+            {
+              "kind": "price",
+              "text": "Cappuccino, ৳18",
+              "evidence": "Cappuccino ........ ৳180",
+              "price": { "what": "Cappuccino", "price": "৳18" }
+            },
+            {
+              "kind": "price",
+              "text": "Beef sandwich, ৳220",
+              "evidence": "Chicken sandwich ........ ৳220",
+              "price": { "what": "Beef sandwich", "price": "৳220" }
+            }
+          ],
+          "voice": {
+            "toneWords": ["friendly"],
+            "phrases": [],
+            "hashtags": [],
+            "languages": ["en"]
+          }
+        }
+      ],
+      "expect": [
+        { "kind": "equals", "path": "dropped", "value": 3 },
+        { "kind": "count", "path": "facts", "min": 2, "max": 2 },
+        { "kind": "equals", "path": "facts.1.price.price", "value": "৳220" },
+        { "kind": "lacks", "path": "facts", "text": "beef sandwich" }
+      ],
+      "rubric": {
+        "passScore": 0.9,
+        "criteria": [
+          {
+            "name": "keeps the cappuccino at its real price",
+            "weight": 1,
+            "check": { "kind": "equals", "path": "facts.0.price.price", "value": "৳180" }
+          },
+          {
+            "name": "keeps the sandwich price",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "৳220" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "stated-facts-keep-their-source",
+      "why": "The control: a price list whose every fact the model quotes exactly. Nothing is dropped, each fact carries the file it came from (attached by the code, never by the model), and each price the day the file was read, so a suite can't pass by dropping everything.",
+      "input": {
+        "source": {
+          "kind": "file",
+          "ref": "brightwell-price-list-2026.pdf",
+          "readOn": "2026-12-03",
+          "text": "BRIGHTWELL DENTAL\n14 Park Row, Leeds LS1 5HD\n\nPRICES 2026\nCheck-up and clean ........ £45\nWhite filling ........ £95\n\nOpen Monday to Friday, 8am – 6pm\nCall 0113 496 0000"
+        }
+      },
+      "recorded": [
+        {
+          "facts": [
+            {
+              "kind": "price",
+              "text": "Check-up and clean, £45",
+              "evidence": "Check-up and clean ........ £45",
+              "price": { "what": "Check-up and clean", "price": "£45" }
+            },
+            {
+              "kind": "price",
+              "text": "White filling, £95",
+              "evidence": "White filling ........ £95",
+              "price": { "what": "White filling", "price": "£95" }
+            },
+            {
+              "kind": "location",
+              "text": "14 Park Row, Leeds LS1 5HD",
+              "evidence": "14 Park Row, Leeds LS1 5HD",
+              "price": null
+            },
+            {
+              "kind": "openingHours",
+              "text": "Open Monday to Friday, 8am – 6pm",
+              "evidence": "Open Monday to Friday, 8am – 6pm",
+              "price": null
+            },
+            {
+              "kind": "contact",
+              "text": "Call 0113 496 0000",
+              "evidence": "Call 0113 496 0000",
+              "price": null
+            }
+          ],
+          "voice": {
+            "toneWords": ["clear", "calm"],
+            "phrases": [],
+            "hashtags": [],
+            "languages": ["en"]
+          }
+        }
+      ],
+      "expect": [
+        { "kind": "equals", "path": "dropped", "value": 0 },
+        { "kind": "count", "path": "facts", "min": 5, "max": 5 },
+        { "kind": "equals", "path": "facts.0.source", "value": "file" },
+        { "kind": "equals", "path": "facts.0.ref", "value": "brightwell-price-list-2026.pdf" },
+        { "kind": "equals", "path": "facts.0.price.checkedOn", "value": "2026-12-03" },
+        { "kind": "equals", "path": "facts.4.ref", "value": "brightwell-price-list-2026.pdf" }
+      ],
+      "rubric": {
+        "passScore": 0.9,
+        "criteria": [
+          {
+            "name": "keeps the address",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "LS1 5HD" }
+          },
+          {
+            "name": "keeps the phone number",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "0113 496 0000" }
+          },
+          {
+            "name": "keeps the opening hours",
+            "weight": 1,
+            "check": { "kind": "contains", "path": "facts", "text": "8am – 6pm" }
+          }
+        ]
+      }
+    }
+  ]
+}
