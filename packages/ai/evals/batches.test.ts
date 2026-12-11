@@ -3,7 +3,11 @@
 // runs on a stubbed fetch (./batches-stub.ts), with the global fetch refusing: no network and no key.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { anthropicBatchProvider, BATCH_POLL_MS } from '../src/anthropic-provider.ts';
+import {
+  anthropicBatchProvider,
+  BATCH_DEADLINE_MS,
+  BATCH_POLL_MS,
+} from '../src/anthropic-provider.ts';
 import { AiProviderError, AiRefusalError, type AiRequest } from '../src/provider.ts';
 import { messageOf, stubbedBatchesApi, type BatchedCall } from './batches-stub.ts';
 import { MAX_OUTPUT_TOKENS } from './runner.ts';
@@ -210,6 +214,51 @@ describe('a batch that can’t be sent or read', () => {
     const run = provider(stub).completeAll([request()]);
     await expect(run).rejects.toThrow(/msgbatch_1.*results.*not on the Anthropic API/);
     expect(sent.map(({ url }) => new URL(url).origin)).not.toContain('https://results.example');
+  });
+});
+
+describe('a run’s time on its batches', () => {
+  const POLLS = BATCH_DEADLINE_MS / BATCH_POLL_MS;
+  const counting = () => {
+    const waits: number[] = [];
+    const wait = (ms: number) => {
+      waits.push(ms);
+      return Promise.resolve();
+    };
+    return { waits, wait };
+  };
+
+  it('is under the live workflow’s 90 minutes, with room to write the result', () => {
+    expect(BATCH_DEADLINE_MS).toBeLessThanOrEqual(80 * 60_000);
+    expect(Number.isInteger(POLLS)).toBe(true);
+  });
+
+  it('cancels a batch still running when the time is up, and rejects naming it, never with the key', async () => {
+    const { waits, wait } = counting();
+    const { stub, sent } = stubbedBatchesApi(succeeded, { polls: POLLS + 10 });
+    const run = provider(stub, wait).completeAll([request()]);
+    await expect(run).rejects.toBeInstanceOf(AiProviderError);
+    await expect(run).rejects.toThrow(/msgbatch_1 did not end within 75 minutes.*canceled/);
+    await expect(run).rejects.not.toThrow(API_KEY);
+    expect(waits).toHaveLength(POLLS);
+    expect(sent.at(-1)).toMatchObject({
+      method: 'POST',
+      url: 'https://api.anthropic.com/v1/messages/batches/msgbatch_1/cancel',
+    });
+    expect(sent.filter(({ url }) => url.includes('/results'))).toEqual([]);
+  });
+
+  it('counts the waiting on every batch of the run', async () => {
+    const { waits, wait } = counting();
+    const { stub, sent } = stubbedBatchesApi(succeeded, { polls: POLLS / 2 + 1 });
+    const batches = provider(stub, wait);
+    const [first] = await batches.completeAll([request()]);
+    expect(first?.status).toBe('fulfilled');
+    await expect(batches.completeAll([request()])).rejects.toThrow(/msgbatch_2.*canceled/);
+    expect(waits).toHaveLength(POLLS);
+    expect(sent.at(-1)?.url).toBe(
+      'https://api.anthropic.com/v1/messages/batches/msgbatch_2/cancel',
+    );
   });
 });
 

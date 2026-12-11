@@ -3,7 +3,13 @@
 // runs the real tasks through the command line.
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { AiProviderError, type AiRequest, type AiResponse, type AiUsage } from '../src/provider.ts';
+import {
+  AiProviderError,
+  AiRefusalError,
+  type AiRequest,
+  type AiResponse,
+  type AiUsage,
+} from '../src/provider.ts';
 import type { TaskDefinition } from '../src/runner.ts';
 import {
   defineSubject,
@@ -14,6 +20,7 @@ import {
   runSuites,
   summary,
   worstCaseMicroUsd,
+  worstCaseTokens,
   type EvalResult,
   type Subject,
 } from './runner.ts';
@@ -404,20 +411,24 @@ describe('the worst case of a call, before it is sent', () => {
     ...overrides,
   });
   /**
-   * config/models.ts's highest token price, $20 a million, at the batch price (half): micro-dollars per token. The
-   * worst case counts a call's tokens three times (a refusal's fallback turn, counted twice).
+   * config/models.ts's highest token price, $20 a million, in micro-dollars a token: in a batch, half. A call's tokens
+   * are counted three times: the asked model's and a refusal's fallback turns in the totals, at the batch price, and
+   * the fallback's turn again as unpriced tokens, at the full price.
    */
   const TOP = 10;
+  const FULL = 20;
   const TURNS = 3;
+  const PER_TOKEN = 2 * TOP + FULL;
 
   it('counts the most output a call may write, at the highest token price', () => {
-    expect(worstCaseMicroUsd(request())).toBeGreaterThanOrEqual(MAX_OUTPUT_TOKENS * TOP * TURNS);
+    expect(worstCaseMicroUsd(request())).toBeGreaterThanOrEqual(MAX_OUTPUT_TOKENS * PER_TOKEN);
   });
 
-  it('prices each token at the batch price: half the highest token price', () => {
+  it('prices two turns of each token at the batch price, and the unpriced third at the full price', () => {
     const more =
       worstCaseMicroUsd(request({ data: 'x'.repeat(1_001) })) - worstCaseMicroUsd(request());
-    expect(more).toBe(1_000 * TOP * TURNS);
+    expect(more).toBe(1_000 * PER_TOKEN);
+    expect(worstCaseMicroUsd(request())).toBeGreaterThan(worstCaseTokens(request()) * PER_TOKEN);
   });
 
   it('counts every byte of the data as a token: a Bangla letter is three', () => {
@@ -444,10 +455,10 @@ describe('the worst case of a call, before it is sent', () => {
       worstCaseMicroUsd(request({ images: [image] })),
     );
     expect(worstCaseMicroUsd(request({ images: [image] }))).toBeGreaterThan(plain);
-    // §09: at most 5 searches, each at its full price ($0.01), and up to 25,000 tokens each of what they bring back,
-    // read as input at the batch price.
+    // §09: at most 5 searches, each at its full price ($0.01) in every turn, and up to 25,000 tokens each of what they
+    // bring back, read as input and priced as every token is.
     expect(worstCaseMicroUsd(request({ webSearch: true }))).toBe(
-      plain + TURNS * 5 * (10_000 + 25_000 * TOP),
+      plain + 5 * (TURNS * 10_000 + 25_000 * PER_TOKEN),
     );
   });
 });
@@ -516,6 +527,46 @@ describe('the run budget, batch by batch', () => {
       ['two', true, CALL],
     ]);
     expect(result.costMicroUsd).toBe(3 * CALL);
+  });
+
+  it('never counts a call above the worst case it was sent on: a refusal at the bound, its fallback counted twice', async () => {
+    const { batches: probe, sent: probed } = batchesAnswering([good], usage);
+    await runSuites([parsed()], {
+      subjects,
+      batches: probe,
+      budgetMicroUsd: Number.MAX_SAFE_INTEGER,
+    });
+    const [request] = probed[0] ?? [];
+    if (request === undefined) throw new Error('no call');
+    const tokens = worstCaseTokens(request);
+    const worst = worstCaseMicroUsd(request);
+    // The asked model's turn and the fallback's in the totals, each at the bound, all at the top price ($20 a
+    // million), and the fallback's turn again as unpriced tokens; then a final refusal.
+    const refused = new AiRefusalError(
+      'rewrite: the model declined to answer, and so did its fallback',
+      {
+        usage: {
+          inputTokens: 0,
+          outputTokens: 2 * tokens,
+          cachedTokens: 0,
+          cacheWriteTokens: 0,
+          unpricedTokens: tokens,
+        },
+        category: null,
+      },
+    );
+    const sent: AiRequest[][] = [];
+    const batches: BatchProvider = {
+      completeAll: (requests) => {
+        sent.push([...requests]);
+        return Promise.resolve(requests.map(() => ({ status: 'rejected', reason: refused })));
+      },
+    };
+    const result = await runSuites([parsed()], { subjects, batches, budgetMicroUsd: worst });
+    expect(sent).toHaveLength(1);
+    // Two turns at the batch price ($10 a million) and the unpriced one at the full price ($20 a million).
+    expect(result.costMicroUsd).toBe(2 * tokens * 10 + tokens * 20);
+    expect(result.costMicroUsd).toBeLessThanOrEqual(worst);
   });
 
   it('checks a retry against the budget too: with no room for its worst case, it is never sent', async () => {

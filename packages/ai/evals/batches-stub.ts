@@ -1,5 +1,5 @@
-// A stubbed Anthropic Message Batches API for the eval tests (#522): a `fetch` that answers the three calls a live eval
-// run makes (create a batch, read it, read its results) in this process, with no network and no key. Each call the
+// A stubbed Anthropic Message Batches API for the eval tests (#522): a `fetch` that answers the calls a live eval run
+// makes (create a batch, read it, read its results, cancel it) in this process, with no network and no key. Each call the
 // batch holds is answered by `answer`; every request the stub gets is kept, so a test can check where it went and what
 // it carried.
 
@@ -110,9 +110,19 @@ export function stubbedBatchesApi(
     });
     const { origin, pathname } = new URL(request.url);
     const route = origin === 'https://api.anthropic.com' ? pathname : '';
-    const match = /^\/v1\/messages\/batches(?:\/([^/]+))?(\/results)?$/.exec(route);
+    const match = /^\/v1\/messages\/batches(?:\/([^/]+))?(\/results|\/cancel)?$/.exec(route);
     if (match === null) return notFound();
-    const [, id, results] = match;
+    const [, id, part] = match;
+    const results = part === '/results' ? part : undefined;
+    if (request.method === 'POST' && id !== undefined && part === '/cancel') {
+      const canceled = batches.get(id);
+      if (canceled === undefined) return notFound();
+      return json({
+        ...batchOf(id, false, canceled.calls.length),
+        processing_status: 'canceling',
+        cancel_initiated_at: '2026-12-11T01:15:00Z',
+      });
+    }
     if (request.method === 'POST' && id === undefined) {
       if (options.createStatus !== undefined && options.createStatus !== 200) {
         return json(
@@ -126,7 +136,7 @@ export function stubbedBatchesApi(
       return json(batchOf(batchId, false, calls.length));
     }
     const batch = id === undefined ? undefined : batches.get(id);
-    if (request.method === 'GET' && id !== undefined && batch !== undefined) {
+    if (request.method === 'GET' && id !== undefined && batch !== undefined && part !== '/cancel') {
       if (results === undefined) {
         batch.reads += 1;
         return json(batchOf(id, batch.reads > (options.polls ?? 0), batch.calls.length));
