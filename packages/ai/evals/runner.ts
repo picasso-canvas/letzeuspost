@@ -10,16 +10,25 @@
 // live provider (only with LZP_LIVE_AI=1, ./run.ts), the model does, and the recordings are ignored. The result is
 // plain JSON, for CI and the weekly report (§17), with what each case cost.
 //
+// A live run goes through the Message Batches API (#522), at half the Messages API's price, as §17's budget assumes:
+// its cases run together, and the calls they wait on go out as one batch, then the next (a retry after a bad answer
+// goes in a later one). Each call is counted at the batch price.
+//
 // A live run has a budget (Cerberus F1 on #518): eval calls write no ai_usage row, so the §22 caps never see them.
-// Before each call (each attempt), its worst case (`worstCaseMicroUsd`) plus what the run has spent so far must fit in
-// the budget; the first call that doesn't is never sent, and the run stops with an `EvalBudgetError` naming its suite
-// and case.
+// Before each batch, its calls' worst case (`worstCaseMicroUsd`, summed) plus what the run has spent so far must fit in
+// the budget; a batch holds only the calls that fit, and when not even one does, nothing more is sent and the run stops
+// with an `EvalBudgetError` naming its suite and case.
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { prices, type AiTask, type ModelPrice } from '../../../config/models.ts';
 import { mockProvider } from '../src/mock-provider.ts';
-import type { AiProvider, AiRequest } from '../src/provider.ts';
-import { createRunner, type AiScope } from '../src/runner.ts';
+import {
+  AiProviderError,
+  type AiProvider,
+  type AiRequest,
+  type AiResponse,
+} from '../src/provider.ts';
+import { createRunner, type AiScope, type UsageRow } from '../src/runner.ts';
 import type { RunTask } from '../src/tasks/shared.ts';
 
 /** How a case's input reaches a task: the task, its current prompt version, the input's shape, and the call. */
@@ -314,47 +323,73 @@ const IMAGE_TOKENS = 10_000;
 const WEB_SEARCHES = 5;
 const SEARCH_RESULT_TOKENS = 25_000;
 /**
- * A refused answer runs again on a fallback model (§09 Opus 5.5 specifics), and the provider may count that turn twice
- * (in the totals and again as unpriced tokens), so a call's tokens can be counted three times.
+ * A refused answer runs again on a fallback model (§09 Opus 5.5 specifics), and the provider counts that turn twice:
+ * in the totals, with the asked model's turn, and again as unpriced tokens. So a call's tokens can be counted three
+ * times: two turns at the batch price, and the unpriced one at the full price (`batchPriceMicroUsd`).
  */
 const COUNTED_TURNS = 3;
+const UNPRICED_TURNS = 1;
 
 const allPrices: readonly ModelPrice[] = Object.values(prices);
-/** The highest token price in config/models.ts, in micro-dollars a token: every token of the worst case is priced at it. */
+/** A price in thousandths of a micro-dollar a token (or a search), as the task runner counts it. */
+const perThousand = (usdPerMillion: number) => Math.round(usdPerMillion * 1000);
+/** The highest token price in config/models.ts: what a token with no exact price is counted at, in full. */
 const topTokenPrice = Math.max(
+  ...allPrices.flatMap(({ input, output, cacheRead, cacheWrite }) =>
+    [input, output, cacheRead, cacheWrite ?? 0].map(perThousand),
+  ),
+);
+/**
+ * The most a token in the totals is counted at in a batch: half its price (§17), or the full top price for a cache
+ * write on a model with no cache-write price, which `batchPriceMicroUsd` doesn't discount.
+ */
+const topBatchTokenPrice = Math.max(
   ...allPrices.flatMap(({ input, output, cacheRead, cacheWrite }) => [
-    input,
-    output,
-    cacheRead,
-    cacheWrite ?? 0,
+    ...[input, output, cacheRead].map((price) => perThousand(price) / 2),
+    cacheWrite === undefined ? topTokenPrice : perThousand(cacheWrite) / 2,
   ]),
 );
-/** The highest price of a web search, in micro-dollars. */
-const topSearchPrice = Math.max(...allPrices.map(({ webSearch }) => webSearch)) * 1_000_000;
+/** The highest price of a web search: at its full price, since no batch discount is assumed for it. */
+const topSearchPrice = Math.max(...allPrices.map(({ webSearch }) => perThousand(webSearch * 1e6)));
 
 const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
 
 /**
- * The most a call can cost, in whole micro-dollars, before it is sent. A token is at least a byte, so every byte of its
- * instructions, data and output schema counts as a token; each image and each web search it may make adds an allowance,
- * and the most output it may write is added on top. Every token is priced at the highest token price, and the whole
- * counted as often as the provider can count a call's turns.
+ * The most tokens one turn of a call can use, before it is sent. A token is at least a byte, so every byte of its
+ * instructions, data and output schema counts as a token; each image and each web search it may make adds an
+ * allowance, and the most output it may write is added on top.
  */
-export function worstCaseMicroUsd(request: AiRequest): number {
+export function worstCaseTokens(request: AiRequest): number {
   const schema =
     request.output instanceof z.ZodType
       ? JSON.stringify(z.toJSONSchema(request.output, { unrepresentable: 'any' }))
       : '';
   const searches = request.webSearch ? WEB_SEARCHES : 0;
-  const tokens =
+  return (
     bytes(request.instructions) +
     bytes(request.data) +
     bytes(schema) +
     OVERHEAD_TOKENS +
     request.images.length * IMAGE_TOKENS +
     searches * SEARCH_RESULT_TOKENS +
-    MAX_OUTPUT_TOKENS;
-  return Math.ceil(COUNTED_TURNS * (tokens * topTokenPrice + searches * topSearchPrice));
+    MAX_OUTPUT_TOKENS
+  );
+}
+
+/**
+ * The most a call sent in a batch can be counted at, in whole micro-dollars, before it is sent: its `worstCaseTokens`
+ * in each turn the provider can count, two at the highest batch token price and the unpriced one at the full top price,
+ * and each search at its full price in every turn. The run counts a call's price rounded up and its batch discount
+ * rounded down, together at most one micro-dollar over the exact sum, so one is added.
+ */
+export function worstCaseMicroUsd(request: AiRequest): number {
+  const searches = request.webSearch ? WEB_SEARCHES : 0;
+  const tokens = worstCaseTokens(request);
+  const thousandths =
+    (COUNTED_TURNS - UNPRICED_TURNS) * tokens * topBatchTokenPrice +
+    UNPRICED_TURNS * tokens * topTokenPrice +
+    COUNTED_TURNS * searches * topSearchPrice;
+  return Math.ceil(thousandths / 1000) + 1;
 }
 
 const dollars = (microUsd: number) => `$${(microUsd / 1_000_000).toFixed(4)}`;
@@ -382,33 +417,40 @@ export class EvalBudgetError extends Error {
   }
 }
 
-/** A live run's budget and what it has spent; `stopped` once a call was refused. */
+/** A live run's budget and what it has spent, in whole micro-dollars. */
 interface Ledger {
   readonly budgetMicroUsd: number;
   spentMicroUsd: number;
-  stopped: EvalBudgetError | undefined;
 }
 
-/** `provider`, sending a call only when its worst case fits in what is left of the budget. */
-function withinBudget(
-  provider: AiProvider,
-  ledger: Ledger,
-  where: { suite: string; caseId: string },
-): AiProvider {
-  return {
-    complete: (request) => {
-      const worstMicroUsd = worstCaseMicroUsd(request);
-      if (ledger.spentMicroUsd + worstMicroUsd > ledger.budgetMicroUsd) {
-        ledger.stopped ??= new EvalBudgetError(where, {
-          spentMicroUsd: ledger.spentMicroUsd,
-          worstMicroUsd,
-          budgetMicroUsd: ledger.budgetMicroUsd,
-        });
-        return Promise.reject(ledger.stopped);
-      }
-      return provider.complete(request);
-    },
-  };
+const priceOf = new Map<string, ModelPrice>(Object.entries(prices));
+
+/**
+ * A call's cost in a batch, from the row the task runner recorded at the Messages API's price: the tokens
+ * config/models.ts prices cost half in a batch (§17), so half their price is taken off, rounded down. Web searches, and
+ * tokens with no exact price (counted at an upper bound), stay as the runner counted them, so the cost is never
+ * under-counted. In thousandths of a micro-dollar, as the runner adds it up.
+ */
+function batchPriceMicroUsd(row: UsageRow): number {
+  const price = priceOf.get(row.model);
+  if (price === undefined) return row.costMicroUsd;
+  const tokens =
+    row.inputTokens * perThousand(price.input) +
+    row.outputTokens * perThousand(price.output) +
+    row.cachedTokens * perThousand(price.cacheRead) +
+    (price.cacheWrite === undefined ? 0 : row.cacheWriteTokens * perThousand(price.cacheWrite));
+  return row.costMicroUsd - Math.floor(tokens / 2000);
+}
+
+/** The Message Batches API, as a live run uses it (`anthropicBatchProvider`, ../src/anthropic-provider.ts). */
+export interface BatchProvider {
+  /**
+   * Sends the requests as one batch and resolves, once it has ended, with each one's answer or error, in order. Rejects
+   * only when the batch couldn't be sent or read.
+   */
+  readonly completeAll: (
+    requests: readonly AiRequest[],
+  ) => Promise<readonly PromiseSettledResult<AiResponse>[]>;
 }
 
 interface Live {
@@ -447,7 +489,7 @@ async function runCase(
             responses: each.recorded.map((output) => ({ output, usage: NO_USAGE })),
           },
         ])
-      : withinBudget(live.provider, live.ledger, { suite: suite.suite, caseId: each.id });
+      : live.provider;
   const { runTask } = createRunner({
     providers: {
       anthropic: {
@@ -458,8 +500,9 @@ async function runCase(
       },
     },
     recordUsage: (_ctx, row) => {
-      costMicroUsd += row.costMicroUsd;
-      if (live !== undefined) live.ledger.spentMicroUsd += row.costMicroUsd;
+      const cost = live === undefined ? row.costMicroUsd : batchPriceMicroUsd(row);
+      costMicroUsd += cost;
+      if (live !== undefined) live.ledger.spentMicroUsd += cost;
       return Promise.resolve();
     },
   });
@@ -482,44 +525,186 @@ async function runCase(
   };
 }
 
+/** A case to run, with its suite and the subject its task runs through. */
+interface Work {
+  readonly suite: Suite;
+  readonly subject: Subject;
+  readonly each: Case;
+}
+
+/** A live call waiting for its batch: from which case (`order` is the case's place in the run), and how to answer it. */
+interface Pending {
+  readonly request: AiRequest;
+  readonly where: { readonly suite: string; readonly caseId: string };
+  readonly order: number;
+  readonly resolve: (response: AiResponse) => void;
+  readonly reject: (reason: unknown) => void;
+}
+
+/**
+ * Resolves once the work already queued has run: the cases have made every call they make before an answer. A case
+ * that waits on real I/O (a file, a timer) before its call misses this batch and goes in a later one: that costs an
+ * extra batch, never the budget (every batch is checked) or a result.
+ */
+const settled = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
+
+/**
+ * Runs a live run's cases together, their calls going out in batches. The calls the cases are waiting on make the next
+ * batch, in case order, as many as fit: the batch's worst case (each call's `worstCaseMicroUsd`, summed) plus what the
+ * run has spent must fit in the budget. The calls that don't fit wait for the next batch, with any call a case makes
+ * once it has its answer (a retry after a bad answer); so each batch is checked against what the batches before it
+ * cost. When not even the first waiting call fits, nothing more is sent: every waiting call, and any later one, fails
+ * with an `EvalBudgetError` naming its case, and the run rejects with it once its cases have ended. A batch that can't
+ * be sent or read stops the run the same way, with that batch's error.
+ */
+async function runLive(
+  work: readonly Work[],
+  batches: BatchProvider,
+  ledger: Ledger,
+): Promise<CaseResult[]> {
+  const pending: Pending[] = [];
+  let halted: Error | undefined;
+  /** Set once every case has ended (a property, as the cases set it while the loop below awaits). */
+  const cases = { ended: false };
+  let wake: (() => void) | undefined;
+  const woken = () => {
+    wake?.();
+    wake = undefined;
+  };
+  const providerFor = (order: number, where: Pending['where']): AiProvider => ({
+    complete: (request) => {
+      if (halted !== undefined) return Promise.reject(halted);
+      return new Promise<AiResponse>((resolve, reject) => {
+        pending.push({ request, where, order, resolve, reject });
+        woken();
+      });
+    },
+  });
+  const running = Promise.all(
+    work.map(({ suite, subject, each }, order) =>
+      runCase(suite, subject, each, {
+        provider: providerFor(order, { suite: suite.suite, caseId: each.id }),
+        ledger,
+      }),
+    ),
+  );
+  const done = () => {
+    cases.ended = true;
+    woken();
+  };
+  running.then(done, done);
+
+  for (;;) {
+    if (pending.length === 0 && !cases.ended) {
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+    }
+    await settled();
+    if (pending.length === 0) {
+      if (cases.ended) break;
+      continue;
+    }
+    const waiting = pending.splice(0).sort((a, b) => a.order - b.order);
+    if (halted !== undefined) {
+      for (const call of waiting) call.reject(halted);
+      continue;
+    }
+    let size = 0;
+    let worstMicroUsd = 0;
+    for (const { request } of waiting) {
+      const more = worstMicroUsd + worstCaseMicroUsd(request);
+      if (ledger.spentMicroUsd + more > ledger.budgetMicroUsd) break;
+      worstMicroUsd = more;
+      size += 1;
+    }
+    const [first] = waiting;
+    if (size === 0 && first !== undefined) {
+      halted = new EvalBudgetError(first.where, {
+        spentMicroUsd: ledger.spentMicroUsd,
+        worstMicroUsd: worstCaseMicroUsd(first.request),
+        budgetMicroUsd: ledger.budgetMicroUsd,
+      });
+      for (const call of waiting) call.reject(halted);
+      continue;
+    }
+    const batch = waiting.slice(0, size);
+    pending.unshift(...waiting.slice(size));
+    let answers: readonly PromiseSettledResult<AiResponse>[];
+    try {
+      answers = await batches.completeAll(batch.map(({ request }) => request));
+    } catch (error) {
+      halted = error instanceof Error ? error : new AiProviderError(String(error));
+      for (const call of [...batch, ...pending.splice(0)]) call.reject(halted);
+      continue;
+    }
+    batch.forEach((call, index) => {
+      const answer = answers[index];
+      if (answer === undefined) {
+        call.reject(
+          new AiProviderError(`${call.request.task}: the batch returned no result for the call`),
+        );
+      } else if (answer.status === 'fulfilled') {
+        call.resolve(answer.value);
+      } else {
+        call.reject(answer.reason);
+      }
+    });
+  }
+  const results = await running;
+  if (halted !== undefined) throw halted;
+  return results;
+}
+
 export type RunOptions = { readonly subjects: Readonly<Record<string, Subject>> } & (
-  | { readonly provider?: undefined }
-  /** A live run: its budget, in whole micro-dollars, is required. */
-  | { readonly provider: AiProvider; readonly budgetMicroUsd: number }
+  | { readonly batches?: undefined }
+  /** A live run, through the Batches API: its budget, in whole micro-dollars, is required. */
+  | { readonly batches: BatchProvider; readonly budgetMicroUsd: number }
 );
 
 /**
- * Runs the suites' cases one at a time: on `provider` when one is given (a live run, within its budget), else each case
- * on the mock with its recordings. A case's failure, the task's own included, is recorded in its result; nothing here
- * throws for it. A live run that reaches its budget rejects with an `EvalBudgetError`, and runs no further case.
+ * Runs the suites' cases: on the Batches API when `batches` is given (a live run, within its budget, `runLive`), else
+ * each case on the mock with its recordings, one at a time. A case's failure, the task's own included, is recorded in
+ * its result; nothing here throws for it. A live run that reaches its budget rejects with an `EvalBudgetError`, and a
+ * batch that can't be sent or read with its error; neither sends anything more.
  */
 export async function runSuites(
   suites: readonly Suite[],
   options: RunOptions,
 ): Promise<EvalResult> {
-  let live: Live | undefined;
-  if (options.provider !== undefined) {
+  let ledger: Ledger | undefined;
+  if (options.batches !== undefined) {
     const { budgetMicroUsd } = options;
     if (!Number.isSafeInteger(budgetMicroUsd) || budgetMicroUsd <= 0) {
       throw new Error(
         `A live run needs a budget of more than 0 whole micro-dollars, got ${String(budgetMicroUsd)}`,
       );
     }
-    live = {
-      provider: options.provider,
-      ledger: { budgetMicroUsd, spentMicroUsd: 0, stopped: undefined },
-    };
+    ledger = { budgetMicroUsd, spentMicroUsd: 0 };
+  }
+  const work: Work[] = suites.flatMap((suite) => {
+    const subject = subjectOf(options.subjects, suite.task);
+    if (subject === undefined) throw new Error(`${suite.suite}: no subject for ${suite.task}`);
+    return suite.cases.map((each) => ({ suite, subject, each }));
+  });
+  let all: CaseResult[] = [];
+  if (options.batches === undefined || ledger === undefined) {
+    for (const { suite, subject, each } of work) {
+      all.push(await runCase(suite, subject, each, undefined));
+    }
+  } else {
+    all = await runLive(work, options.batches, ledger);
   }
   const results: SuiteResult[] = [];
+  let start = 0;
   for (const suite of suites) {
     const subject = subjectOf(options.subjects, suite.task);
     if (subject === undefined) throw new Error(`${suite.suite}: no subject for ${suite.task}`);
-    const cases: CaseResult[] = [];
-    for (const each of suite.cases) {
-      cases.push(await runCase(suite, subject, each, live));
-      // Checked after the case too, in case its task caught the refusal: a stopped run sends nothing more.
-      if (live?.ledger.stopped !== undefined) throw live.ledger.stopped;
-    }
+    const cases = all.slice(start, start + suite.cases.length);
+    start += suite.cases.length;
     const passed = cases.filter(({ ok }) => ok).length;
     const passRate = passed / cases.length;
     results.push({
@@ -536,7 +721,7 @@ export async function runSuites(
     });
   }
   return {
-    mode: options.provider === undefined ? 'mock' : 'live',
+    mode: options.batches === undefined ? 'mock' : 'live',
     ok: results.every(({ ok }) => ok),
     costMicroUsd: results.reduce((sum, { costMicroUsd }) => sum + costMicroUsd, 0),
     suites: results,

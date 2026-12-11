@@ -3,16 +3,24 @@
 // runs the real tasks through the command line.
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { AiProvider, AiRequest } from '../src/provider.ts';
+import {
+  AiProviderError,
+  AiRefusalError,
+  type AiRequest,
+  type AiResponse,
+  type AiUsage,
+} from '../src/provider.ts';
 import type { TaskDefinition } from '../src/runner.ts';
 import {
   defineSubject,
+  type BatchProvider,
   EvalBudgetError,
   MAX_OUTPUT_TOKENS,
   parseSuite,
   runSuites,
   summary,
   worstCaseMicroUsd,
+  worstCaseTokens,
   type EvalResult,
   type Subject,
 } from './runner.ts';
@@ -274,38 +282,118 @@ describe('on the mock', () => {
   });
 });
 
-describe('on a live provider', () => {
-  const usage = { inputTokens: 1_000, outputTokens: 500, cachedTokens: 0, cacheWriteTokens: 0 };
+/** 1,000 input and 500 output tokens: $0.014 at the Messages API's price (Opus 5.5, $4 in and $20 out a million). */
+const callUsage: AiUsage = {
+  inputTokens: 1_000,
+  outputTokens: 500,
+  cachedTokens: 0,
+  cacheWriteTokens: 0,
+};
 
-  it('asks the provider it is given, ignoring the recordings, and says it was a live run', async () => {
-    const calls: AiRequest[] = [];
-    const live: AiProvider = {
-      complete: (request) => {
-        calls.push(request);
-        return Promise.resolve({ output: answer('Masala chai, ৳30'), usage });
-      },
-    };
-    const result = await runSuites(
-      [
-        parsed({
-          promptVersion: 1,
-          cases: [caseOf({ recorded: [] }), caseOf({ id: 'two', recorded: [] })],
+/**
+ * A stand-in for the Batches API: answers each call it is sent with `answers` in turn (the last one again), reporting
+ * `usage`, and keeps every batch.
+ */
+function batchesAnswering(answers: readonly unknown[], usage: AiUsage = callUsage) {
+  const sent: AiRequest[][] = [];
+  let answered = 0;
+  const batches: BatchProvider = {
+    completeAll: (requests) => {
+      sent.push([...requests]);
+      return Promise.resolve(
+        requests.map((): PromiseSettledResult<AiResponse> => {
+          answered += 1;
+          const output = answers[Math.min(answered, answers.length) - 1];
+          return { status: 'fulfilled', value: { output, usage } };
         }),
-      ],
-      { subjects, provider: live, budgetMicroUsd: 10_000_000 },
-    );
+      );
+    },
+  };
+  return { batches, sent };
+}
+
+describe('on a live provider, through the Batches API', () => {
+  const two = parsed({
+    promptVersion: 1,
+    cases: [
+      caseOf({ id: 'one', input: { text: 'Milk tea ৳30' }, recorded: [] }),
+      caseOf({ id: 'two', input: { text: 'Masala chai ৳30' }, recorded: [] }),
+    ],
+  });
+
+  it('sends every case’s call in one batch, in case order, ignoring the recordings, as a live run', async () => {
+    const { batches, sent } = batchesAnswering([answer('Masala chai, ৳30')]);
+    const result = await runSuites([two], { subjects, batches, budgetMicroUsd: 10_000_000 });
     expect(result.mode).toBe('live');
-    expect(calls.map(({ task, promptVersion }) => [task, promptVersion])).toEqual([
-      ['rewrite', 3],
-      ['rewrite', 3],
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.map(({ task, promptVersion, data }) => [task, promptVersion, data])).toEqual([
+      ['rewrite', 3, expect.stringContaining('Milk tea ৳30')],
+      ['rewrite', 3, expect.stringContaining('Masala chai ৳30')],
     ]);
     expect(result.suites[0]).toMatchObject({ ok: true, promptVersion: 3 });
-    // What each call cost (config/models.ts: Opus 5.5 at $4 in and $20 out per million tokens), added up.
-    expect(result.suites[0]?.cases.map(({ costMicroUsd }) => costMicroUsd)).toEqual([
-      14_000, 14_000,
+  });
+
+  it('counts each call at the batch price, half the Messages API’s, and adds them up', async () => {
+    const { batches } = batchesAnswering([answer('Masala chai, ৳30')]);
+    const result = await runSuites([two], { subjects, batches, budgetMicroUsd: 10_000_000 });
+    expect(result.suites[0]?.cases.map(({ costMicroUsd }) => costMicroUsd)).toEqual([7_000, 7_000]);
+    expect(result.suites[0]?.costMicroUsd).toBe(14_000);
+    expect(result.costMicroUsd).toBe(14_000);
+  });
+
+  it('counts web searches, and tokens with no exact price, at their full price', async () => {
+    // 2 searches at $0.01 (no batch discount assumed) and 100 unpriced tokens at the top price, $20 a million.
+    const usage = { ...callUsage, webSearches: 2, unpricedTokens: 100 };
+    const { batches } = batchesAnswering([answer('Masala chai, ৳30')], usage);
+    const result = await runSuites([parsed({ cases: [caseOf({ recorded: [] })] })], {
+      subjects,
+      batches,
+      budgetMicroUsd: 10_000_000,
+    });
+    expect(result.costMicroUsd).toBe(7_000 + 20_000 + 2_000);
+  });
+
+  it('rounds a call’s batch price up, never down', async () => {
+    // One cached token: $0.2 a million at full price, so 0.1 micro-dollars in a batch, counted as 1.
+    const usage = { inputTokens: 0, outputTokens: 0, cachedTokens: 1, cacheWriteTokens: 0 };
+    const { batches } = batchesAnswering([answer('Masala chai, ৳30')], usage);
+    const result = await runSuites([parsed({ cases: [caseOf({ recorded: [] })] })], {
+      subjects,
+      batches,
+      budgetMicroUsd: 10_000_000,
+    });
+    expect(result.costMicroUsd).toBe(1);
+  });
+
+  it('fails only the case whose call the batch didn’t answer, with the reason, and passes the rest', async () => {
+    const batches: BatchProvider = {
+      completeAll: (requests) =>
+        Promise.resolve(
+          requests.map((_, index): PromiseSettledResult<AiResponse> => {
+            if (index === 0) {
+              const reason = new AiProviderError('rewrite: the batch ended before the call ran');
+              return { status: 'rejected', reason };
+            }
+            return { status: 'fulfilled', value: { output: answer('৳30'), usage: callUsage } };
+          }),
+        ),
+    };
+    const result = await runSuites([two], { subjects, batches, budgetMicroUsd: 10_000_000 });
+    expect(result.suites[0]?.cases.map(({ id, ok, error }) => [id, ok, error])).toEqual([
+      ['one', false, 'AiProviderError: rewrite: the batch ended before the call ran'],
+      ['two', true, null],
     ]);
-    expect(result.suites[0]?.costMicroUsd).toBe(28_000);
-    expect(result.costMicroUsd).toBe(28_000);
+    expect(result.costMicroUsd).toBe(7_000);
+  });
+
+  it('stops the run when a batch can’t be sent or read', async () => {
+    const lost = new AiProviderError(
+      'the batch msgbatch_01 was sent, but its results could not be read',
+    );
+    const batches: BatchProvider = { completeAll: () => Promise.reject(lost) };
+    await expect(runSuites([two], { subjects, batches, budgetMicroUsd: 10_000_000 })).rejects.toBe(
+      lost,
+    );
   });
 });
 
@@ -322,11 +410,25 @@ describe('the worst case of a call, before it is sent', () => {
     webSearch: false,
     ...overrides,
   });
-  /** config/models.ts's highest token price, $20 a million: micro-dollars per token. */
-  const TOP = 20;
+  /**
+   * config/models.ts's highest token price, $20 a million, in micro-dollars a token: in a batch, half. A call's tokens
+   * are counted three times: the asked model's and a refusal's fallback turns in the totals, at the batch price, and
+   * the fallback's turn again as unpriced tokens, at the full price.
+   */
+  const TOP = 10;
+  const FULL = 20;
+  const TURNS = 3;
+  const PER_TOKEN = 2 * TOP + FULL;
 
   it('counts the most output a call may write, at the highest token price', () => {
-    expect(worstCaseMicroUsd(request())).toBeGreaterThanOrEqual(MAX_OUTPUT_TOKENS * TOP);
+    expect(worstCaseMicroUsd(request())).toBeGreaterThanOrEqual(MAX_OUTPUT_TOKENS * PER_TOKEN);
+  });
+
+  it('prices two turns of each token at the batch price, and the unpriced third at the full price', () => {
+    const more =
+      worstCaseMicroUsd(request({ data: 'x'.repeat(1_001) })) - worstCaseMicroUsd(request());
+    expect(more).toBe(1_000 * PER_TOKEN);
+    expect(worstCaseMicroUsd(request())).toBeGreaterThan(worstCaseTokens(request()) * PER_TOKEN);
   });
 
   it('counts every byte of the data as a token: a Bangla letter is three', () => {
@@ -353,89 +455,142 @@ describe('the worst case of a call, before it is sent', () => {
       worstCaseMicroUsd(request({ images: [image] })),
     );
     expect(worstCaseMicroUsd(request({ images: [image] }))).toBeGreaterThan(plain);
-    // §09: at most 5 searches, $0.01 each, and what they bring back is read as input.
-    expect(worstCaseMicroUsd(request({ webSearch: true }))).toBeGreaterThan(plain + 5 * 10_000);
+    // §09: at most 5 searches, each at its full price ($0.01) in every turn, and up to 25,000 tokens each of what they
+    // bring back, read as input and priced as every token is.
+    expect(worstCaseMicroUsd(request({ webSearch: true }))).toBe(
+      plain + 5 * (TURNS * 10_000 + 25_000 * PER_TOKEN),
+    );
   });
 });
 
-describe('the run budget, on a live provider', () => {
-  /** What each call reports: $0.10 (5,000 output tokens at $20 a million). */
+describe('the run budget, batch by batch', () => {
+  /** What each call reports: $0.05 in a batch (5,000 output tokens at $20 a million, halved). */
   const usage = { inputTokens: 0, outputTokens: 5_000, cachedTokens: 0, cacheWriteTokens: 0 };
-  const CALL = 100_000;
-
-  /** A live provider that answers `answers` in turn (the last one again), keeping each request it is sent. */
-  function liveAnswering(...answers: unknown[]) {
-    const calls: AiRequest[] = [];
-    const provider: AiProvider = {
-      complete: (request) => {
-        calls.push(request);
-        const output = answers[Math.min(calls.length, answers.length) - 1];
-        return Promise.resolve({ output, usage });
-      },
-    };
-    return { provider, calls };
-  }
+  const CALL = 50_000;
+  const good = answer('Milk tea, only ৳30');
 
   const three = parsed({
     cases: ['one', 'two', 'three'].map((id) => caseOf({ id, recorded: [] })),
   });
+  const ids = (batch: readonly AiRequest[] | undefined) =>
+    (batch ?? []).map(({ data }) => /Milk tea|Masala chai/.exec(data)?.[0]);
 
   /** The worst case of the cases' call: every case here sends the same request. */
   async function worstCase(): Promise<number> {
-    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
-    await runSuites([parsed()], { subjects, provider, budgetMicroUsd: Number.MAX_SAFE_INTEGER });
-    const [first] = calls;
+    const { batches, sent } = batchesAnswering([good], usage);
+    await runSuites([parsed()], { subjects, batches, budgetMicroUsd: Number.MAX_SAFE_INTEGER });
+    const first = sent[0]?.[0];
     if (first === undefined) throw new Error('no call');
     return worstCaseMicroUsd(first);
   }
 
-  it('stops the run before the call that could pass it, naming the suite and the case; no later case is sent', async () => {
+  it('sends as many calls as the budget holds by their worst case in one batch, and the rest in the next', async () => {
     const worst = await worstCase();
-    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
-    // Room for two calls' spend and one call's worst case, not three calls.
-    const run = runSuites([three], { subjects, provider, budgetMicroUsd: 2 * CALL + worst - 1 });
-    const error = await run.catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(EvalBudgetError);
-    expect(calls).toHaveLength(2);
-    expect(error).toMatchObject({ suite: 'rewrites', caseId: 'three', spentMicroUsd: 2 * CALL });
-    expect((error as Error).message).toMatch(/rewrites.*three/);
-  });
-
-  it('lets the run finish when the budget holds the last call’s worst case, exactly', async () => {
-    const worst = await worstCase();
-    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
+    const { batches, sent } = batchesAnswering([good], usage);
+    // Room for two calls' worst case at once, not three; then, with two calls spent, for the third's.
     const result = await runSuites([three], {
       subjects,
-      provider,
-      budgetMicroUsd: 2 * CALL + worst,
+      batches,
+      budgetMicroUsd: 2 * worst + 2 * CALL,
     });
-    expect(calls).toHaveLength(3);
+    expect(sent.map((batch) => batch.length)).toEqual([2, 1]);
     expect(result).toMatchObject({ ok: true, costMicroUsd: 3 * CALL });
   });
 
-  it('checks a retry too: a case’s second attempt is a call of its own', async () => {
+  it('stops the run before a batch that could pass it, naming the suite and the case; it is never sent', async () => {
     const worst = await worstCase();
-    // The first answer breaks the schema, so the runner asks again.
-    const { provider, calls } = liveAnswering({}, answer('Milk tea, only ৳30'));
-    const run = runSuites([parsed()], { subjects, provider, budgetMicroUsd: CALL + worst - 1 });
+    const { batches, sent } = batchesAnswering([good], usage);
+    // Room for one call's worst case, not two; then, with one call spent, not for the next one's.
+    const run = runSuites([three], { subjects, batches, budgetMicroUsd: worst + CALL - 1 });
+    const error = await run.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(EvalBudgetError);
+    expect(sent.map((batch) => batch.length)).toEqual([1]);
+    expect(error).toMatchObject({ suite: 'rewrites', caseId: 'two', spentMicroUsd: CALL });
+    expect((error as Error).message).toMatch(/rewrites.*two/);
+  });
+
+  it('sends a retry after a bad answer in a second batch, and the budget covers both', async () => {
+    // Case one's first answer breaks the schema, so the runner asks again; case two's is fine.
+    const twoCases = parsed({
+      cases: [
+        caseOf({ id: 'one', recorded: [] }),
+        caseOf({ id: 'two', input: { text: 'Masala chai ৳30' }, recorded: [] }),
+      ],
+    });
+    const { batches, sent } = batchesAnswering([{}, good], usage);
+    const result = await runSuites([twoCases], { subjects, batches, budgetMicroUsd: 10_000_000 });
+    expect(sent.map(ids)).toEqual([['Milk tea', 'Masala chai'], ['Milk tea']]);
+    expect(
+      result.suites[0]?.cases.map(({ id, ok, costMicroUsd }) => [id, ok, costMicroUsd]),
+    ).toEqual([
+      ['one', true, 2 * CALL],
+      ['two', true, CALL],
+    ]);
+    expect(result.costMicroUsd).toBe(3 * CALL);
+  });
+
+  it('never counts a call above the worst case it was sent on: a refusal at the bound, its fallback counted twice', async () => {
+    const { batches: probe, sent: probed } = batchesAnswering([good], usage);
+    await runSuites([parsed()], {
+      subjects,
+      batches: probe,
+      budgetMicroUsd: Number.MAX_SAFE_INTEGER,
+    });
+    const [request] = probed[0] ?? [];
+    if (request === undefined) throw new Error('no call');
+    const tokens = worstCaseTokens(request);
+    const worst = worstCaseMicroUsd(request);
+    // The asked model's turn and the fallback's in the totals, each at the bound, all at the top price ($20 a
+    // million), and the fallback's turn again as unpriced tokens; then a final refusal.
+    const refused = new AiRefusalError(
+      'rewrite: the model declined to answer, and so did its fallback',
+      {
+        usage: {
+          inputTokens: 0,
+          outputTokens: 2 * tokens,
+          cachedTokens: 0,
+          cacheWriteTokens: 0,
+          unpricedTokens: tokens,
+        },
+        category: null,
+      },
+    );
+    const sent: AiRequest[][] = [];
+    const batches: BatchProvider = {
+      completeAll: (requests) => {
+        sent.push([...requests]);
+        return Promise.resolve(requests.map(() => ({ status: 'rejected', reason: refused })));
+      },
+    };
+    const result = await runSuites([parsed()], { subjects, batches, budgetMicroUsd: worst });
+    expect(sent).toHaveLength(1);
+    // Two turns at the batch price ($10 a million) and the unpriced one at the full price ($20 a million).
+    expect(result.costMicroUsd).toBe(2 * tokens * 10 + tokens * 20);
+    expect(result.costMicroUsd).toBeLessThanOrEqual(worst);
+  });
+
+  it('checks a retry against the budget too: with no room for its worst case, it is never sent', async () => {
+    const worst = await worstCase();
+    const { batches, sent } = batchesAnswering([{}, good], usage);
+    const run = runSuites([parsed()], { subjects, batches, budgetMicroUsd: CALL + worst - 1 });
     await expect(run).rejects.toMatchObject({ caseId: 'plain', spentMicroUsd: CALL });
-    expect(calls).toHaveLength(1);
+    expect(sent).toHaveLength(1);
   });
 
   it('sends nothing when the first call alone could pass it', async () => {
     const worst = await worstCase();
-    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
-    const run = runSuites([three], { subjects, provider, budgetMicroUsd: worst - 1 });
+    const { batches, sent } = batchesAnswering([good], usage);
+    const run = runSuites([three], { subjects, batches, budgetMicroUsd: worst - 1 });
     await expect(run).rejects.toMatchObject({ caseId: 'one', spentMicroUsd: 0 });
-    expect(calls).toEqual([]);
+    expect(sent).toEqual([]);
   });
 
   it.each([0, -1, 1.5, Number.NaN])('refuses a budget of %s', async (budgetMicroUsd) => {
-    const { provider, calls } = liveAnswering(answer('Milk tea, only ৳30'));
-    await expect(runSuites([three], { subjects, provider, budgetMicroUsd })).rejects.toThrow(
+    const { batches, sent } = batchesAnswering([good], usage);
+    await expect(runSuites([three], { subjects, batches, budgetMicroUsd })).rejects.toThrow(
       /budget/,
     );
-    expect(calls).toEqual([]);
+    expect(sent).toEqual([]);
   });
 });
 

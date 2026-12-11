@@ -3,15 +3,17 @@
 //   node packages/ai/evals/run.ts [--max-cost-usd dollars] [--out result.json] [suite.json ...]
 //
 // With no file named, it runs every suite in packages/ai/evals/suites/. It runs on the mock, each case on its recorded
-// answers, unless LZP_LIVE_AI is exactly `1`: then on the Anthropic API, with the key in ANTHROPIC_API_KEY (set by the
-// live run's environment; nothing here reads a .env file, logs the key or puts it in the result), within the budget
-// --max-cost-usd gives, which a live run requires (§17: about $10 a full run). No call is sent whose worst case would
-// take the run past it (./runner.ts). It prints what failed on stderr, writes the JSON result to --out (stdout without
-// it), and exits 0 when every suite reaches its threshold, 1 when one doesn't, and 2 when it can't run or is stopped:
-// no suite, a broken suite, no key or no budget for a live run, or the budget reached.
+// answers, unless LZP_LIVE_AI is exactly `1`: then on the Anthropic Message Batches API (#522, half the Messages API's
+// price), with the key in ANTHROPIC_API_KEY (set by the live run's environment; nothing here reads a .env file, logs the
+// key or puts it in the result), within the budget --max-cost-usd gives, which a live run requires (§17: about $10 a
+// full run). No batch is sent whose worst case would take the run past it (./runner.ts). It prints what failed on
+// stderr, writes the JSON result to --out (stdout without it), and exits 0 when every suite reaches its threshold, 1
+// when one doesn't, and 2 when it can't run or is stopped: no suite, a broken suite, no key or no budget for a live
+// run, the budget reached, or a batch that couldn't be sent or read.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { anthropicProvider, LIVE_AI_FLAG } from '../src/anthropic-provider.ts';
+import { anthropicBatchProvider, LIVE_AI_FLAG } from '../src/anthropic-provider.ts';
+import { AiProviderError } from '../src/provider.ts';
 import {
   EvalBudgetError,
   parseSuite,
@@ -113,12 +115,12 @@ function liveRun(io: CliIo, budgetMicroUsd: number | undefined): RunOptions {
       `A live run (${LIVE_AI_FLAG}=1) needs a budget: --max-cost-usd <dollars> (§17: about $10 a full run)`,
     );
   }
-  const provider = anthropicProvider({
+  const batches = anthropicBatchProvider({
     apiKey,
     env: io.env,
     ...(io.fetch === undefined ? {} : { fetch: io.fetch }),
   });
-  return { subjects, provider, budgetMicroUsd };
+  return { subjects, batches, budgetMicroUsd };
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -145,7 +147,8 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
   try {
     result = await runSuites(suites, options);
   } catch (error) {
-    if (!(error instanceof EvalBudgetError)) throw error;
+    // The budget reached, or a batch that couldn't be sent or read (its message names the batch, never the key).
+    if (!(error instanceof EvalBudgetError || error instanceof AiProviderError)) throw error;
     io.stderr(`${error.message}\n`);
     return 2;
   }

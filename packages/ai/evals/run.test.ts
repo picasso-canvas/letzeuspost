@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { extractSourceTask } from '../src/tasks/extract-source.ts';
 import { tagAsset } from '../src/tasks/tag-asset.ts';
+import { messageOf, stubbedBatchesApi, type BatchesStubOptions } from './batches-stub.ts';
 import { main } from './run.ts';
-import { MAX_OUTPUT_TOKENS } from './runner.ts';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const passing = join(FIXTURES, 'passing-suite.json');
@@ -168,54 +168,28 @@ describe('on the mock', () => {
   });
 });
 
-describe('live, only with LZP_LIVE_AI=1', () => {
+describe('live, only with LZP_LIVE_AI=1, through the Batches API', () => {
   const LIVE = { LZP_LIVE_AI: '1', ANTHROPIC_API_KEY: API_KEY };
 
   /**
-   * A stubbed Messages API that answers each call with the passing case's recorded answer, reporting `outputTokens`
-   * (500 by default: $0.014 a call with the 1,000 input tokens).
+   * A stubbed Batches API that answers each call with the passing case's recorded answer, reporting 1,000 input and
+   * 500 output tokens: $0.014 at the Messages API's price, $0.007 in a batch.
    */
-  function stubbedApi(outputTokens = 500) {
-    const sent: { url: string; headers: Headers; maxTokens: unknown }[] = [];
+  function stubbedApi(options: BatchesStubOptions = {}) {
     const suite = JSON.parse(readFileSync(passing, 'utf8')) as {
       cases: { recorded: unknown[] }[];
     };
-    const answer = suite.cases[0]?.recorded[0];
-    const stub: typeof globalThis.fetch = async (input, init) => {
-      const request = new Request(input, init);
-      const asked = (await request.json()) as { max_tokens?: unknown };
-      sent.push({ url: request.url, headers: request.headers, maxTokens: asked.max_tokens });
-      const body = {
-        id: 'msg_01',
-        type: 'message',
-        role: 'assistant',
-        model: 'claude-opus-5-5',
-        content: [{ type: 'text', text: JSON.stringify(answer) }],
-        stop_reason: 'end_turn',
-        stop_sequence: null,
-        stop_details: null,
-        container: null,
-        context_management: null,
-        diagnostics: null,
-        usage: {
-          input_tokens: 1_000,
-          output_tokens: outputTokens,
-          cache_read_input_tokens: 0,
-          cache_creation_input_tokens: 0,
-          cache_creation: null,
-          server_tool_use: null,
-          iterations: null,
-        },
-      };
-      return new Response(JSON.stringify(body), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    };
-    return { stub, sent };
+    const answer = JSON.stringify(suite.cases[0]?.recorded[0]);
+    return stubbedBatchesApi(
+      () => ({
+        type: 'succeeded',
+        message: messageOf(answer, { input_tokens: 1_000, output_tokens: 500 }),
+      }),
+      options,
+    );
   }
 
-  it('asks the Anthropic API with the key, records the cost, and never puts the key in the result', async () => {
+  it('sends the calls to the Batches API with the key, counts the batch price, and never puts the key in the result', async () => {
     const { stub, sent } = stubbedApi();
     const out = join(tempDir(), 'live.json');
     const { code, stderr } = await run(['--max-cost-usd', '10', '--out', out, passing], LIVE, {
@@ -223,13 +197,16 @@ describe('live, only with LZP_LIVE_AI=1', () => {
     });
     expect(stderr).toMatch(/live run/);
     expect(code).toBe(0);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages\b/);
-    expect(sent[0]?.headers.get('authorization')).toBe(`Bearer ${API_KEY}`);
-    // The budget's worst case counts the most output the provider asks for.
-    expect(sent[0]?.maxTokens).toBeLessThanOrEqual(MAX_OUTPUT_TOKENS);
+    const [create] = sent;
+    expect(create?.method).toBe('POST');
+    expect(create?.url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages\/batches\b/);
+    expect((create?.body as { requests: unknown[] }).requests).toHaveLength(1);
+    for (const { url, headers } of sent) {
+      expect(url).toMatch(/^https:\/\/api\.anthropic\.com\//);
+      expect(headers.get('authorization')).toBe(`Bearer ${API_KEY}`);
+    }
     const text = readFileSync(out, 'utf8');
-    expect(JSON.parse(text)).toMatchObject({ mode: 'live', ok: true, costMicroUsd: 14_000 });
+    expect(JSON.parse(text)).toMatchObject({ mode: 'live', ok: true, costMicroUsd: 7_000 });
     expect(text).not.toContain(API_KEY);
     expect(stderr).not.toContain(API_KEY);
     expect(globalThis.fetch).not.toHaveBeenCalled();
@@ -269,24 +246,29 @@ describe('live, only with LZP_LIVE_AI=1', () => {
     },
   );
 
-  it('stops when the budget runs out partway: exit 2, naming the case, and the rest send no request', async () => {
-    const dir = tempDir();
-    const suite = JSON.parse(readFileSync(passing, 'utf8')) as { cases: { id: string }[] };
-    const [only] = suite.cases;
-    const ids = ['first', 'second', 'third', 'fourth'];
-    const file = join(dir, 'four.json');
-    writeFileSync(file, JSON.stringify({ ...suite, cases: ids.map((id) => ({ ...only, id })) }));
-    // Each call reports $10.004 (1,000 input and 500,000 output tokens). A call's worst case is at least $0.32 (16,000
-    // output tokens at $20 a million) and well under $10, so $20.30 lets two calls through, and the third could pass it.
-    const { stub, sent } = stubbedApi(500_000);
-    const { code, stdout, stderr } = await run(['--max-cost-usd', '20.30', file], LIVE, {
+  it('sends no batch whose worst case could pass the budget: exit 2, naming the case, no request', async () => {
+    // A call's worst case is at least $0.48 (16,000 output tokens at $10 a million in a batch, counted three times).
+    const { stub, sent } = stubbedApi();
+    const { code, stdout, stderr } = await run(['--max-cost-usd', '0.40', passing], LIVE, {
       fetch: stub,
     });
     expect(code).toBe(2);
-    expect(sent).toHaveLength(2);
-    expect(stderr).toMatch(/menu-facts.*third/);
-    expect(stderr).toMatch(/\$20\.0080 spent/);
+    expect(stderr).toMatch(/menu-facts.*keeps-the-menu/);
+    expect(stderr).toMatch(/\$0\.0000 spent/);
     expect(stdout).toBe('');
+    expect(sent).toEqual([]);
+  });
+
+  it('stops when a batch can’t be read: exit 2, naming the batch, and never the key', async () => {
+    const { stub, sent } = stubbedApi({ resultsUrl: (id) => `https://results.example/${id}` });
+    const { code, stdout, stderr } = await run(['--max-cost-usd', '10', passing], LIVE, {
+      fetch: stub,
+    });
+    expect(code).toBe(2);
+    expect(stderr).toMatch(/msgbatch_1/);
+    expect(stderr).not.toContain(API_KEY);
+    expect(stdout).toBe('');
+    expect(sent.map(({ url }) => new URL(url).origin)).not.toContain('https://results.example');
   });
 
   it('takes a budget on the mock too, where nothing costs', async () => {

@@ -15,6 +15,10 @@
 //   §22 caps count it (#420, Decision 4): web searches as a count, and the tokens written to the 1-hour cache or used
 //   by any model other than the one asked for (a fallback) as unpriced tokens.
 //
+// The eval runner sends the same calls through the Message Batches API at half price (§17 AI evals, #522):
+// `anthropicBatchProvider` sends them as one batch, reads it until it has ended, and settles each call from its result
+// as `complete` would.
+//
 // It is the only file that imports the SDK, and nothing here uses the SDK's signed-event helper (no-network.test.ts,
 // #486, #487). Builders and tests never make a live call: without a `fetch` stub, or given the real global `fetch`, it
 // starts only with LZP_LIVE_AI=1, and the key is passed in by the caller (from the local .env, which this package never
@@ -58,6 +62,10 @@ const WEB_SEARCH_TOOL = { type: 'web_search_20250305', name: 'web_search', max_u
 
 type Message = Anthropic.Beta.Messages.BetaMessage;
 type ContentBlock = Anthropic.Beta.Messages.BetaContentBlock;
+type MessageParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
+type Batch = Anthropic.Beta.Messages.BetaMessageBatch;
+type BatchCall = Anthropic.Beta.Messages.BatchCreateParams.Request;
+type BatchResult = Anthropic.Beta.Messages.BetaMessageBatchResult;
 
 /**
  * The usage as the runner records it: cache reads and cache writes apart from plain input, and the spend with no exact
@@ -166,7 +174,86 @@ function dataParts(data: string): Anthropic.Beta.Messages.BetaTextBlockParam[] {
   ];
 }
 
-export function anthropicProvider(options: AnthropicProviderOptions): AiProvider {
+/**
+ * The Messages API parameters for a request, the same in a single call and in a batch: the model and effort, the
+ * instructions (cached), the data and images, the output schema, the refusal fallbacks and, when asked, web search.
+ * Throws an `AiProviderError` for a request that can't be sent.
+ */
+function paramsOf(request: AiRequest): MessageParams {
+  const { task } = request;
+  if (!(request.output instanceof z.ZodType)) {
+    throw new AiProviderError(`${task}: the output schema must be a zod schema`);
+  }
+  if (request.data === '' && request.images.length === 0) {
+    throw new AiProviderError(`${task}: there is no input to send`);
+  }
+  let schema: Record<string, unknown>;
+  try {
+    schema = outputSchema(request.output);
+  } catch (error) {
+    throw new AiProviderError(`${task}: the output schema can't be sent as structured output`, {
+      cause: error,
+    });
+  }
+  return {
+    model: request.model,
+    max_tokens: MAX_OUTPUT_TOKENS,
+    fallbacks: 'default',
+    output_config: { effort: request.effort, format: { type: 'json_schema', schema } },
+    system: [{ type: 'text', text: request.instructions, ...CACHED }],
+    messages: [
+      {
+        role: 'user',
+        content: [
+          ...dataParts(request.data),
+          ...request.images.map((image) => ({
+            type: 'image' as const,
+            source: {
+              type: 'base64' as const,
+              media_type: image.mediaType,
+              data: base64(image.bytes),
+            },
+          })),
+        ],
+      },
+    ],
+    ...(request.webSearch ? { tools: [WEB_SEARCH_TOOL] } : {}),
+  };
+}
+
+/**
+ * The model's answer to a request: its output and usage, or, when it declined or stopped early, an error that carries
+ * the usage.
+ */
+function answerOf(request: AiRequest, answer: Message): AiResponse {
+  const { task } = request;
+  const usage = usageOf(request.model, answer);
+  if (answer.stop_reason === 'refusal') {
+    throw new AiRefusalError(`${task}: the model declined to answer, and so did its fallback`, {
+      usage,
+      category: answer.stop_details?.category ?? null,
+    });
+  }
+  if (answer.stop_reason !== 'end_turn') {
+    throw new AiProviderError(`${task}: the answer stopped early (${String(answer.stop_reason)})`, {
+      usage,
+    });
+  }
+  return {
+    output: outputOf(answer.content),
+    usage,
+    ...(request.webSearch ? { searchedUrls: searchedUrlsOf(answer.content) } : {}),
+  };
+}
+
+/** Why the API didn't take a request, as a plain reason; the SDK's own message stays in the error's `cause`. */
+const refusedOrUnreachable = (error: unknown, what: string) =>
+  error instanceof APIError && error.status !== undefined
+    ? `the Anthropic API refused the ${what} (HTTP ${String(error.status)})`
+    : 'the Anthropic API could not be reached';
+
+/** The SDK client, on the Anthropic API only, once the key and the live gate are checked. */
+function clientOf(options: AnthropicProviderOptions): Anthropic {
   const apiKey = options.apiKey.trim();
   if (apiKey === '') throw new Error('The Anthropic provider needs an API key');
   const env = options.env ?? process.env;
@@ -177,86 +264,177 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
       `A live AI call needs ${LIVE_AI_FLAG}=1; builders and tests use the mock provider or a stubbed fetch`,
     );
   }
-  const client = new Anthropic({
+  return new Anthropic({
     apiKey,
     baseURL: API_URL,
     logLevel: 'warn',
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   });
+}
+
+export function anthropicProvider(options: AnthropicProviderOptions): AiProvider {
+  const client = clientOf(options);
 
   async function complete(request: AiRequest): Promise<AiResponse> {
-    const { task } = request;
-    if (!(request.output instanceof z.ZodType)) {
-      throw new AiProviderError(`${task}: the output schema must be a zod schema`);
-    }
-    if (request.data === '' && request.images.length === 0) {
-      throw new AiProviderError(`${task}: there is no input to send`);
-    }
-    let schema: Record<string, unknown>;
+    const params = paramsOf(request);
+    let answer: Message;
     try {
-      schema = outputSchema(request.output);
+      answer = await client.beta.messages.create({ ...params, betas: [FALLBACK_BETA] });
     } catch (error) {
-      throw new AiProviderError(`${task}: the output schema can't be sent as structured output`, {
+      // The call never ran, so there's no usage to record.
+      throw new AiProviderError(`${request.task}: ${refusedOrUnreachable(error, 'call')}`, {
         cause: error,
       });
     }
-
-    let answer: Message;
-    try {
-      answer = await client.beta.messages.create({
-        model: request.model,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        betas: [FALLBACK_BETA],
-        fallbacks: 'default',
-        output_config: { effort: request.effort, format: { type: 'json_schema', schema } },
-        system: [{ type: 'text', text: request.instructions, ...CACHED }],
-        messages: [
-          {
-            role: 'user',
-            content: [
-              ...dataParts(request.data),
-              ...request.images.map((image) => ({
-                type: 'image' as const,
-                source: {
-                  type: 'base64' as const,
-                  media_type: image.mediaType,
-                  data: base64(image.bytes),
-                },
-              })),
-            ],
-          },
-        ],
-        ...(request.webSearch ? { tools: [WEB_SEARCH_TOOL] } : {}),
-      });
-    } catch (error) {
-      // The call never ran, so there's no usage to record. The SDK's error message stays in `cause`, out of the
-      // plain reason.
-      const reason =
-        error instanceof APIError && error.status !== undefined
-          ? `the Anthropic API refused the call (HTTP ${String(error.status)})`
-          : 'the Anthropic API could not be reached';
-      throw new AiProviderError(`${task}: ${reason}`, { cause: error });
-    }
-
-    const usage = usageOf(request.model, answer);
-    if (answer.stop_reason === 'refusal') {
-      throw new AiRefusalError(`${task}: the model declined to answer, and so did its fallback`, {
-        usage,
-        category: answer.stop_details?.category ?? null,
-      });
-    }
-    if (answer.stop_reason !== 'end_turn') {
-      throw new AiProviderError(
-        `${task}: the answer stopped early (${String(answer.stop_reason)})`,
-        { usage },
-      );
-    }
-    return {
-      output: outputOf(answer.content),
-      usage,
-      ...(request.webSearch ? { searchedUrls: searchedUrlsOf(answer.content) } : {}),
-    };
+    return answerOf(request, answer);
   }
 
   return { complete };
+}
+
+/** How long a running batch is left between reads. A batch ends within 24 hours, most within the hour. */
+export const BATCH_POLL_MS = 30_000;
+/**
+ * The most a run waits on its batches, all together: under the 90 minutes evals-live.yml gives the job, with room to
+ * set up before and to write the result after. A batch still running then is canceled, so it stops costing.
+ */
+export const BATCH_DEADLINE_MS = 75 * 60_000;
+
+export interface AnthropicBatchOptions extends AnthropicProviderOptions {
+  /** Waits between reads of a running batch; tests pass one that doesn't. */
+  readonly wait?: (ms: number) => Promise<void>;
+}
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** Each call's result in an ended batch: an answer, an error, or why it never ran (expired, canceled). */
+function settledOf(
+  request: AiRequest,
+  result: BatchResult | undefined,
+): PromiseSettledResult<AiResponse> {
+  const { task } = request;
+  try {
+    if (result === undefined) {
+      throw new AiProviderError(`${task}: the batch returned no result for the call`);
+    }
+    if (result.type === 'errored') {
+      // Anthropic bills no errored call: there's no usage to record.
+      throw new AiProviderError(
+        `${task}: the batch could not run the call (${result.error.error.type})`,
+      );
+    }
+    if (result.type !== 'succeeded') {
+      throw new AiProviderError(`${task}: the batch ended before the call ran (${result.type})`);
+    }
+    return { status: 'fulfilled', value: answerOf(request, result.message) };
+  } catch (reason) {
+    return { status: 'rejected', reason };
+  }
+}
+
+/**
+ * The Message Batches API (§17 AI evals, §09 Development and tests: the evals run through it at half price): the same
+ * calls as `anthropicProvider`, the same live gate and key, sent together as one batch. `completeAll` sends the
+ * requests, reads the batch until it has ended, and resolves with each request's answer or error, in the order given,
+ * as `complete` would give it. A request that can't be sent is settled with its error and left out of the batch. It
+ * rejects with an `AiProviderError` only when the batch can't be created, was created but can't be read, or is still
+ * running when the provider's batches have been waited on for `BATCH_DEADLINE_MS` (it is then canceled): then what it
+ * cost is unknown.
+ */
+export function anthropicBatchProvider(options: AnthropicBatchOptions) {
+  const client = clientOf(options);
+  const wait = options.wait ?? sleep;
+  const batches = client.beta.messages.batches;
+  /** The time waited on this provider's batches so far, against `BATCH_DEADLINE_MS`. */
+  let waitedMs = 0;
+
+  /** Sends the calls as one batch and waits for it to end: each call's result, by its id in the batch. */
+  async function resultsOf(calls: readonly BatchCall[]): Promise<Map<string, BatchResult>> {
+    let batch: Batch;
+    try {
+      batch = await batches.create({ requests: [...calls], betas: [FALLBACK_BETA] });
+    } catch (error) {
+      throw new AiProviderError(refusedOrUnreachable(error, 'batch'), { cause: error });
+    }
+    const { id } = batch;
+    const unread = (error: unknown) => {
+      const status =
+        error instanceof APIError && error.status !== undefined
+          ? ` (HTTP ${String(error.status)})`
+          : '';
+      return new AiProviderError(
+        `the batch ${id} was sent, but its results could not be read${status}`,
+        { cause: error },
+      );
+    };
+    try {
+      batch = await batches.retrieve(id);
+      while (batch.processing_status !== 'ended' && waitedMs < BATCH_DEADLINE_MS) {
+        await wait(BATCH_POLL_MS);
+        waitedMs += BATCH_POLL_MS;
+        batch = await batches.retrieve(id);
+      }
+    } catch (error) {
+      throw unread(error);
+    }
+    if (batch.processing_status !== 'ended') {
+      // What it ran so far is billed, within the budget its calls were sent on, but nothing more runs.
+      const minutes = String(BATCH_DEADLINE_MS / 60_000);
+      try {
+        await batches.cancel(id);
+      } catch (error) {
+        throw new AiProviderError(
+          `the batch ${id} did not end within ${minutes} minutes and could not be canceled: cancel it by hand`,
+          { cause: error },
+        );
+      }
+      throw new AiProviderError(
+        `the batch ${id} did not end within ${minutes} minutes, so it was canceled`,
+      );
+    }
+    // The SDK fetches the results from the address the batch gives, with the key: only from the Anthropic API.
+    const { results_url: url } = batch;
+    if (url === null || !URL.canParse(url) || new URL(url).origin !== API_URL) {
+      throw new AiProviderError(
+        `the batch ${id} ended with its results not on the Anthropic API, so they were not fetched`,
+      );
+    }
+    const results = new Map<string, BatchResult>();
+    try {
+      for await (const line of await batches.results(id)) {
+        if (!results.has(line.custom_id)) results.set(line.custom_id, line.result);
+      }
+    } catch (error) {
+      throw unread(error);
+    }
+    return results;
+  }
+
+  async function completeAll(
+    requests: readonly AiRequest[],
+  ): Promise<PromiseSettledResult<AiResponse>[]> {
+    // Each request as a call in the batch, or the reason it can't be one (it fails alone, unsent).
+    type Prepared =
+      | { readonly request: AiRequest; readonly call: BatchCall }
+      | { readonly request: AiRequest; readonly error: unknown };
+    const prepared = requests.map((request, index): Prepared => {
+      try {
+        return { request, call: { custom_id: `call-${String(index)}`, params: paramsOf(request) } };
+      } catch (error) {
+        return { request, error };
+      }
+    });
+    const calls = prepared.flatMap((each) => ('call' in each ? [each.call] : []));
+    const results = calls.length === 0 ? new Map<string, BatchResult>() : await resultsOf(calls);
+    return prepared.map((each): PromiseSettledResult<AiResponse> =>
+      'call' in each
+        ? settledOf(each.request, results.get(each.call.custom_id))
+        : { status: 'rejected', reason: each.error },
+    );
+  }
+
+  return { completeAll };
 }
