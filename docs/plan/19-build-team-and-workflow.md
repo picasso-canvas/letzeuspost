@@ -101,7 +101,7 @@ Reviewers never review their own work and always start from a fresh context. The
    runs in the builder's sandbox and in CI, never in Athena's session.
 6. **Into staging, then a batch review** ([Zeus, 2026-11-07](https://github.com/picasso-canvas/letzeuspost/issues/62#issuecomment-6709929106)). CI runs and the risk gate labels the PR. A builder PR
    merges into `staging` on the automatic checks; only a PR that touches a risky area (`.github/cerberus-paths.txt`:
-   auth, workspace isolation, billing, uploads, website fetching, AI prompts) first gets Cerberus. When every task of
+   auth, workspace isolation, billing, uploads, website fetching, AI prompts, eval suites) first gets Cerberus. When every task of
    the open feature is on `staging` (or, for a feature that outgrows ~1,500 changed lines, when that much is there, as
    one part of it), `scripts/batch.ts --open` opens the batch PR from `staging` into `main`, and that PR gets the full
    review (Zeus, 2026-11-10; until #139 ships, `batch.ts` still opens a batch at 5 task PRs or ~1,500 lines, and

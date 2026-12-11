@@ -85,6 +85,7 @@ function facts(over: Partial<Facts> = {}): Facts {
     cerberusPatterns: ['packages/auth/**', 'packages/db/**'],
     config: {
       requiredChecks: ['ci', 'risk-gate'],
+      conditionalChecks: [],
       requireTierLabel: true,
       requireIris: false,
       uiPaths: ['apps/web/**', 'packages/ui/**'],
@@ -267,12 +268,115 @@ describe('evaluate', () => {
     const config = parseConfig(
       readFileSync(new URL('../../.github/merge-gate.json', import.meta.url), 'utf8'),
     );
-    expect(config.requiredChecks).toEqual(['ci', 'risk-gate', 'design', 'services']);
+    expect(config.requiredChecks).toEqual(['ci', 'risk-gate', 'design', 'services', 'evals']);
     const withoutDesign = facts({
       config,
       reviews: [review('argus'), review('iris')],
     });
     expect(failedIds(withoutDesign)).toEqual([3]);
+  });
+
+  it("requires the evals job under the repo's own merge-gate.json (#519)", () => {
+    const config = parseConfig(
+      readFileSync(new URL('../../.github/merge-gate.json', import.meta.url), 'utf8'),
+    );
+    expect(config.requiredChecks).toContain('evals');
+    const passed = (name: string) => ({
+      name,
+      status: 'completed',
+      conclusion: 'success',
+      app: 'github-actions',
+    });
+    const others = config.requiredChecks.filter((name) => name !== 'evals').map(passed);
+    // Every other required check is green: a PR with no `evals` run is refused on item 3, and the run clears it.
+    expect(failedIds(facts({ config, checkRuns: others }))).toContain(3);
+    expect(failedIds(facts({ config, checkRuns: [...others, passed('evals')] }))).not.toContain(3);
+  });
+
+  describe('a check that is required only when certain paths change (#521)', () => {
+    const run = (name: string, over: Record<string, unknown> = {}) => ({
+      name,
+      status: 'completed',
+      conclusion: 'success',
+      app: 'github-actions',
+      ...over,
+    });
+    const live = { name: 'evals-live', paths: ['packages/ai/**', 'config/models.ts'] };
+    const withLive = (changedFiles: string[], checkRuns = facts().checkRuns) =>
+      facts({
+        changedFiles,
+        config: { ...facts().config, conditionalChecks: [live] },
+        checkRuns,
+      });
+    const detail = (f: Facts) => evaluate(f).items.find((i) => i.id === 3)?.detail ?? '';
+
+    it('is not asked for when no changed file matches its paths', () => {
+      expect(failedIds(withLive(['packages/ui/src/button.ts']))).toEqual([]);
+    });
+
+    it('is refused as missing when a changed file matches, and says which path made it required', () => {
+      const f = withLive(['packages/ui/src/button.ts', 'packages/ai/src/plan.ts']);
+      expect(failedIds(f)).toEqual([3]);
+      expect(detail(f)).toMatch(/"evals-live" missing/);
+      expect(detail(f)).toMatch(/packages\/ai\/src\/plan\.ts/);
+      expect(detail(f)).toMatch(/packages\/ai\/\*\*/);
+    });
+
+    it('does not name the files that did not make it required', () => {
+      expect(
+        detail(withLive(['packages/ui/src/button.ts', 'packages/ai/src/plan.ts'])),
+      ).not.toMatch(/button\.ts/);
+    });
+
+    it('matches a file by the second path too', () => {
+      expect(failedIds(withLive(['config/models.ts']))).toEqual([3]);
+    });
+
+    it('is satisfied by a green run from GitHub Actions', () => {
+      const runs = [...facts().checkRuns, run('evals-live')];
+      expect(failedIds(withLive(['packages/ai/src/plan.ts'], runs))).toEqual([]);
+    });
+
+    it('is refused when the run did not come from GitHub Actions', () => {
+      const runs = [...facts().checkRuns, run('evals-live', { app: 'some-app' })];
+      expect(detail(withLive(['packages/ai/src/plan.ts'], runs))).toMatch(
+        /"evals-live" didn't come from GitHub Actions/,
+      );
+    });
+
+    it('is refused when the run is red, even if another run of it is green', () => {
+      const runs = [
+        ...facts().checkRuns,
+        run('evals-live'),
+        run('evals-live', { conclusion: 'failure' }),
+      ];
+      expect(failedIds(withLive(['packages/ai/src/plan.ts'], runs))).toEqual([3]);
+    });
+
+    it('is refused as pending while it runs', () => {
+      const runs = [
+        ...facts().checkRuns,
+        run('evals-live', { status: 'in_progress', conclusion: null }),
+      ];
+      expect(detail(withLive(['packages/ai/src/plan.ts'], runs))).toMatch(
+        /"evals-live" is in_progress/,
+      );
+    });
+
+    it('does not let a green run on another commit count', () => {
+      const runs = [...facts().checkRuns, run('evals-live', { sha: 'b'.repeat(40) })];
+      expect(failedIds(withLive(['packages/ai/src/plan.ts'], runs))).toEqual([3]);
+    });
+
+    it('counts a moved file under its old path (changedFiles lists both)', () => {
+      expect(failedIds(withLive(['packages/ai/src/plan.ts', 'packages/core/plan.ts']))).toEqual([
+        3,
+      ]);
+    });
+
+    it('requires nothing when the PR changes no files that match, even with a run missing', () => {
+      expect(failedIds(withLive([]))).not.toContain(3);
+    });
   });
 
   it("requires the services job under the repo's own merge-gate.json (#67)", () => {
@@ -1101,6 +1205,12 @@ describe('stagingReviewers on the real risky-areas list', () => {
   it('sends the cost caps and their limits to Cerberus (Cerberus F1 on #510)', () => {
     expect(stagingReviewers(['config/ai-limits.ts'], list)).toEqual(['cerberus']);
     expect(stagingReviewers(['packages/ai/src/caps/cost-cap.ts'], list)).toEqual(['cerberus']);
+    expect(stagingReviewers(['packages/ai/src/index.ts'], list)).toEqual([]);
+  });
+
+  it('sends the eval suites, thresholds and runner to Cerberus (#523)', () => {
+    expect(stagingReviewers(['packages/ai/evals/suites/policy.json'], list)).toEqual(['cerberus']);
+    expect(stagingReviewers(['packages/ai/evals/run.ts'], list)).toEqual(['cerberus']);
     expect(stagingReviewers(['packages/ai/src/index.ts'], list)).toEqual([]);
   });
 });
