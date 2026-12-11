@@ -340,13 +340,16 @@ function settledOf(
  * calls as `anthropicProvider`, the same live gate and key, sent together as one batch. `completeAll` sends the
  * requests, reads the batch until it has ended, and resolves with each request's answer or error, in the order given,
  * as `complete` would give it. A request that can't be sent is settled with its error and left out of the batch. It
- * rejects with an `AiProviderError` only when the batch can't be created, or was created but can't be read: then what
- * it cost is unknown.
+ * rejects with an `AiProviderError` only when the batch can't be created, was created but can't be read, or is still
+ * running when the provider's batches have been waited on for `BATCH_DEADLINE_MS` (it is then canceled): then what it
+ * cost is unknown.
  */
 export function anthropicBatchProvider(options: AnthropicBatchOptions) {
   const client = clientOf(options);
   const wait = options.wait ?? sleep;
   const batches = client.beta.messages.batches;
+  /** The time waited on this provider's batches so far, against `BATCH_DEADLINE_MS`. */
+  let waitedMs = 0;
 
   /** Sends the calls as one batch and waits for it to end: each call's result, by its id in the batch. */
   async function resultsOf(calls: readonly BatchCall[]): Promise<Map<string, BatchResult>> {
@@ -369,12 +372,28 @@ export function anthropicBatchProvider(options: AnthropicBatchOptions) {
     };
     try {
       batch = await batches.retrieve(id);
-      while (batch.processing_status !== 'ended') {
+      while (batch.processing_status !== 'ended' && waitedMs < BATCH_DEADLINE_MS) {
         await wait(BATCH_POLL_MS);
+        waitedMs += BATCH_POLL_MS;
         batch = await batches.retrieve(id);
       }
     } catch (error) {
       throw unread(error);
+    }
+    if (batch.processing_status !== 'ended') {
+      // What it ran so far is billed, within the budget its calls were sent on, but nothing more runs.
+      const minutes = String(BATCH_DEADLINE_MS / 60_000);
+      try {
+        await batches.cancel(id);
+      } catch (error) {
+        throw new AiProviderError(
+          `the batch ${id} did not end within ${minutes} minutes and could not be canceled: cancel it by hand`,
+          { cause: error },
+        );
+      }
+      throw new AiProviderError(
+        `the batch ${id} did not end within ${minutes} minutes, so it was canceled`,
+      );
     }
     // The SDK fetches the results from the address the batch gives, with the key: only from the Anthropic API.
     const { results_url: url } = batch;

@@ -323,27 +323,34 @@ const IMAGE_TOKENS = 10_000;
 const WEB_SEARCHES = 5;
 const SEARCH_RESULT_TOKENS = 25_000;
 /**
- * A refused answer runs again on a fallback model (§09 Opus 5.5 specifics), and the provider may count that turn twice
- * (in the totals and again as unpriced tokens), so a call's tokens can be counted three times.
+ * A refused answer runs again on a fallback model (§09 Opus 5.5 specifics), and the provider counts that turn twice:
+ * in the totals, with the asked model's turn, and again as unpriced tokens. So a call's tokens can be counted three
+ * times: two turns at the batch price, and the unpriced one at the full price (`batchPriceMicroUsd`).
  */
 const COUNTED_TURNS = 3;
+const UNPRICED_TURNS = 1;
 
 const allPrices: readonly ModelPrice[] = Object.values(prices);
+/** A price in thousandths of a micro-dollar a token (or a search), as the task runner counts it. */
+const perThousand = (usdPerMillion: number) => Math.round(usdPerMillion * 1000);
+/** The highest token price in config/models.ts: what a token with no exact price is counted at, in full. */
+const topTokenPrice = Math.max(
+  ...allPrices.flatMap(({ input, output, cacheRead, cacheWrite }) =>
+    [input, output, cacheRead, cacheWrite ?? 0].map(perThousand),
+  ),
+);
 /**
- * The highest token price in config/models.ts at the batch price (half, §17), in micro-dollars a token: every token of
- * the worst case is priced at it.
+ * The most a token in the totals is counted at in a batch: half its price (§17), or the full top price for a cache
+ * write on a model with no cache-write price, which `batchPriceMicroUsd` doesn't discount.
  */
-const topTokenPrice =
-  Math.max(
-    ...allPrices.flatMap(({ input, output, cacheRead, cacheWrite }) => [
-      input,
-      output,
-      cacheRead,
-      cacheWrite ?? 0,
-    ]),
-  ) / 2;
-/** The highest price of a web search, in micro-dollars: at its full price, since no batch discount is assumed for it. */
-const topSearchPrice = Math.max(...allPrices.map(({ webSearch }) => webSearch)) * 1_000_000;
+const topBatchTokenPrice = Math.max(
+  ...allPrices.flatMap(({ input, output, cacheRead, cacheWrite }) => [
+    ...[input, output, cacheRead].map((price) => perThousand(price) / 2),
+    cacheWrite === undefined ? topTokenPrice : perThousand(cacheWrite) / 2,
+  ]),
+);
+/** The highest price of a web search: at its full price, since no batch discount is assumed for it. */
+const topSearchPrice = Math.max(...allPrices.map(({ webSearch }) => perThousand(webSearch * 1e6)));
 
 const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
 
@@ -370,15 +377,19 @@ export function worstCaseTokens(request: AiRequest): number {
 }
 
 /**
- * The most a call sent in a batch can cost, in whole micro-dollars, before it is sent: its `worstCaseTokens`, every
- * token priced at the highest token price in a batch, each search at its full price, and the whole counted as often
- * as the provider can count a call's turns.
+ * The most a call sent in a batch can be counted at, in whole micro-dollars, before it is sent: its `worstCaseTokens`
+ * in each turn the provider can count, two at the highest batch token price and the unpriced one at the full top price,
+ * and each search at its full price in every turn. The run counts a call's price rounded up and its batch discount
+ * rounded down, together at most one micro-dollar over the exact sum, so one is added.
  */
 export function worstCaseMicroUsd(request: AiRequest): number {
   const searches = request.webSearch ? WEB_SEARCHES : 0;
-  return Math.ceil(
-    COUNTED_TURNS * (worstCaseTokens(request) * topTokenPrice + searches * topSearchPrice),
-  );
+  const tokens = worstCaseTokens(request);
+  const thousandths =
+    (COUNTED_TURNS - UNPRICED_TURNS) * tokens * topBatchTokenPrice +
+    UNPRICED_TURNS * tokens * topTokenPrice +
+    COUNTED_TURNS * searches * topSearchPrice;
+  return Math.ceil(thousandths / 1000) + 1;
 }
 
 const dollars = (microUsd: number) => `$${(microUsd / 1_000_000).toFixed(4)}`;
@@ -423,7 +434,6 @@ const priceOf = new Map<string, ModelPrice>(Object.entries(prices));
 function batchPriceMicroUsd(row: UsageRow): number {
   const price = priceOf.get(row.model);
   if (price === undefined) return row.costMicroUsd;
-  const perThousand = (usdPerMillion: number) => Math.round(usdPerMillion * 1000);
   const tokens =
     row.inputTokens * perThousand(price.input) +
     row.outputTokens * perThousand(price.output) +
@@ -531,7 +541,11 @@ interface Pending {
   readonly reject: (reason: unknown) => void;
 }
 
-/** Resolves once the work already queued has run: the cases have made every call they make before an answer. */
+/**
+ * Resolves once the work already queued has run: the cases have made every call they make before an answer. A case
+ * that waits on real I/O (a file, a timer) before its call misses this batch and goes in a later one: that costs an
+ * extra batch, never the budget (every batch is checked) or a result.
+ */
 const settled = () =>
   new Promise<void>((resolve) => {
     setImmediate(resolve);
