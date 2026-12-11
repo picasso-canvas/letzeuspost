@@ -329,9 +329,7 @@ describe('on a live provider, through the Batches API', () => {
   it('counts each call at the batch price, half the Messages API’s, and adds them up', async () => {
     const { batches } = batchesAnswering([answer('Masala chai, ৳30')]);
     const result = await runSuites([two], { subjects, batches, budgetMicroUsd: 10_000_000 });
-    expect(result.suites[0]?.cases.map(({ costMicroUsd }) => costMicroUsd)).toEqual([
-      7_000, 7_000,
-    ]);
+    expect(result.suites[0]?.cases.map(({ costMicroUsd }) => costMicroUsd)).toEqual([7_000, 7_000]);
     expect(result.suites[0]?.costMicroUsd).toBe(14_000);
     expect(result.costMicroUsd).toBe(14_000);
   });
@@ -382,11 +380,13 @@ describe('on a live provider, through the Batches API', () => {
   });
 
   it('stops the run when a batch can’t be sent or read', async () => {
-    const lost = new AiProviderError('the batch msgbatch_01 was sent, but its results could not be read');
+    const lost = new AiProviderError(
+      'the batch msgbatch_01 was sent, but its results could not be read',
+    );
     const batches: BatchProvider = { completeAll: () => Promise.reject(lost) };
-    await expect(
-      runSuites([two], { subjects, batches, budgetMicroUsd: 10_000_000 }),
-    ).rejects.toBe(lost);
+    await expect(runSuites([two], { subjects, batches, budgetMicroUsd: 10_000_000 })).rejects.toBe(
+      lost,
+    );
   });
 });
 
@@ -415,7 +415,8 @@ describe('the worst case of a call, before it is sent', () => {
   });
 
   it('prices each token at the batch price: half the highest token price', () => {
-    const more = worstCaseMicroUsd(request({ data: 'x'.repeat(1_001) })) - worstCaseMicroUsd(request());
+    const more =
+      worstCaseMicroUsd(request({ data: 'x'.repeat(1_001) })) - worstCaseMicroUsd(request());
     expect(more).toBe(1_000 * TOP * TURNS);
   });
 
@@ -475,7 +476,7 @@ describe('the run budget, batch by batch', () => {
   it('sends as many calls as the budget holds by their worst case in one batch, and the rest in the next', async () => {
     const worst = await worstCase();
     const { batches, sent } = batchesAnswering([good], usage);
-    // Room for two calls' worst case at once; then, with two calls spent, for the third's worst case, exactly.
+    // Room for two calls' worst case at once, not three; then, with two calls spent, for the third's.
     const result = await runSuites([three], {
       subjects,
       batches,
@@ -488,12 +489,13 @@ describe('the run budget, batch by batch', () => {
   it('stops the run before a batch that could pass it, naming the suite and the case; it is never sent', async () => {
     const worst = await worstCase();
     const { batches, sent } = batchesAnswering([good], usage);
-    const run = runSuites([three], { subjects, batches, budgetMicroUsd: 2 * worst + 2 * CALL - 1 });
+    // Room for one call's worst case, not two; then, with one call spent, not for the next one's.
+    const run = runSuites([three], { subjects, batches, budgetMicroUsd: worst + CALL - 1 });
     const error = await run.catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(EvalBudgetError);
-    expect(sent.map((batch) => batch.length)).toEqual([2]);
-    expect(error).toMatchObject({ suite: 'rewrites', caseId: 'three', spentMicroUsd: 2 * CALL });
-    expect((error as Error).message).toMatch(/rewrites.*three/);
+    expect(sent.map((batch) => batch.length)).toEqual([1]);
+    expect(error).toMatchObject({ suite: 'rewrites', caseId: 'two', spentMicroUsd: CALL });
+    expect((error as Error).message).toMatch(/rewrites.*two/);
   });
 
   it('sends a retry after a bad answer in a second batch, and the budget covers both', async () => {
@@ -507,12 +509,12 @@ describe('the run budget, batch by batch', () => {
     const { batches, sent } = batchesAnswering([{}, good], usage);
     const result = await runSuites([twoCases], { subjects, batches, budgetMicroUsd: 10_000_000 });
     expect(sent.map(ids)).toEqual([['Milk tea', 'Masala chai'], ['Milk tea']]);
-    expect(result.suites[0]?.cases.map(({ id, ok, costMicroUsd }) => [id, ok, costMicroUsd])).toEqual(
-      [
-        ['one', true, 2 * CALL],
-        ['two', true, CALL],
-      ],
-    );
+    expect(
+      result.suites[0]?.cases.map(({ id, ok, costMicroUsd }) => [id, ok, costMicroUsd]),
+    ).toEqual([
+      ['one', true, 2 * CALL],
+      ['two', true, CALL],
+    ]);
     expect(result.costMicroUsd).toBe(3 * CALL);
   });
 

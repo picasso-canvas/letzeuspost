@@ -115,7 +115,10 @@ export function stubbedBatchesApi(
     const [, id, results] = match;
     if (request.method === 'POST' && id === undefined) {
       if (options.createStatus !== undefined && options.createStatus !== 200) {
-        return json({ type: 'error', error: { type: 'invalid_request_error', message: 'no' } }, options.createStatus);
+        return json(
+          { type: 'error', error: { type: 'invalid_request_error', message: 'no' } },
+          options.createStatus,
+        );
       }
       const calls = (JSON.parse(text) as { requests: BatchedCall[] }).requests;
       const batchId = `msgbatch_${String(batches.size + 1)}`;

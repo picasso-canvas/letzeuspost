@@ -60,7 +60,7 @@ describe('a batch of calls', () => {
       {
         status: 'fulfilled',
         value: {
-          output: { text: expect.stringContaining('Milk tea ৳30') },
+          output: { text: expect.stringContaining('Milk tea ৳30') as unknown },
           usage: {
             inputTokens: 1_000,
             outputTokens: 500,
@@ -73,11 +73,15 @@ describe('a batch of calls', () => {
       },
       {
         status: 'fulfilled',
-        value: expect.objectContaining({ output: { text: expect.stringContaining('মাসালা চা ৳৩০') } }),
+        value: expect.objectContaining({
+          output: { text: expect.stringContaining('মাসালা চা ৳৩০') as unknown },
+        }) as unknown,
       },
     ]);
     // Create, read until ended, then the results: all on the Anthropic API, each with the key in its header only.
-    expect(sent.map(({ method, url }) => [method, new URL(url).origin + new URL(url).pathname])).toEqual([
+    expect(
+      sent.map(({ method, url }) => [method, new URL(url).origin + new URL(url).pathname]),
+    ).toEqual([
       ['POST', 'https://api.anthropic.com/v1/messages/batches'],
       ['GET', 'https://api.anthropic.com/v1/messages/batches/msgbatch_1'],
       ['GET', 'https://api.anthropic.com/v1/messages/batches/msgbatch_1'],
@@ -147,24 +151,37 @@ describe('a batch of calls', () => {
   });
 
   it.each([
-    ['errored', { type: 'errored', error: { type: 'error', error: { type: 'overloaded_error', message: 'later' } } }, /rewrite: the batch could not run the call \(overloaded_error\)/],
+    [
+      'errored',
+      {
+        type: 'errored',
+        error: { type: 'error', error: { type: 'overloaded_error', message: 'later' } },
+      },
+      /rewrite: the batch could not run the call \(overloaded_error\)/,
+    ],
     ['expired', { type: 'expired' }, /rewrite: the batch ended before the call ran \(expired\)/],
     ['canceled', { type: 'canceled' }, /rewrite: the batch ended before the call ran \(canceled\)/],
     ['left out', undefined, /rewrite: the batch returned no result for the call/],
-  ])('fails a call the batch %s, with a plain reason and no usage; the other calls are answered', async (_, result, reason) => {
-    const { stub } = stubbedBatchesApi((call, index) => (index === 0 ? result : succeeded(call)));
-    const [first, second] = await provider(stub).completeAll([request(), request()]);
-    expect(first).toMatchObject({ status: 'rejected', reason: { usage: undefined } });
-    const error = first?.status === 'rejected' ? (first.reason as unknown) : undefined;
-    expect(error).toBeInstanceOf(AiProviderError);
-    expect((error as Error).message).toMatch(reason);
-    expect(second?.status).toBe('fulfilled');
-  });
+  ])(
+    'fails a call the batch %s, with a plain reason and no usage; the other calls are answered',
+    async (_, result, reason) => {
+      const { stub } = stubbedBatchesApi((call, index) => (index === 0 ? result : succeeded(call)));
+      const [first, second] = await provider(stub).completeAll([request(), request()]);
+      expect(first).toMatchObject({ status: 'rejected', reason: { usage: undefined } });
+      const error = first?.status === 'rejected' ? (first.reason as unknown) : undefined;
+      expect(error).toBeInstanceOf(AiProviderError);
+      expect((error as Error).message).toMatch(reason);
+      expect(second?.status).toBe('fulfilled');
+    },
+  );
 
   it('fails a call whose output schema can’t be sent, without sending it, and sends the rest', async () => {
     const { stub, sent } = stubbedBatchesApi(succeeded);
     const notZod = { safeParse: () => ({ success: true as const, data: {} }) };
-    const [first, second] = await provider(stub).completeAll([request({ output: notZod }), request()]);
+    const [first, second] = await provider(stub).completeAll([
+      request({ output: notZod }),
+      request(),
+    ]);
     expect(first).toMatchObject({ status: 'rejected', reason: { message: /zod schema/ } });
     expect(second?.status).toBe('fulfilled');
     expect((sent[0]?.body as { requests: unknown[] }).requests).toHaveLength(1);
@@ -200,9 +217,15 @@ describe('the live gate', () => {
   it('needs LZP_LIVE_AI=1 to start without a stubbed fetch, or with the real one', () => {
     expect(() => anthropicBatchProvider({ apiKey: API_KEY, env: {} })).toThrow(/LZP_LIVE_AI=1/);
     expect(() =>
-      anthropicBatchProvider({ apiKey: API_KEY, env: { LZP_LIVE_AI: 'true' }, fetch: globalThis.fetch }),
+      anthropicBatchProvider({
+        apiKey: API_KEY,
+        env: { LZP_LIVE_AI: 'true' },
+        fetch: globalThis.fetch,
+      }),
     ).toThrow(/LZP_LIVE_AI=1/);
-    expect(() => anthropicBatchProvider({ apiKey: API_KEY, env: { LZP_LIVE_AI: '1' } })).not.toThrow();
+    expect(() =>
+      anthropicBatchProvider({ apiKey: API_KEY, env: { LZP_LIVE_AI: '1' } }),
+    ).not.toThrow();
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
