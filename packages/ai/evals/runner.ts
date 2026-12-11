@@ -348,27 +348,37 @@ const topSearchPrice = Math.max(...allPrices.map(({ webSearch }) => webSearch)) 
 const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
 
 /**
- * The most a call sent in a batch can cost, in whole micro-dollars, before it is sent. A token is at least a byte, so
- * every byte of its instructions, data and output schema counts as a token; each image and each web search it may make
- * adds an allowance, and the most output it may write is added on top. Every token is priced at the highest token
- * price in a batch, each search at its full price, and the whole counted as often as the provider can count a call's
- * turns.
+ * The most tokens one turn of a call can use, before it is sent. A token is at least a byte, so every byte of its
+ * instructions, data and output schema counts as a token; each image and each web search it may make adds an
+ * allowance, and the most output it may write is added on top.
  */
-export function worstCaseMicroUsd(request: AiRequest): number {
+export function worstCaseTokens(request: AiRequest): number {
   const schema =
     request.output instanceof z.ZodType
       ? JSON.stringify(z.toJSONSchema(request.output, { unrepresentable: 'any' }))
       : '';
   const searches = request.webSearch ? WEB_SEARCHES : 0;
-  const tokens =
+  return (
     bytes(request.instructions) +
     bytes(request.data) +
     bytes(schema) +
     OVERHEAD_TOKENS +
     request.images.length * IMAGE_TOKENS +
     searches * SEARCH_RESULT_TOKENS +
-    MAX_OUTPUT_TOKENS;
-  return Math.ceil(COUNTED_TURNS * (tokens * topTokenPrice + searches * topSearchPrice));
+    MAX_OUTPUT_TOKENS
+  );
+}
+
+/**
+ * The most a call sent in a batch can cost, in whole micro-dollars, before it is sent: its `worstCaseTokens`, every
+ * token priced at the highest token price in a batch, each search at its full price, and the whole counted as often
+ * as the provider can count a call's turns.
+ */
+export function worstCaseMicroUsd(request: AiRequest): number {
+  const searches = request.webSearch ? WEB_SEARCHES : 0;
+  return Math.ceil(
+    COUNTED_TURNS * (worstCaseTokens(request) * topTokenPrice + searches * topSearchPrice),
+  );
 }
 
 const dollars = (microUsd: number) => `$${(microUsd / 1_000_000).toFixed(4)}`;

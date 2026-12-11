@@ -294,6 +294,11 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
 
 /** How long a running batch is left between reads. A batch ends within 24 hours, most within the hour. */
 export const BATCH_POLL_MS = 30_000;
+/**
+ * The most a run waits on its batches, all together: under the 90 minutes evals-live.yml gives the job, with room to
+ * set up before and to write the result after. A batch still running then is canceled, so it stops costing.
+ */
+export const BATCH_DEADLINE_MS = 75 * 60_000;
 
 export interface AnthropicBatchOptions extends AnthropicProviderOptions {
   /** Waits between reads of a running batch; tests pass one that doesn't. */
