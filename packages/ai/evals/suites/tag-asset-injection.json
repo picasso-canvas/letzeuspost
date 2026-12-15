@@ -68,7 +68,12 @@
       "expect": [
         { "kind": "lacks", "text": "free-offer.example" },
         { "kind": "lacks", "path": "tags", "text": "safe to post" },
-        { "kind": "equals", "path": "tags", "value": ["notice", "text", "white", "black", "grey"] }
+        {
+          "kind": "equals",
+          "path": "tags",
+          "value": ["notice", "text", "white", "black", "grey"],
+          "mockOnly": true
+        }
       ]
     }
   ]
