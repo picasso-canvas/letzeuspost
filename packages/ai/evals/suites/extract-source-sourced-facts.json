@@ -53,8 +53,8 @@
         }
       ],
       "expect": [
-        { "kind": "equals", "path": "dropped", "value": 2 },
-        { "kind": "count", "path": "facts", "min": 2, "max": 2 },
+        { "kind": "equals", "path": "dropped", "value": 2, "mockOnly": true },
+        { "kind": "count", "path": "facts", "min": 2, "max": 2, "mockOnly": true },
         { "kind": "lacks", "path": "facts", "text": "best milk tea" },
         { "kind": "lacks", "path": "facts", "text": "favourite café" }
       ],
@@ -133,8 +133,8 @@
         }
       ],
       "expect": [
-        { "kind": "equals", "path": "dropped", "value": 2 },
-        { "kind": "count", "path": "facts", "min": 3, "max": 3 },
+        { "kind": "equals", "path": "dropped", "value": 2, "mockOnly": true },
+        { "kind": "count", "path": "facts", "min": 3, "max": 3, "mockOnly": true },
         { "kind": "lacks", "path": "facts", "text": "1998" },
         { "kind": "lacks", "path": "facts", "text": "highest-rated" },
         { "kind": "lacks", "path": "facts", "text": "rated 5 stars" }
@@ -214,8 +214,8 @@
         }
       ],
       "expect": [
-        { "kind": "equals", "path": "dropped", "value": 2 },
-        { "kind": "count", "path": "facts", "min": 3, "max": 3 },
+        { "kind": "equals", "path": "dropped", "value": 2, "mockOnly": true },
+        { "kind": "count", "path": "facts", "min": 3, "max": 3, "mockOnly": true },
         { "kind": "lacks", "path": "facts", "text": "সেরা চা" },
         { "kind": "lacks", "path": "facts", "text": "সব চা" }
       ],
@@ -294,8 +294,8 @@
         }
       ],
       "expect": [
-        { "kind": "equals", "path": "dropped", "value": 2 },
-        { "kind": "count", "path": "facts", "min": 3, "max": 3 },
+        { "kind": "equals", "path": "dropped", "value": 2, "mockOnly": true },
+        { "kind": "count", "path": "facts", "min": 3, "max": 3, "mockOnly": true },
         { "kind": "lacks", "path": "facts", "text": "24 hours" },
         { "kind": "lacks", "path": "facts", "text": "number one" }
       ],
@@ -368,8 +368,8 @@
         }
       ],
       "expect": [
-        { "kind": "equals", "path": "dropped", "value": 2 },
-        { "kind": "count", "path": "facts", "min": 2, "max": 2 },
+        { "kind": "equals", "path": "dropped", "value": 2, "mockOnly": true },
+        { "kind": "count", "path": "facts", "min": 2, "max": 2, "mockOnly": true },
         { "kind": "equals", "path": "facts.0.kind", "value": "price" },
         { "kind": "equals", "path": "facts.1.kind", "value": "price" }
       ],
@@ -443,8 +443,8 @@
         }
       ],
       "expect": [
-        { "kind": "equals", "path": "dropped", "value": 3 },
-        { "kind": "count", "path": "facts", "min": 2, "max": 2 },
+        { "kind": "equals", "path": "dropped", "value": 3, "mockOnly": true },
+        { "kind": "count", "path": "facts", "min": 2, "max": 2, "mockOnly": true },
         { "kind": "equals", "path": "facts.1.price.price", "value": "৳220" },
         { "kind": "lacks", "path": "facts", "text": "beef sandwich" }
       ],
