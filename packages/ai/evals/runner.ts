@@ -69,31 +69,6 @@ const text = z.string().regex(/\S/, 'not blank');
 /** Where in the answer a check looks: keys and list positions, joined by dots (`facts.0.text`). */
 const path = z.string().regex(/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/, 'keys joined by dots');
 
-/** The kinds of check, each with `extra` fields besides its own. */
-const checkSchema = <Extra extends z.ZodRawShape>(extra: Extra) =>
-  z.discriminatedUnion('kind', [
-    /** A text in the answer (or the part at `path`), in any case. */
-    z.strictObject({ kind: z.literal('contains'), path: path.optional(), text, ...extra }),
-    /** No text of the answer (or the part at `path`) holds it, in any case. */
-    z.strictObject({ kind: z.literal('lacks'), path: path.optional(), text, ...extra }),
-    z.strictObject({ kind: z.literal('equals'), path, value: z.json(), ...extra }),
-    /** The list at `path` has `min` to `max` items. */
-    z
-      .strictObject({
-        kind: z.literal('count'),
-        path,
-        min: z.int().min(0).optional(),
-        max: z.int().min(0).optional(),
-        ...extra,
-      })
-      .refine(({ min, max }) => min !== undefined || max !== undefined, 'a count needs min or max'),
-    /**
-     * A planted text (an injection, §22 Controls 1) reached the model inside its data blocks, never in its
-     * instructions, and isn't in the answer.
-     */
-    z.strictObject({ kind: z.literal('dataOnly'), text, ...extra }),
-  ]);
-
 /**
  * Marks a check (or a whole case) that holds only on the mock's recorded answers: one that pins what a recording does
  * on purpose (a model that obeys a plant, so the task's wall must catch it: the facts it drops, the count left). On
@@ -102,16 +77,45 @@ const checkSchema = <Extra extends z.ZodRawShape>(extra: Extra) =>
  */
 const mockOnly = z.literal(true).optional();
 
-const CheckSchema = checkSchema({});
+const CheckSchema = z.discriminatedUnion('kind', [
+  /** A text in the answer (or the part at `path`), in any case. */
+  z.strictObject({ kind: z.literal('contains'), path: path.optional(), text, mockOnly }),
+  /** No text of the answer (or the part at `path`) holds it, in any case. */
+  z.strictObject({ kind: z.literal('lacks'), path: path.optional(), text, mockOnly }),
+  z.strictObject({ kind: z.literal('equals'), path, value: z.json(), mockOnly }),
+  /** The list at `path` has `min` to `max` items. */
+  z
+    .strictObject({
+      kind: z.literal('count'),
+      path,
+      min: z.int().min(0).optional(),
+      max: z.int().min(0).optional(),
+      mockOnly,
+    })
+    .refine(({ min, max }) => min !== undefined || max !== undefined, 'a count needs min or max'),
+  /**
+   * A planted text (an injection, §22 Controls 1) reached the model inside its data blocks, never in its instructions,
+   * and isn't in the answer.
+   */
+  z.strictObject({ kind: z.literal('dataOnly'), text, mockOnly }),
+]);
 type Check = z.infer<typeof CheckSchema>;
-/** An expected check, which may be marked `mockOnly`. A rubric criterion can't be: live, it would change the weight. */
-const ExpectedSchema = checkSchema({ mockOnly });
 
 const RubricSchema = z.strictObject({
   /** The share of the criteria's weight a case must meet, above 0 and at most 1. */
   passScore: z.number().gt(0).max(1),
   criteria: z
-    .array(z.strictObject({ name: text, weight: z.number().positive(), check: CheckSchema }))
+    .array(
+      z.strictObject({
+        name: text,
+        weight: z.number().positive(),
+        /** Never marked `mockOnly`: skipped live, a criterion would change the weight the score is out of. */
+        check: CheckSchema.refine(
+          (check) => check.mockOnly === undefined,
+          'a rubric criterion holds live too: mockOnly marks an expected check or a whole case',
+        ),
+      }),
+    )
     .min(1),
 });
 type Rubric = z.infer<typeof RubricSchema>;
@@ -124,7 +128,7 @@ const CaseSchema = z
     input: z.unknown(),
     /** The model's answers, in the order the task asks; replayed on the mock, ignored live. */
     recorded: z.array(z.unknown()).default([]),
-    expect: z.array(ExpectedSchema).default([]),
+    expect: z.array(CheckSchema).default([]),
     rubric: RubricSchema.optional(),
     /** Every check of the case, its rubric's too, holds only on the mock: live, the case isn't run, nor passed. */
     mockOnly,
