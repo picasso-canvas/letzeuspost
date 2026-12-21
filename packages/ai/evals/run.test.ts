@@ -271,6 +271,48 @@ describe('live, only with LZP_LIVE_AI=1, through the Batches API', () => {
     expect(sent.map(({ url }) => new URL(url).origin)).not.toContain('https://results.example');
   });
 
+  it('prints how many checks a live run skipped, and carries the count in the JSON result', async () => {
+    // The passing suite, plus a check that pins a recorded misbehaviour (two facts dropped): it fails on the mock's
+    // recording, which drops none, and live it is skipped, not passed.
+    const suite = JSON.parse(readFileSync(passing, 'utf8')) as {
+      cases: { expect: unknown[] }[];
+    };
+    suite.cases[0]?.expect.push({ kind: 'equals', path: 'dropped', value: 2, mockOnly: true });
+    const file = join(tempDir(), 'pinned.json');
+    writeFileSync(file, JSON.stringify(suite));
+
+    const mock = await run([file]);
+    expect(mock.code).toBe(1);
+    expect(mock.stderr).toMatch(/keeps-the-menu: equals 2 at dropped: got 0/);
+    expect(JSON.parse(mock.stdout)).toMatchObject({ mode: 'mock', skippedChecks: 0 });
+
+    const { stub } = stubbedApi();
+    const out = join(tempDir(), 'live.json');
+    const { code, stderr } = await run(['--max-cost-usd', '10', '--out', out, file], LIVE, {
+      fetch: stub,
+    });
+    expect(stderr).toMatch(
+      /^Evals, live run: 1 of 1 suites passed, cost \$0\.0070, 1 check skipped \(they hold only on the mock's recorded answers\)$/m,
+    );
+    expect(code).toBe(0);
+    const result = JSON.parse(readFileSync(out, 'utf8')) as Record<string, unknown>;
+    expect(result).toMatchObject({
+      mode: 'live',
+      ok: true,
+      skippedChecks: 1,
+      suites: [
+        {
+          suite: 'menu-facts',
+          passed: 1,
+          total: 1,
+          ok: true,
+          skippedChecks: 1,
+          cases: [{ id: 'keeps-the-menu', ok: true, skipped: ['equals 2 at dropped'] }],
+        },
+      ],
+    });
+  });
+
   it('takes a budget on the mock too, where nothing costs', async () => {
     const { code } = await run(['--max-cost-usd', '0.01', passing]);
     expect(code).toBe(0);

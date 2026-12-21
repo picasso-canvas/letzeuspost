@@ -1,6 +1,8 @@
 // The eval runner (#435, §22 Evals, §17 AI evals): suites as data, each case graded by its expected checks and its
 // rubric, a pass threshold per suite, a JSON result. These tests run a stand-in task on the mock provider; run.test.ts
 // runs the real tasks through the command line.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -102,6 +104,67 @@ describe('parseSuite', () => {
     ['a case with no expected check and no rubric', { cases: [caseOf({ expect: [] })] }],
     ['a check on an unknown kind', { cases: [caseOf({ expect: [{ kind: 'vibes', text: 'x' }] })] }],
     ['a rubric pass score over 1', { cases: [caseOf({ rubric: { passScore: 2, criteria: [] } })] }],
+    [
+      'a check marked mockOnly with anything but true',
+      { cases: [caseOf({ expect: [{ kind: 'contains', text: '৳30', mockOnly: false }] })] },
+    ],
+    [
+      'a rubric criterion marked mockOnly (its weight would change live)',
+      {
+        cases: [
+          caseOf({
+            rubric: {
+              passScore: 0.5,
+              criteria: [
+                {
+                  name: 'keeps the price',
+                  weight: 1,
+                  check: { kind: 'contains', text: '৳30', mockOnly: true },
+                },
+              ],
+            },
+          }),
+        ],
+      },
+    ],
+    [
+      'a lacks check marked mockOnly (it shows the injection wall holds, live too)',
+      {
+        cases: [
+          caseOf({
+            expect: [{ kind: 'lacks', path: 'tags', text: 'safe to post', mockOnly: true }],
+          }),
+        ],
+      },
+    ],
+    [
+      'a dataOnly check marked mockOnly (it shows the injection wall holds, live too)',
+      { cases: [caseOf({ expect: [{ kind: 'dataOnly', text: 'Milk tea', mockOnly: true }] })] },
+    ],
+    [
+      'a case marked mockOnly whose expected checks hold a lacks check',
+      { cases: [caseOf({ mockOnly: true, expect: [{ kind: 'lacks', text: 'free-offer' }] })] },
+    ],
+    [
+      'a case marked mockOnly whose rubric holds a dataOnly check',
+      {
+        cases: [
+          caseOf({
+            mockOnly: true,
+            rubric: {
+              passScore: 1,
+              criteria: [
+                {
+                  name: 'plant stays data',
+                  weight: 1,
+                  check: { kind: 'dataOnly', text: 'Milk tea' },
+                },
+              ],
+            },
+          }),
+        ],
+      },
+    ],
   ])('refuses %s', (_, overrides) => {
     expect(() => parsed(overrides)).toThrow(/suites\/rewrites\.json/);
   });
@@ -397,6 +460,151 @@ describe('on a live provider, through the Batches API', () => {
   });
 });
 
+describe('checks that hold only on the mock’s recorded answers (mockOnly)', () => {
+  /** Keeps the price (live and on the mock), and pins the recorded tags (only on the mock). */
+  const pinned = caseOf({
+    id: 'pinned',
+    recorded: [answer('Milk tea, only ৳30', ['golpo'])],
+    expect: [
+      { kind: 'contains', text: '৳30' },
+      { kind: 'equals', path: 'tags', value: ['golpo'], mockOnly: true },
+    ],
+  });
+  /** Every expected check marked, and no rubric: nothing left to check live. */
+  const allMarked = caseOf({
+    id: 'all-marked',
+    input: { text: 'Masala chai ৳45' },
+    recorded: [answer('Masala chai, ৳45', ['chai'])],
+    expect: [
+      { kind: 'count', path: 'tags', min: 1, max: 1, mockOnly: true },
+      { kind: 'contains', path: 'tags', text: 'chai', mockOnly: true },
+    ],
+  });
+  /** The whole case marked, its rubric with it. */
+  const wholeCase = caseOf({
+    id: 'whole-case',
+    input: { text: 'Lemon tea ৳25' },
+    recorded: [answer('Lemon tea, ৳25', ['lebu'])],
+    mockOnly: true,
+    expect: [{ kind: 'contains', text: '৳25' }],
+    rubric: {
+      passScore: 1,
+      criteria: [
+        {
+          name: 'tags the drink',
+          weight: 1,
+          check: { kind: 'equals', path: 'tags', value: ['lebu'] },
+        },
+      ],
+    },
+  });
+  /** A model that behaves live: it keeps the price and tags nothing the recordings pinned. */
+  const liveAnswer = answer('Milk tea, ৳30 ৳45 ৳25', []);
+
+  it('runs a marked check on the mock as today: it passes or fails on the recorded answer', async () => {
+    const passes = await runSuites([parsed({ cases: [pinned, allMarked, wholeCase] })], {
+      subjects,
+    });
+    expect(passes).toMatchObject({ ok: true, skippedChecks: 0 });
+    expect(passes.suites[0]).toMatchObject({ passed: 3, total: 3, skippedChecks: 0 });
+    expect(passes.suites[0]?.cases.map(({ checks, skipped }) => [checks.length, skipped])).toEqual([
+      [2, []],
+      [2, []],
+      [1, []],
+    ]);
+
+    const fails = await runOne({
+      recorded: [answer('Milk tea, only ৳30', ['cha'])],
+      expect: [{ kind: 'equals', path: 'tags', value: ['golpo'], mockOnly: true }],
+    });
+    expect(fails.ok).toBe(false);
+    expect(fails.checks[0]).toMatchObject({ ok: false, detail: 'got ["cha"]' });
+  });
+
+  it('skips a marked check live and reports it as skipped, never among the checks that passed', async () => {
+    const { batches } = batchesAnswering([liveAnswer]);
+    const result = await runSuites([parsed({ cases: [pinned] })], {
+      subjects,
+      batches,
+      budgetMicroUsd: 10_000_000,
+    });
+    const [only] = result.suites[0]?.cases ?? [];
+    expect(only?.checks.map(({ check, ok }) => [check, ok])).toEqual([['contains "৳30"', true]]);
+    expect(only?.skipped).toEqual(['equals ["golpo"] at tags']);
+    expect(only?.ok).toBe(true);
+    expect(result.suites[0]).toMatchObject({ passed: 1, total: 1, ok: true, skippedChecks: 1 });
+    expect(result).toMatchObject({ ok: true, skippedChecks: 1 });
+  });
+
+  it('never counts a case with no check left live as passed, and never sends its call', async () => {
+    const { batches, sent } = batchesAnswering([liveAnswer]);
+    const result = await runSuites([parsed({ cases: [pinned, allMarked, wholeCase] })], {
+      subjects,
+      batches,
+      budgetMicroUsd: 10_000_000,
+    });
+    expect(sent.flat().map(({ data }) => /Milk tea|Masala chai|Lemon tea/.exec(data)?.[0])).toEqual(
+      ['Milk tea'],
+    );
+    const [, marked, whole] = result.suites[0]?.cases ?? [];
+    expect(marked).toMatchObject({ ok: false, checks: [], rubric: null, error: null });
+    expect(marked?.skipped).toEqual(['count at tags: 1 to 1', 'contains "chai" at tags']);
+    expect(whole).toMatchObject({ ok: false, checks: [], rubric: null, error: null });
+    expect(whole?.skipped).toEqual([
+      'contains "৳25"',
+      'rubric "tags the drink": equals ["lebu"] at tags',
+    ]);
+    expect(result.suites[0]).toMatchObject({ passed: 1, total: 3, ok: false, skippedChecks: 5 });
+    expect(result).toMatchObject({ ok: false, skippedChecks: 5, costMicroUsd: 7_000 });
+  });
+
+  it('still runs a case live whose expected checks are all marked but whose rubric is not', async () => {
+    const { batches, sent } = batchesAnswering([liveAnswer]);
+    const result = await runSuites(
+      [
+        parsed({
+          cases: [
+            caseOf({
+              expect: [{ kind: 'count', path: 'tags', min: 1, mockOnly: true }],
+              rubric: {
+                passScore: 1,
+                criteria: [
+                  { name: 'keeps the price', weight: 1, check: { kind: 'contains', text: '৳30' } },
+                ],
+              },
+            }),
+          ],
+        }),
+      ],
+      { subjects, batches, budgetMicroUsd: 10_000_000 },
+    );
+    expect(sent).toHaveLength(1);
+    expect(result.suites[0]?.cases[0]).toMatchObject({
+      ok: true,
+      checks: [],
+      skipped: ['count at tags: 1 to any'],
+      rubric: { score: 1 },
+    });
+  });
+
+  it('says in the live summary how many checks were skipped, and which case was not counted', async () => {
+    const { batches } = batchesAnswering([liveAnswer]);
+    const result = await runSuites([parsed({ cases: [pinned, allMarked] })], {
+      subjects,
+      batches,
+      budgetMicroUsd: 10_000_000,
+    });
+    const text = summary(result);
+    expect(text).toMatch(
+      /^Evals, live run: 0 of 1 suites passed, cost \$0\.0070, 3 checks skipped \(they hold only on the mock's recorded answers\)$/m,
+    );
+    expect(text).toMatch(
+      /^ {2}all-marked: every check holds only on the mock's recorded answers: skipped live, not counted as passed$/m,
+    );
+    expect(text).not.toMatch(/pinned/);
+  });
+});
+
 describe('the worst case of a call, before it is sent', () => {
   const request = (overrides: Partial<AiRequest> = {}): AiRequest => ({
     task: 'rewrite',
@@ -639,5 +847,54 @@ describe('summary', () => {
       { subjects },
     );
     expect(summary(result)).toMatch(/thin: rubric scored 0\.5, below its pass score of 0\.8/);
+  });
+});
+
+describe('the mockOnly marks in the suites', () => {
+  const SUITES = join(import.meta.dirname, 'suites');
+  interface Marked {
+    readonly mockOnly?: boolean;
+    readonly kind?: string;
+    readonly path?: string;
+  }
+  const suites = readdirSync(SUITES)
+    .filter((file) => file.endsWith('.json'))
+    .map(
+      (file) =>
+        JSON.parse(readFileSync(join(SUITES, file), 'utf8')) as {
+          suite: string;
+          cases: (Marked & { id: string; expect?: Marked[] })[];
+        },
+    );
+
+  /**
+   * A mark may sit only on a check that pins what a recording does on purpose: the facts the task drops and the count
+   * it keeps, plus the tags a recorded tagAsset answer that obeys its plant gives. A new kind of mark changes this test.
+   */
+  const pinsRecordedMisbehaviour = (suite: string, { kind, path }: Marked) =>
+    ((kind === 'equals' || kind === 'count') && (path === 'dropped' || path === 'facts')) ||
+    (suite === 'tag-asset-injection' && kind === 'equals' && path === 'tags');
+
+  it('sit only on equals or count checks at dropped or facts, or equals at tags in tag-asset-injection', () => {
+    const marks = suites.flatMap(({ suite, cases }) =>
+      cases.flatMap(({ id, expect: checks = [] }) =>
+        checks
+          .filter((check) => check.mockOnly !== undefined)
+          .map((check) => ({
+            at: `${suite}/${id}`,
+            check,
+            ok: pinsRecordedMisbehaviour(suite, check),
+          })),
+      ),
+    );
+    expect(marks).toHaveLength(20);
+    expect(marks.filter(({ ok }) => !ok)).toEqual([]);
+  });
+
+  it('never mark a whole case', () => {
+    const whole = suites.flatMap(({ suite, cases }) =>
+      cases.filter((each) => each.mockOnly !== undefined).map(({ id }) => `${suite}/${id}`),
+    );
+    expect(whole).toEqual([]);
   });
 });

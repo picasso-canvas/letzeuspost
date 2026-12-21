@@ -7,9 +7,10 @@
 // price), with the key in ANTHROPIC_API_KEY (set by the live run's environment; nothing here reads a .env file, logs the
 // key or puts it in the result), within the budget --max-cost-usd gives, which a live run requires (§17: about $10 a
 // full run). No batch is sent whose worst case would take the run past it (./runner.ts). It prints what failed on
-// stderr, writes the JSON result to --out (stdout without it), and exits 0 when every suite reaches its threshold, 1
-// when one doesn't, and 2 when it can't run or is stopped: no suite, a broken suite, no key or no budget for a live
-// run, the budget reached, or a batch that couldn't be sent or read.
+// stderr (live, with how many checks were skipped as holding only on the mock's recorded answers, a count the result
+// carries as `skippedChecks`), writes the JSON result to --out (stdout without it), and exits 0 when every suite
+// reaches its threshold, 1 when one doesn't, and 2 when it can't run or is stopped: no suite, a broken suite, no key
+// or no budget for a live run, the budget reached, or a batch that couldn't be sent or read.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anthropicBatchProvider, LIVE_AI_FLAG } from '../src/anthropic-provider.ts';

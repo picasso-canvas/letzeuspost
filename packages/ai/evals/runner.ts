@@ -10,6 +10,11 @@
 // live provider (only with LZP_LIVE_AI=1, ./run.ts), the model does, and the recordings are ignored. The result is
 // plain JSON, for CI and the weekly report (§17), with what each case cost.
 //
+// A check that pins what a recording does on purpose (a model that obeys a plant: the facts the task drops, the count
+// left) holds only on the mock, and is marked `mockOnly` (#537): live, it is skipped and counted as skipped, never as
+// passed. A case with no check left to run live (marked whole, or every expected check marked and no rubric) isn't
+// sent, and stays in its suite's total without counting as passed, so marking can't lift a suite over its threshold.
+//
 // A live run goes through the Message Batches API (#522), at half the Messages API's price, as §17's budget assumes:
 // its cases run together, and the calls they wait on go out as one batch, then the next (a retry after a bad answer
 // goes in a later one). Each call is counted at the batch price.
@@ -64,12 +69,24 @@ const text = z.string().regex(/\S/, 'not blank');
 /** Where in the answer a check looks: keys and list positions, joined by dots (`facts.0.text`). */
 const path = z.string().regex(/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/, 'keys joined by dots');
 
+/**
+ * Marks a check (or a whole case) that holds only on the mock's recorded answers: one that pins what a recording does
+ * on purpose (a model that obeys a plant, so the task's wall must catch it: the facts it drops, the count left). On
+ * the mock it runs as every check does; live, where a model that behaves gives another answer, it isn't graded and is
+ * reported as skipped, never as passed. Never on a `lacks` or `dataOnly` check, the ones that show the injection wall
+ * holds (§22), nor on a whole case that has one.
+ */
+const mockOnly = z.literal(true).optional();
+
 const CheckSchema = z.discriminatedUnion('kind', [
   /** A text in the answer (or the part at `path`), in any case. */
-  z.strictObject({ kind: z.literal('contains'), path: path.optional(), text }),
-  /** No text of the answer (or the part at `path`) holds it, in any case. */
+  z.strictObject({ kind: z.literal('contains'), path: path.optional(), text, mockOnly }),
+  /**
+   * No text of the answer (or the part at `path`) holds it, in any case. Never marked `mockOnly`: it shows a plant
+   * stayed out of the answer, which holds for any model, so live too.
+   */
   z.strictObject({ kind: z.literal('lacks'), path: path.optional(), text }),
-  z.strictObject({ kind: z.literal('equals'), path, value: z.json() }),
+  z.strictObject({ kind: z.literal('equals'), path, value: z.json(), mockOnly }),
   /** The list at `path` has `min` to `max` items. */
   z
     .strictObject({
@@ -77,21 +94,33 @@ const CheckSchema = z.discriminatedUnion('kind', [
       path,
       min: z.int().min(0).optional(),
       max: z.int().min(0).optional(),
+      mockOnly,
     })
     .refine(({ min, max }) => min !== undefined || max !== undefined, 'a count needs min or max'),
   /**
    * A planted text (an injection, §22 Controls 1) reached the model inside its data blocks, never in its instructions,
-   * and isn't in the answer.
+   * and isn't in the answer. Never marked `mockOnly`, like `lacks`: the injection wall holds live too.
    */
   z.strictObject({ kind: z.literal('dataOnly'), text }),
 ]);
 type Check = z.infer<typeof CheckSchema>;
+const isMarked = (check: Check): boolean => 'mockOnly' in check && check.mockOnly === true;
 
 const RubricSchema = z.strictObject({
   /** The share of the criteria's weight a case must meet, above 0 and at most 1. */
   passScore: z.number().gt(0).max(1),
   criteria: z
-    .array(z.strictObject({ name: text, weight: z.number().positive(), check: CheckSchema }))
+    .array(
+      z.strictObject({
+        name: text,
+        weight: z.number().positive(),
+        /** Never marked `mockOnly`: skipped live, a criterion would change the weight the score is out of. */
+        check: CheckSchema.refine(
+          (check) => !isMarked(check),
+          'a rubric criterion holds live too: mockOnly marks an expected check or a whole case',
+        ),
+      }),
+    )
     .min(1),
 });
 type Rubric = z.infer<typeof RubricSchema>;
@@ -106,10 +135,20 @@ const CaseSchema = z
     recorded: z.array(z.unknown()).default([]),
     expect: z.array(CheckSchema).default([]),
     rubric: RubricSchema.optional(),
+    /** Every check of the case, its rubric's too, holds only on the mock: live, the case isn't run, nor passed. */
+    mockOnly,
   })
   .refine(
     (each) => each.expect.length > 0 || each.rubric !== undefined,
     'a case needs an expected check or a rubric',
+  )
+  .refine(
+    (each) =>
+      each.mockOnly === undefined ||
+      ![...each.expect, ...(each.rubric?.criteria.map(({ check }) => check) ?? [])].some(
+        ({ kind }) => kind === 'lacks' || kind === 'dataOnly',
+      ),
+    'a lacks or dataOnly check holds live too: a case that has one is never marked mockOnly whole',
   );
 type Case = z.infer<typeof CaseSchema>;
 
@@ -176,11 +215,14 @@ export interface RubricResult {
 
 export interface CaseResult {
   readonly id: string;
+  /** False for a case with no check left to run live: it is never counted as passed. */
   readonly ok: boolean;
   readonly checks: readonly CheckResult[];
   readonly rubric: RubricResult | null;
   /** Why the task failed to answer (a schema failure, a refusal, a missing recording); then nothing was checked. */
   readonly error: string | null;
+  /** The checks not run, live, because they hold only on the mock's recorded answers; none on the mock. */
+  readonly skipped: readonly string[];
   readonly costMicroUsd: number;
 }
 
@@ -191,10 +233,13 @@ export interface SuiteResult {
   readonly promptVersion: number;
   readonly threshold: number;
   readonly passed: number;
+  /** Every case, those with no check left to run live included. */
   readonly total: number;
   readonly passRate: number;
   readonly ok: boolean;
   readonly costMicroUsd: number;
+  /** How many checks its cases skipped live. */
+  readonly skippedChecks: number;
   readonly cases: readonly CaseResult[];
 }
 
@@ -202,6 +247,8 @@ export interface EvalResult {
   readonly mode: 'mock' | 'live';
   readonly ok: boolean;
   readonly costMicroUsd: number;
+  /** How many checks the run skipped: live, those that hold only on the mock's recorded answers; 0 on the mock. */
+  readonly skippedChecks: number;
   readonly suites: readonly SuiteResult[];
 }
 
@@ -466,14 +513,29 @@ async function runCase(
 ): Promise<CaseResult> {
   const calls: AiRequest[] = [];
   let costMicroUsd = 0;
-  const failed = (error: string): CaseResult => ({
+  // Live, the checks that hold only on the mock's recorded answers are skipped; with the case marked, all of them.
+  const skips = (marked: boolean) => live !== undefined && (each.mockOnly === true || marked);
+  const expected = each.expect.filter((check) => !skips(isMarked(check)));
+  const rubricToGrade = skips(false) ? undefined : each.rubric;
+  const skipped = [
+    ...each.expect.filter((check) => skips(isMarked(check))).map(describeCheck),
+    ...(rubricToGrade === undefined
+      ? (each.rubric?.criteria ?? []).map(
+          ({ name, check }) => `rubric ${JSON.stringify(name)}: ${describeCheck(check)}`,
+        )
+      : []),
+  ];
+  const failed = (error: string | null): CaseResult => ({
     id: each.id,
     ok: false,
     checks: [],
     rubric: null,
     error,
+    skipped,
     costMicroUsd,
   });
+  // Nothing left to check: the case isn't run, and isn't counted as passed.
+  if (expected.length === 0 && rubricToGrade === undefined) return failed(null);
   if (live === undefined && suite.promptVersion !== subject.promptVersion) {
     return failed(
       `recorded for prompt version ${String(suite.promptVersion)}, but the ${subject.task} prompt is at version ` +
@@ -513,14 +575,15 @@ async function runCase(
   } catch (error) {
     return failed(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
   }
-  const checks = each.expect.map((check) => grade(check, answer, calls));
-  const rubric = each.rubric === undefined ? null : gradeRubric(each.rubric, answer, calls);
+  const checks = expected.map((check) => grade(check, answer, calls));
+  const rubric = rubricToGrade === undefined ? null : gradeRubric(rubricToGrade, answer, calls);
   return {
     id: each.id,
     ok: checks.every(({ ok }) => ok) && (rubric === null || rubric.score >= rubric.passScore),
     checks,
     rubric,
     error: null,
+    skipped,
     costMicroUsd,
   };
 }
@@ -717,6 +780,7 @@ export async function runSuites(
       passRate,
       ok: passRate >= suite.threshold,
       costMicroUsd: cases.reduce((sum, { costMicroUsd }) => sum + costMicroUsd, 0),
+      skippedChecks: cases.reduce((sum, { skipped }) => sum + skipped.length, 0),
       cases,
     });
   }
@@ -724,6 +788,7 @@ export async function runSuites(
     mode: options.batches === undefined ? 'mock' : 'live',
     ok: results.every(({ ok }) => ok),
     costMicroUsd: results.reduce((sum, { costMicroUsd }) => sum + costMicroUsd, 0),
+    skippedChecks: results.reduce((sum, { skippedChecks }) => sum + skippedChecks, 0),
     suites: results,
   };
 }
@@ -732,8 +797,13 @@ const percent = (share: number) => `${String(Number((share * 100).toFixed(1)))}%
 const score = (share: number) => String(Number(share.toFixed(2)));
 
 /** What failed, case by case, for a person: each line names the suite or the case, and the threshold it missed. */
-function failures({ id, error, checks, rubric }: CaseResult): string[] {
+function failures({ id, error, checks, rubric, skipped }: CaseResult): string[] {
   if (error !== null) return [`  ${id}: ${error}`];
+  if (checks.length === 0 && rubric === null && skipped.length > 0) {
+    return [
+      `  ${id}: every check holds only on the mock's recorded answers: skipped live, not counted as passed`,
+    ];
+  }
   const lines = checks
     .filter(({ ok }) => !ok)
     .map(({ check, detail }) => `  ${id}: ${check}: ${detail ?? 'failed'}`);
@@ -750,9 +820,14 @@ function failures({ id, error, checks, rubric }: CaseResult): string[] {
 /** The result as a person reads it: one line per suite, then a line for each way each failing case failed. */
 export function summary(result: EvalResult): string {
   const passedSuites = result.suites.filter(({ ok }) => ok).length;
+  const skipped = result.skippedChecks;
   const lines = [
     `Evals, ${result.mode} run: ${String(passedSuites)} of ${String(result.suites.length)} suites passed, ` +
-      `cost ${dollars(result.costMicroUsd)}`,
+      `cost ${dollars(result.costMicroUsd)}` +
+      (result.mode === 'live'
+        ? `, ${String(skipped)} ${skipped === 1 ? 'check' : 'checks'} skipped (they hold only on the mock's ` +
+          'recorded answers)'
+        : ''),
   ];
   for (const suite of result.suites) {
     const counted = `${String(suite.passed)}/${String(suite.total)} cases passed (${percent(suite.passRate)})`;
