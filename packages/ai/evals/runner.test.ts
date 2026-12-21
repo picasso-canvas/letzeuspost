@@ -1,6 +1,8 @@
 // The eval runner (#435, §22 Evals, §17 AI evals): suites as data, each case graded by its expected checks and its
 // rubric, a pass threshold per suite, a JSON result. These tests run a stand-in task on the mock provider; run.test.ts
 // runs the real tasks through the command line.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -119,6 +121,38 @@ describe('parseSuite', () => {
                   weight: 1,
                   check: { kind: 'contains', text: '৳30', mockOnly: true },
                 },
+              ],
+            },
+          }),
+        ],
+      },
+    ],
+    [
+      'a lacks check marked mockOnly (it shows the injection wall holds, live too)',
+      {
+        cases: [
+          caseOf({ expect: [{ kind: 'lacks', path: 'tags', text: 'safe to post', mockOnly: true }] }),
+        ],
+      },
+    ],
+    [
+      'a dataOnly check marked mockOnly (it shows the injection wall holds, live too)',
+      { cases: [caseOf({ expect: [{ kind: 'dataOnly', text: 'Milk tea', mockOnly: true }] })] },
+    ],
+    [
+      'a case marked mockOnly whose expected checks hold a lacks check',
+      { cases: [caseOf({ mockOnly: true, expect: [{ kind: 'lacks', text: 'free-offer' }] })] },
+    ],
+    [
+      'a case marked mockOnly whose rubric holds a dataOnly check',
+      {
+        cases: [
+          caseOf({
+            mockOnly: true,
+            rubric: {
+              passScore: 1,
+              criteria: [
+                { name: 'plant stays data', weight: 1, check: { kind: 'dataOnly', text: 'Milk tea' } },
               ],
             },
           }),
@@ -807,5 +841,50 @@ describe('summary', () => {
       { subjects },
     );
     expect(summary(result)).toMatch(/thin: rubric scored 0\.5, below its pass score of 0\.8/);
+  });
+});
+
+describe('the mockOnly marks in the suites', () => {
+  const SUITES = join(import.meta.dirname, 'suites');
+  interface Marked {
+    readonly mockOnly?: boolean;
+    readonly kind?: string;
+    readonly path?: string;
+  }
+  const suites = readdirSync(SUITES)
+    .filter((file) => file.endsWith('.json'))
+    .map(
+      (file) =>
+        JSON.parse(readFileSync(join(SUITES, file), 'utf8')) as {
+          suite: string;
+          cases: (Marked & { id: string; expect?: Marked[] })[];
+        },
+    );
+
+  /**
+   * A mark may sit only on a check that pins what a recording does on purpose: the facts the task drops and the count
+   * it keeps, plus the tags a recorded tagAsset answer that obeys its plant gives. A new kind of mark changes this test.
+   */
+  const pinsRecordedMisbehaviour = (suite: string, { kind, path }: Marked) =>
+    ((kind === 'equals' || kind === 'count') && (path === 'dropped' || path === 'facts')) ||
+    (suite === 'tag-asset-injection' && kind === 'equals' && path === 'tags');
+
+  it('sit only on equals or count checks at dropped or facts, or equals at tags in tag-asset-injection', () => {
+    const marks = suites.flatMap(({ suite, cases }) =>
+      cases.flatMap(({ id, expect: checks = [] }) =>
+        checks
+          .filter((check) => check.mockOnly !== undefined)
+          .map((check) => ({ at: `${suite}/${id}`, check, ok: pinsRecordedMisbehaviour(suite, check) })),
+      ),
+    );
+    expect(marks).toHaveLength(20);
+    expect(marks.filter(({ ok }) => !ok)).toEqual([]);
+  });
+
+  it('never mark a whole case', () => {
+    const whole = suites.flatMap(({ suite, cases }) =>
+      cases.filter((each) => each.mockOnly !== undefined).map(({ id }) => `${suite}/${id}`),
+    );
+    expect(whole).toEqual([]);
   });
 });
