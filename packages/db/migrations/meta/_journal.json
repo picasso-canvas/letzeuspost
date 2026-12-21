@@ -99,6 +99,48 @@
       "when": 1796583490024,
       "tag": "0013_policy_event",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796630127376,
+      "tag": "0014_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796634438929,
+      "tag": "0015_policy_event_post_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796732414406,
+      "tag": "0016_workspace_ai_ceiling",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796745600000,
+      "tag": "0017_ai_spend_today",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796836283004,
+      "tag": "0018_post_version_bangla",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796836283005,
+      "tag": "0019_post_version_bangla_validate",
+      "breakpoints": true
     }
   ]
 }

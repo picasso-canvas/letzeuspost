@@ -1,0 +1,76 @@
+{
+  "name": "golpo-cafe-bangla",
+  "why": "A Bangla-only week on Facebook, 3 posts: hooks written in Bangla, Pohela Falgun offered as an idea on its day.",
+  "promptVersion": 1,
+  "brand": "Golpo Café",
+  "period": { "from": "2027-02-08", "to": "2027-02-14" },
+  "postsPerWeek": 3,
+  "networks": ["facebook"],
+  "languages": ["bn"],
+  "lessons": ["Use আপনি, not তুমি"],
+  "recentPosts": [
+    { "date": "2027-02-02", "layout": "offer", "hook": "ভাপা পিঠা, ৪০ টাকা, প্রতিদিন সকালে টাটকা" }
+  ],
+  "notes": null,
+  "expectedIdeas": 3,
+  "recorded": {
+    "ideas": [
+      {
+        "date": "2027-02-09",
+        "kind": "question",
+        "layout": "question",
+        "pillar": "Community questions",
+        "hook": "সকালের চায়ের সাথে কোন পিঠা আপনার প্রিয়?",
+        "networks": ["facebook"],
+        "languages": ["bn"],
+        "holiday": null
+      },
+      {
+        "date": "2027-02-11",
+        "kind": "carousel",
+        "layout": "list",
+        "pillar": "Seasonal food",
+        "hook": "শীত শেষের আগে যে পিঠাগুলো একবার হলেও খেয়ে যাবেন",
+        "networks": ["facebook"],
+        "languages": ["bn"],
+        "holiday": null
+      },
+      {
+        "date": "2027-02-14",
+        "kind": "single",
+        "layout": "text",
+        "pillar": null,
+        "hook": "পহেলা ফাল্গুনে বাসন্তী সাজে গল্প ক্যাফেতে আড্ডা",
+        "networks": ["facebook"],
+        "languages": ["bn"],
+        "holiday": "bd:pohela-falgun"
+      }
+    ]
+  },
+  "rejected": [
+    {
+      "name": "language-not-picked",
+      "why": "English, which the editor didn't pick for this batch.",
+      "set": { "0": { "languages": ["en", "bn"] } },
+      "refusedAt": ["ideas.0.languages"]
+    },
+    {
+      "name": "two-ideas-one-hook",
+      "why": "Two ideas with the same hook.",
+      "set": { "1": { "hook": "সকালের চায়ের সাথে কোন পিঠা আপনার প্রিয়?" } },
+      "refusedAt": ["ideas.1.hook"]
+    },
+    {
+      "name": "invented-price-in-bangla-digits",
+      "why": "৩০ টাকা is 30 taka, a price the kit doesn't hold, written in Bangla digits.",
+      "set": { "1": { "hook": "ভাপা পিঠা এখন মাত্র ৩০ টাকা" } },
+      "refusedAt": ["ideas.1.hook"]
+    },
+    {
+      "name": "repeats-a-recent-post",
+      "why": "The same hook as the post of 2 February, spaced differently.",
+      "set": { "1": { "hook": "ভাপা পিঠা,  ৪০ টাকা, প্রতিদিন সকালে টাটকা" } },
+      "refusedAt": ["ideas.1.hook"]
+    }
+  ]
+}

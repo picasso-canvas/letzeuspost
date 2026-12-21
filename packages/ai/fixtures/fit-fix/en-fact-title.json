@@ -1,0 +1,56 @@
+{
+  "name": "en-fact-title",
+  "why": "An English fact slide's title is 4 lines long on the landscape size: fitFix returns shorter words for it, the highlight kept, nothing else touched.",
+  "promptVersion": 1,
+  "language": "en",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "fact",
+        "kicker": "Did you know?",
+        "title": "After water, the world drinks more *tea* than anything else on earth",
+        "body": "After water, tea is the most consumed drink in the world, so your cup is in good company.",
+        "source": "FAO",
+        "alt": "A fact slide: after water, tea is the drink the world drinks most. Source: FAO."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "After water, the world drinks tea.\nWhat is in your cup today?",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+    "imageRequests": [
+      {
+        "description": "A cup of milk tea next to a plate of pitha"
+      }
+    ]
+  },
+  "reports": [
+    {
+      "size": "landscape",
+      "slide": 1,
+      "k": 0.85,
+      "status": "fail",
+      "fields": [
+        {
+          "field": "slides[0].title",
+          "lines": 4,
+          "graphemes": 66,
+          "overflowPx": 88,
+          "targetGraphemes": 40
+        }
+      ]
+    }
+  ],
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].title",
+        "value": "After water, the world drinks *tea*"
+      }
+    ]
+  }
+}

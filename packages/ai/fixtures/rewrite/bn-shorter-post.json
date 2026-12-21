@@ -1,0 +1,50 @@
+{
+  "name": "bn-shorter-post",
+  "why": "A Bangla post made shorter in Bangla: the hours stay in Bangla digits and the words stay native, not translated.",
+  "promptVersion": 1,
+  "language": "bn",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "শীতের গল্প",
+        "title": "ফিরে এল পিঠা সপ্তাহ, এবার নতুন স্বাদে",
+        "body": "প্রতিদিন সকাল ৮টা থেকে রাত ১০টা পর্যন্ত গরম ভাপা পিঠা আর চা আপনার অপেক্ষায়।",
+        "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "শীতের পিঠা সপ্তাহ শুরু! সকাল ৮টা থেকে আসুন আমাদের সাথে।",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [],
+    "imageRequests": [
+      {
+        "description": "A plate of pitha on a wooden table"
+      }
+    ]
+  },
+  "target": "post",
+  "instruction": "আরও ছোট করুন",
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "শীতের গল্প",
+        "title": "ফিরে এল পিঠা সপ্তাহ",
+        "body": "সকাল ৮টা থেকে রাত ১০টা, গরম ভাপা পিঠা আর চা।",
+        "alt": "গল্প ক্যাফের পিঠা সপ্তাহের কভার।"
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "পিঠা সপ্তাহ শুরু! সকাল ৮টা থেকে আসুন।",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

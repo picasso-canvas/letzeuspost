@@ -1,0 +1,33 @@
+{
+  "name": "changes-number",
+  "base": "en-shorter-post",
+  "why": "The opening hour changes from 8 AM to 9 AM: a number is a fact.",
+  "rejected": "numbers",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back",
+        "body": "Bhapa pitha, patishapta and hot tea, every morning from 9 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café."
+      },
+      {
+        "layout": "fact",
+        "kicker": "Did you know?",
+        "title": "After water, tea is the most drunk drink",
+        "body": "After water, tea is the most consumed drink on earth.",
+        "source": "FAO",
+        "alt": "A fact slide: after water, tea is the most drunk drink. Source: FAO."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Pitha season is back! Come in from 8 AM and warm up.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "latin-digits",
+  "base": "bn-offer-details",
+  "why": "The hours come back in Latin digits, which Bangla text does not use.",
+  "rejected": "Bangla digits",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].details",
+        "value": "প্রতিদিন সকাল 8টা থেকে রাত 10টা"
+      }
+    ]
+  }
+}

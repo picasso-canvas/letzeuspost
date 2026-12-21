@@ -1,0 +1,15 @@
+{
+  "name": "dropped-number",
+  "base": "bn-offer-details",
+  "why": "The closing hour is left out to save room: a number the slide states is gone.",
+  "rejected": "numbers",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].details",
+        "value": "প্রতিদিন সকাল ৮টা থেকে খোলা"
+      }
+    ]
+  }
+}

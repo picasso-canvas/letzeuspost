@@ -10,10 +10,12 @@
 // The workspace table's own key is its `id`.
 //
 // The migrations in ../../migrations are written by hand from this file (§13 A4; why, in the migration). Change both
-// together. Three rules live only there: each role's grants; `member_one_owner` (an exclusion constraint, which
-// Drizzle can't declare); and that only the owner role sets `user.is_platform_admin` (a column grant and a trigger).
+// together. Four rules live only there: each role's grants; `member_one_owner` (an exclusion constraint, which
+// Drizzle can't declare); that only the owner role sets `user.is_platform_admin` (a column grant and a trigger); and
+// that only the owner role sets `workspace.ai_ceiling_micro_usd`, to more than 0 (a trigger, 0016).
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   pgPolicy,
@@ -85,6 +87,11 @@ export const workspace = pgTable(
     logo: text('logo'),
     metadata: text('metadata'), // Better Auth's, optional
     plan: text('plan'), // set by billing (§02)
+    /**
+     * Zeus's raise of the workspace's monthly AI cost ceiling, in micro-dollars (§22 Controls 8, #431): when set, it
+     * replaces the plan's. Only the owner role sets it, and only to more than 0 (a trigger, in 0016).
+     */
+    aiCeilingMicroUsd: bigint('ai_ceiling_micro_usd', { mode: 'number' }),
     defaultTimezone: text('default_timezone'), // IANA, like Asia/Dhaka
     reviewPageName: text('review_page_name'), // shown on review pages (§11)
     createdAt: createdAt(),

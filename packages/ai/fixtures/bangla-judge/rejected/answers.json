@@ -1,0 +1,168 @@
+[
+  {
+    "name": "score-zero",
+    "why": "A score of 0: the scale is 1 to 5.",
+    "rejected": "scores.register",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 0,
+        "culturalFit": 5,
+        "clarity": 5
+      },
+      "notes": [
+        { "criterion": "register", "note": "Slide 1 body: \"তুমি\" in a post that uses আপনি." }
+      ]
+    }
+  },
+  {
+    "name": "score-six",
+    "why": "A score of 6: the scale is 1 to 5.",
+    "rejected": "scores.naturalness",
+    "recorded": {
+      "scores": {
+        "naturalness": 6,
+        "spellingGrammar": 5,
+        "register": 5,
+        "culturalFit": 5,
+        "clarity": 5
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "score-fraction",
+    "why": "A score of 3.5: scores are whole numbers.",
+    "rejected": "scores.register",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 3.5,
+        "culturalFit": 5,
+        "clarity": 5
+      },
+      "notes": [
+        { "criterion": "register", "note": "Slide 1 body: \"তুমি\" in a post that uses আপনি." }
+      ]
+    }
+  },
+  {
+    "name": "missing-criterion",
+    "why": "No clarity score: every criterion is scored.",
+    "rejected": "scores.clarity",
+    "recorded": {
+      "scores": { "naturalness": 5, "spellingGrammar": 5, "register": 5, "culturalFit": 5 },
+      "notes": []
+    }
+  },
+  {
+    "name": "extra-criterion",
+    "why": "A sixth criterion the rubric doesn't have.",
+    "rejected": "tone",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 5,
+        "culturalFit": 5,
+        "clarity": 5,
+        "tone": 5
+      },
+      "notes": []
+    }
+  },
+  {
+    "name": "below-four-no-note",
+    "why": "Register 3 with a note only for clarity: the rewrite and the editor need to know what is wrong with the register.",
+    "rejected": "register scored 3",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 3,
+        "culturalFit": 5,
+        "clarity": 4
+      },
+      "notes": [
+        {
+          "criterion": "clarity",
+          "note": "Instagram caption: \"চলে আসুন\" could say where, like \"ধানমন্ডিতে চলে আসুন\"."
+        }
+      ]
+    }
+  },
+  {
+    "name": "blank-note",
+    "why": "A note that is only spaces says nothing.",
+    "rejected": "notes.0.note",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 3,
+        "culturalFit": 5,
+        "clarity": 5
+      },
+      "notes": [{ "criterion": "register", "note": "   " }]
+    }
+  },
+  {
+    "name": "unknown-criterion-note",
+    "why": "A note for a criterion the rubric doesn't have.",
+    "rejected": "notes.0.criterion",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 5,
+        "culturalFit": 5,
+        "clarity": 5
+      },
+      "notes": [{ "criterion": "tone", "note": "Slide 1: warm enough." }]
+    }
+  },
+  {
+    "name": "note-on-a-five",
+    "why": "A note for a criterion scored 5: a 5 means a native editor would change nothing.",
+    "rejected": "spellingGrammar scored 5",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 5,
+        "culturalFit": 5,
+        "clarity": 5
+      },
+      "notes": [{ "criterion": "spellingGrammar", "note": "Slide 1 title: could use a দাঁড়ি." }]
+    }
+  },
+  {
+    "name": "too-many-notes",
+    "why": "Eleven notes: at most 10.",
+    "rejected": "notes",
+    "recorded": {
+      "scores": {
+        "naturalness": 5,
+        "spellingGrammar": 5,
+        "register": 5,
+        "culturalFit": 5,
+        "clarity": 3
+      },
+      "notes": [
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." },
+        { "criterion": "clarity", "note": "Slide 1 body: one idea at a time." }
+      ]
+    }
+  }
+]

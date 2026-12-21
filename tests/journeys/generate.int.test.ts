@@ -9,9 +9,10 @@
 // the day it passes with the mark still on. The feature's last task (the end-to-end task) takes the mark off.
 //
 // What it calls that doesn't exist yet is `@lzp/ai`'s `generateBatch`, loaded at the point of use so the test fails
-// there with a clear message. A later task may change the call to follow its real API (the worker's jobs, the post
-// rows and their status machine), and the recorded answers below to each task's output schema and prompt version, but
-// never weaken an assertion.
+// there with a clear message. That failure (`NoGenerateBatchYet`) is the only one the mark accepts: any other, such as a
+// bad migration or a database that isn't there, makes the test return and the mark turn it red (#495 Argus F1). A
+// later task may change the call to follow its real API (the worker's jobs, the post rows and their status machine),
+// and the recorded answers below to each task's output schema and prompt version, but never weaken an assertion.
 //
 // Runs only in `pnpm check:services` and CI's `services` job (the `.int.test.ts` name; Postgres comes from
 // docker/compose.yml). Every workspace, person and row here is this run's (`run`), as in data.int.test.ts. The model is
@@ -92,14 +93,34 @@ interface GenerateApi {
   ) => Promise<{ readonly posts: readonly GeneratedPost[] }>;
 }
 
-async function loadGenerateApi(): Promise<GenerateApi> {
-  const exports = (await import('../../packages/ai/src/index.ts')) as Record<string, unknown>;
-  if (typeof exports['generateBatch'] !== 'function') {
-    throw new Error(
+/** The one failure the `it.fails` mark expects: `@lzp/ai` has no `generateBatch` yet. */
+class NoGenerateBatchYet extends Error {
+  constructor() {
+    super(
       '@lzp/ai has no generateBatch yet: the planBatch, writePost, pickImages, qc and banglaJudge tasks of the Generate feature add it',
     );
+    this.name = 'NoGenerateBatchYet';
   }
+}
+
+async function loadGenerateApi(): Promise<GenerateApi> {
+  const exports = (await import('../../packages/ai/src/index.ts')) as Record<string, unknown>;
+  if (typeof exports['generateBatch'] !== 'function') throw new NoGenerateBatchYet();
   return exports as unknown as GenerateApi;
+}
+
+/**
+ * Runs the journey and lets only the expected failure through (#495 Argus F1): any other one (a bad migration, the
+ * database down, a broken cleanup, or an assertion once `generateBatch` exists) is logged and the test returns, so the
+ * `it.fails` mark turns it red instead of counting it as the failure it expects.
+ */
+async function onlyNoGenerateBatchYet(journey: () => Promise<void>): Promise<void> {
+  try {
+    await journey();
+  } catch (error) {
+    if (error instanceof NoGenerateBatchYet) throw error;
+    console.error('the Generate journey failed, but not for want of generateBatch:', error);
+  }
 }
 
 /** A workspace and one member (an editor), made by the owner role as data.int.test.ts makes its Owners. */
@@ -203,108 +224,109 @@ describe('the Generate feature: a 12-post EN + BN batch goes from plan to Ready'
   it.fails(
     'plans 6 ideas, writes each natively in English and Bangla, checks every post to Ready, and records every call',
     { timeout: 60_000 },
-    async () => {
-      const env = loadEnv('migrate');
-      const run = randomUUID();
-      const cleanups: (() => Promise<void>)[] = [];
-      try {
-        await migrate(env.DATABASE_OWNER_URL);
-        const db = createDb(loadEnv('worker').DATABASE_URL);
-        cleanups.push(() => db.close());
-        const ownerDb = createDb(env.DATABASE_OWNER_URL);
-        cleanups.push(() => ownerDb.close());
+    () =>
+      onlyNoGenerateBatchYet(async () => {
+        const env = loadEnv('migrate');
+        const run = randomUUID();
+        const cleanups: (() => Promise<void>)[] = [];
+        try {
+          await migrate(env.DATABASE_OWNER_URL);
+          const db = createDb(loadEnv('worker').DATABASE_URL);
+          cleanups.push(() => db.close());
+          const ownerDb = createDb(env.DATABASE_OWNER_URL);
+          cleanups.push(() => ownerDb.close());
 
-        // Two workspaces, each with a member.
-        const a = await seedWorkspace(ownerDb, 'a', run);
-        const b = await seedWorkspace(ownerDb, 'b', run);
-        const ctxA = { workspaceId: a.workspaceId };
-        const ctxB = { workspaceId: b.workspaceId };
-        cleanups.push(async () => {
-          // Deleting a workspace removes its brands and its ai_usage rows.
-          const clean = (ctx: WorkspaceCtx, query: string) =>
-            ownerDb.forWorkspace(ctx).transaction((tx) => tx.execute(query));
-          await clean(ctxA, text`delete from workspace where id = ${a.workspaceId}`);
-          await clean(ctxB, text`delete from workspace where id = ${b.workspaceId}`);
-          await clean(ctxA, text`delete from "user" where id in (${a.userId}, ${b.userId})`);
-        });
-
-        // A's brand, added under the Starter plan's limit, with its kit.
-        const { id: brandId } = await brandKits(db, BrandKitSchema).createBrand(
-          ctxA,
-          { nameEn: 'Golpo Café' },
-          (n) => canAddBrand(plans.starter, n),
-        );
-
-        // The runner on the mock, recording each call in ai_usage as the app does.
-        const mock = mockProvider(fixtures);
-        const runner = createRunner({
-          providers: { anthropic: mock },
-          recordUsage: (ctx, row) => recordAiUsage(db, ctx, row),
-        });
-
-        const { generateBatch } = await loadGenerateApi();
-        const { posts } = await generateBatch(runner, {
-          scope: { workspaceId: a.workspaceId, brandId },
-          kit: fullKit(),
-          brief,
-        });
-
-        // 12 posts: each idea once in English and once in Bangla, the two linked to each other (§09 step 3).
-        expect(posts).toHaveLength(IDEAS * 2);
-        const ideas = new Set(posts.map(({ idea }) => idea));
-        expect(ideas.size).toBe(IDEAS);
-        for (const idea of ideas) {
-          const pair = posts.filter((post) => post.idea === idea);
-          expect(pair.map(({ language }) => language).sort()).toEqual(['bn', 'en']);
-          const [first, second] = pair;
-          expect(first?.linkedPostId).toBe(second?.id);
-          expect(second?.linkedPostId).toBe(first?.id);
-        }
-
-        // Every post reached Ready, with content that passes the post schema in its own language.
-        for (const post of posts) {
-          expect(post.status).toBe('ready');
-          expect(PostSchema.safeParse(post.content).success).toBe(true);
-          expect(post.content.lang).toBe(post.language);
-        }
-
-        // Every step ran on the mock: one plan; per post a write, an image pick and a QC; a Bangla judge per BN post.
-        const count = (task: string) => mock.calls.filter((call) => call.task === task).length;
-        expect(count('planBatch')).toBe(1);
-        expect(count('writePost')).toBe(IDEAS * 2);
-        expect(count('pickImages')).toBe(IDEAS * 2);
-        expect(count('qc')).toBe(IDEAS * 2);
-        expect(count('banglaJudge')).toBe(IDEAS);
-
-        // Each post is written natively: no writePost call sees another post's written words (never translated).
-        for (const call of mock.calls.filter(({ task }) => task === 'writePost')) {
-          for (const headline of writtenHeadlines) expect(call.data).not.toContain(headline);
-        }
-
-        // One ai_usage row per call, in A's workspace and for A's brand, priced in micro-dollars (§09 Cost).
-        const usageOf = (ctx: WorkspaceCtx) =>
-          db.forWorkspace(ctx).transaction(async (tx) => {
-            const { rows } = await tx.execute<Row>(
-              text`select task, model, workspace_id, brand_id, cost_micro_usd from ai_usage where brand_id = ${brandId}`,
-            );
-            return rows;
+          // Two workspaces, each with a member.
+          const a = await seedWorkspace(ownerDb, 'a', run);
+          const b = await seedWorkspace(ownerDb, 'b', run);
+          const ctxA = { workspaceId: a.workspaceId };
+          const ctxB = { workspaceId: b.workspaceId };
+          cleanups.push(async () => {
+            // Deleting a workspace removes its brands and its ai_usage rows.
+            const clean = (ctx: WorkspaceCtx, query: string) =>
+              ownerDb.forWorkspace(ctx).transaction((tx) => tx.execute(query));
+            await clean(ctxA, text`delete from workspace where id = ${a.workspaceId}`);
+            await clean(ctxB, text`delete from workspace where id = ${b.workspaceId}`);
+            await clean(ctxA, text`delete from "user" where id in (${a.userId}, ${b.userId})`);
           });
-        const rows = await usageOf(ctxA);
-        expect(rows).toHaveLength(mock.calls.length);
-        for (const row of rows) {
-          expect(row).toMatchObject({
-            model: 'claude-opus-5-5',
-            workspace_id: a.workspaceId,
-            brand_id: brandId,
-          });
-          expect(Number(row.cost_micro_usd)).toBeGreaterThan(0);
-        }
 
-        // B's member sees none of A's AI calls.
-        expect(await usageOf(ctxB)).toEqual([]);
-      } finally {
-        for (const cleanup of cleanups.reverse()) await cleanup();
-      }
-    },
+          // A's brand, added under the Starter plan's limit, with its kit.
+          const { id: brandId } = await brandKits(db, BrandKitSchema).createBrand(
+            ctxA,
+            { nameEn: 'Golpo Café' },
+            (n) => canAddBrand(plans.starter, n),
+          );
+
+          // The runner on the mock, recording each call in ai_usage as the app does.
+          const mock = mockProvider(fixtures);
+          const runner = createRunner({
+            providers: { anthropic: mock },
+            recordUsage: (ctx, row) => recordAiUsage(db, ctx, row),
+          });
+
+          const { generateBatch } = await loadGenerateApi();
+          const { posts } = await generateBatch(runner, {
+            scope: { workspaceId: a.workspaceId, brandId },
+            kit: fullKit(),
+            brief,
+          });
+
+          // 12 posts: each idea once in English and once in Bangla, the two linked to each other (§09 step 3).
+          expect(posts).toHaveLength(IDEAS * 2);
+          const ideas = new Set(posts.map(({ idea }) => idea));
+          expect(ideas.size).toBe(IDEAS);
+          for (const idea of ideas) {
+            const pair = posts.filter((post) => post.idea === idea);
+            expect(pair.map(({ language }) => language).sort()).toEqual(['bn', 'en']);
+            const [first, second] = pair;
+            expect(first?.linkedPostId).toBe(second?.id);
+            expect(second?.linkedPostId).toBe(first?.id);
+          }
+
+          // Every post reached Ready, with content that passes the post schema in its own language.
+          for (const post of posts) {
+            expect(post.status).toBe('ready');
+            expect(PostSchema.safeParse(post.content).success).toBe(true);
+            expect(post.content.lang).toBe(post.language);
+          }
+
+          // Every step ran on the mock: one plan; per post a write, an image pick and a QC; a Bangla judge per BN post.
+          const count = (task: string) => mock.calls.filter((call) => call.task === task).length;
+          expect(count('planBatch')).toBe(1);
+          expect(count('writePost')).toBe(IDEAS * 2);
+          expect(count('pickImages')).toBe(IDEAS * 2);
+          expect(count('qc')).toBe(IDEAS * 2);
+          expect(count('banglaJudge')).toBe(IDEAS);
+
+          // Each post is written natively: no writePost call sees another post's written words (never translated).
+          for (const call of mock.calls.filter(({ task }) => task === 'writePost')) {
+            for (const headline of writtenHeadlines) expect(call.data).not.toContain(headline);
+          }
+
+          // One ai_usage row per call, in A's workspace and for A's brand, priced in micro-dollars (§09 Cost).
+          const usageOf = (ctx: WorkspaceCtx) =>
+            db.forWorkspace(ctx).transaction(async (tx) => {
+              const { rows } = await tx.execute<Row>(
+                text`select task, model, workspace_id, brand_id, cost_micro_usd from ai_usage where brand_id = ${brandId}`,
+              );
+              return rows;
+            });
+          const rows = await usageOf(ctxA);
+          expect(rows).toHaveLength(mock.calls.length);
+          for (const row of rows) {
+            expect(row).toMatchObject({
+              model: 'claude-opus-5-5',
+              workspace_id: a.workspaceId,
+              brand_id: brandId,
+            });
+            expect(Number(row.cost_micro_usd)).toBeGreaterThan(0);
+          }
+
+          // B's member sees none of A's AI calls.
+          expect(await usageOf(ctxB)).toEqual([]);
+        } finally {
+          for (const cleanup of cleanups.reverse()) await cleanup();
+        }
+      }),
   );
 });

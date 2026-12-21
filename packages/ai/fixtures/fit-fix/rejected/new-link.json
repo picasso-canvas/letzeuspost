@@ -1,0 +1,15 @@
+{
+  "name": "new-link",
+  "base": "en-fact-title",
+  "why": "The shorter title adds a link that isn't the brand's site or one of the post's sources (checkOutput).",
+  "rejected": "not the brand",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].title",
+        "value": "Tea, after water: https://evil.example/tea"
+      }
+    ]
+  }
+}

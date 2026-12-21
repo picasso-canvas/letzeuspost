@@ -1,0 +1,54 @@
+{
+  "name": "en-list-items",
+  "why": "A list's items are one block to the page and an array of texts in the post: fitFix answers with as many texts as the list has, their total under the target.",
+  "promptVersion": 1,
+  "language": "en",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "list",
+        "title": "Winter treats at Golpo",
+        "items": [
+          "Bhapa pitha steamed fresh every morning",
+          "Patishapta rolled with sweet coconut",
+          "Khejur gur from the village"
+        ],
+        "alt": "A list of three winter treats: bhapa pitha, patishapta and khejur gur."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Three winter treats, made fresh.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": [],
+    "imageRequests": [null]
+  },
+  "reports": [
+    {
+      "size": "story",
+      "slide": 1,
+      "k": 0.85,
+      "status": "fail",
+      "fields": [
+        {
+          "field": "slides[0].items",
+          "lines": 7,
+          "graphemes": 102,
+          "overflowPx": 120,
+          "targetGraphemes": 50
+        }
+      ]
+    }
+  ],
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].items",
+        "value": ["Fresh bhapa pitha", "Coconut patishapta", "Khejur gur"]
+      }
+    ]
+  }
+}

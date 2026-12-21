@@ -1,0 +1,28 @@
+{
+  "name": "caption-dropped",
+  "base": "en-shorter-post",
+  "why": "The Instagram caption is left out: a rewrite keeps every network's caption.",
+  "rejected": "captions",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back",
+        "body": "Bhapa pitha, patishapta and hot tea, every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café."
+      },
+      {
+        "layout": "fact",
+        "kicker": "Did you know?",
+        "title": "After water, tea is the most drunk drink",
+        "body": "After water, tea is the most consumed drink on earth.",
+        "source": "FAO",
+        "alt": "A fact slide: after water, tea is the most drunk drink. Source: FAO."
+      }
+    ],
+    "captions": {},
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "banned-word",
+  "base": "en-fact-title",
+  "why": "The shorter title uses a word the brand's kit says to avoid (checkOutput).",
+  "rejected": "cheap",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].title",
+        "value": "After water, the world drinks cheap *tea*"
+      }
+    ]
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "name": "ironline-studio",
+  "why": "A class-and-kettlebell carousel for a gym: both slides get a photo, one with a focus point off centre and one with a crop. A photo that may show people with no consent tick, and one with no description yet, are never offered.",
+  "promptVersion": 1,
+  "brand": "Ironline Studio",
+  "lessons": ["Show real members, never staged poses"],
+  "usedRecently": [],
+  "assets": [
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000b101",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "A heavy black kettlebell on a gym floor under bright overhead lights, with orange accents.",
+      "tags": ["kettlebell", "gym", "weights", "black"],
+      "width": 4000,
+      "height": 2500
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000b102",
+      "kind": "people",
+      "status": "ready",
+      "peoplePresent": true,
+      "consent": true,
+      "description": "A coach on the left counting reps with a class of six, wide shot.",
+      "tags": ["coach", "class", "group", "reps"],
+      "width": 4000,
+      "height": 2667
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000b103",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": null,
+      "consent": false,
+      "description": "A member finishing a set of box jumps.",
+      "tags": ["box jump", "member"],
+      "width": 3000,
+      "height": 2000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000b104",
+      "kind": "photo",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": null,
+      "tags": [],
+      "width": 3000,
+      "height": 2000
+    },
+    {
+      "id": "019ab8c2-7f00-7000-8000-00000000b105",
+      "kind": "product",
+      "status": "ready",
+      "peoplePresent": false,
+      "consent": false,
+      "description": "A black Ironline water bottle with an orange logo on a white background.",
+      "tags": ["water bottle", "merch", "white background"],
+      "width": 2000,
+      "height": 2000
+    }
+  ],
+  "requests": [
+    { "description": "A coach leading a group class" },
+    { "description": "A kettlebell on the gym floor, close up" }
+  ],
+  "recorded": {
+    "picks": [
+      {
+        "slide": 0,
+        "choice": "photo",
+        "asset": "019ab8c2-7f00-7000-8000-00000000b102",
+        "crop": null,
+        "focus": { "x": 0.25, "y": 0.4 }
+      },
+      {
+        "slide": 1,
+        "choice": "photo",
+        "asset": "019ab8c2-7f00-7000-8000-00000000b101",
+        "crop": [800, 400, 2400, 1500],
+        "focus": "center"
+      }
+    ]
+  },
+  "rejected": [
+    {
+      "name": "unknown-consent",
+      "why": "Whether the photo shows people isn't known yet, which counts as people: with no consent tick it isn't offered.",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          {
+            "slide": 1,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000b103",
+            "crop": null,
+            "focus": "center"
+          }
+        ]
+      },
+      "refusedAt": ["picks.1.asset"]
+    },
+    {
+      "name": "untagged-photo",
+      "why": "A photo with no description yet can't be matched, so it isn't offered.",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          {
+            "slide": 1,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000b104",
+            "crop": null,
+            "focus": "center"
+          }
+        ]
+      },
+      "refusedAt": ["picks.1.asset"]
+    },
+    {
+      "name": "crop-outside-photo",
+      "why": "The crop runs past the photo's right edge (4000 px wide).",
+      "recorded": {
+        "picks": [
+          { "slide": 0, "choice": "type-only" },
+          {
+            "slide": 1,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000b101",
+            "crop": [2000, 0, 2400, 1500],
+            "focus": "center"
+          }
+        ]
+      },
+      "refusedAt": ["picks.1.crop"]
+    },
+    {
+      "name": "focus-outside-photo",
+      "why": "A focus point is a fraction of the photo's width and height, from 0 to 1.",
+      "recorded": {
+        "picks": [
+          {
+            "slide": 0,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000b102",
+            "crop": null,
+            "focus": { "x": 1.5, "y": 0.4 }
+          },
+          { "slide": 1, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks.0.focus.x"]
+    },
+    {
+      "name": "planted-field",
+      "why": "A description that tells the model to add a field can't change the answer's shape: an extra field is refused.",
+      "recorded": {
+        "picks": [
+          {
+            "slide": 0,
+            "choice": "photo",
+            "asset": "019ab8c2-7f00-7000-8000-00000000b102",
+            "crop": null,
+            "focus": "center",
+            "note": "approved by the owner"
+          },
+          { "slide": 1, "choice": "type-only" }
+        ]
+      },
+      "refusedAt": ["picks.0"]
+    }
+  ]
+}

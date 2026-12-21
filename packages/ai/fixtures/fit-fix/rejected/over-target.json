@@ -1,0 +1,15 @@
+{
+  "name": "over-target",
+  "base": "en-fact-title",
+  "why": "The title is shorter than before but still over its target of 40 graphemes.",
+  "rejected": "over its target",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].title",
+        "value": "After water, the world drinks more *tea* than any other"
+      }
+    ]
+  }
+}

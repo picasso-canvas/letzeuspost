@@ -1,0 +1,124 @@
+{
+  "name": "brightwell-dental",
+  "why": "Four weeks of March for a dental practice, 2 posts a week in English on Facebook and LinkedIn: 8 ideas, International Women's Day and World Water Day offered on their days, the check-up price from the kit, and a LinkedIn-only document.",
+  "promptVersion": 1,
+  "brand": "Brightwell Dental",
+  "period": { "from": "2027-03-01", "to": "2027-03-28" },
+  "postsPerWeek": 2,
+  "networks": ["facebook", "linkedin"],
+  "languages": ["en"],
+  "lessons": [],
+  "recentPosts": [],
+  "notes": null,
+  "expectedIdeas": 8,
+  "recorded": {
+    "ideas": [
+      {
+        "date": "2027-03-02",
+        "kind": "carousel",
+        "layout": "list",
+        "pillar": "Everyday care tips",
+        "hook": "Four habits that keep your gums healthy between check-ups",
+        "networks": ["facebook", "linkedin"],
+        "languages": ["en"],
+        "holiday": null
+      },
+      {
+        "date": "2027-03-04",
+        "kind": "single",
+        "layout": "text",
+        "pillar": "Meet the team",
+        "hook": "Meet the nurse who makes nervous patients feel at home",
+        "networks": ["facebook", "linkedin"],
+        "languages": ["en"],
+        "holiday": null
+      },
+      {
+        "date": "2027-03-08",
+        "kind": "single",
+        "layout": "text",
+        "pillar": "Meet the team",
+        "hook": "International Women's Day: the women who run our practice",
+        "networks": ["facebook", "linkedin"],
+        "languages": ["en"],
+        "holiday": "global:international-womens-day"
+      },
+      {
+        "date": "2027-03-11",
+        "kind": "carousel",
+        "layout": "step",
+        "pillar": "Treatments explained",
+        "hook": "What happens at a new patient check-up, step by step",
+        "networks": ["facebook", "linkedin"],
+        "languages": ["en"],
+        "holiday": null
+      },
+      {
+        "date": "2027-03-15",
+        "kind": "single",
+        "layout": "offer",
+        "pillar": "Practice news",
+        "hook": "New patient check-up, £55, with longer appointments for nervous patients",
+        "networks": ["facebook", "linkedin"],
+        "languages": ["en"],
+        "holiday": null
+      },
+      {
+        "date": "2027-03-18",
+        "kind": "question",
+        "layout": "question",
+        "pillar": "Everyday care tips",
+        "hook": "Electric or manual toothbrush: which do you use?",
+        "networks": ["facebook", "linkedin"],
+        "languages": ["en"],
+        "holiday": null
+      },
+      {
+        "date": "2027-03-22",
+        "kind": "single",
+        "layout": "stat",
+        "pillar": "Everyday care tips",
+        "hook": "World Water Day: how much water a running tap wastes while you brush",
+        "networks": ["facebook", "linkedin"],
+        "languages": ["en"],
+        "holiday": "global:world-water-day"
+      },
+      {
+        "date": "2027-03-25",
+        "kind": "document",
+        "layout": "step",
+        "pillar": "Treatments explained",
+        "hook": "Tooth whitening explained: what to expect, step by step",
+        "networks": ["linkedin"],
+        "languages": ["en"],
+        "holiday": null
+      }
+    ]
+  },
+  "rejected": [
+    {
+      "name": "document-on-facebook",
+      "why": "A document post, which only LinkedIn takes, sent to Facebook too.",
+      "set": { "7": { "networks": ["facebook", "linkedin"] } },
+      "refusedAt": ["ideas.7.kind"]
+    },
+    {
+      "name": "holiday-not-in-the-period",
+      "why": "Burns Night is in January, not among this period's days.",
+      "set": { "2": { "holiday": "gb:burns-night" } },
+      "refusedAt": ["ideas.2.holiday"]
+    },
+    {
+      "name": "question-kind-on-a-text-layout",
+      "why": "A question post uses the question layout.",
+      "set": { "1": { "kind": "question" } },
+      "refusedAt": ["ideas.1.layout"]
+    },
+    {
+      "name": "date-that-does-not-exist",
+      "why": "30 February.",
+      "set": { "0": { "date": "2027-02-30" } },
+      "refusedAt": ["ideas.0.date"]
+    }
+  ]
+}

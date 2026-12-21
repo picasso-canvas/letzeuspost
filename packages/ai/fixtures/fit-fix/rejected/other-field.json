@@ -1,0 +1,19 @@
+{
+  "name": "other-field",
+  "base": "en-fact-title",
+  "why": "The answer rewrites the body too, which the fit report did not name.",
+  "rejected": "not named",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": [
+      {
+        "field": "slides[0].title",
+        "value": "After water, the world drinks *tea*"
+      },
+      {
+        "field": "slides[0].body",
+        "value": "Tea is the most consumed drink after water."
+      }
+    ]
+  }
+}

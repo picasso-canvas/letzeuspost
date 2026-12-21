@@ -1,0 +1,17 @@
+{
+  "name": "layout-changed",
+  "base": "en-warmer-slide",
+  "why": "The offer slide comes back as a call-to-action slide: a rewrite keeps the layout.",
+  "rejected": "layout",
+  "promptVersion": 1,
+  "recorded": {
+    "slide": {
+      "layout": "cta",
+      "mark": "logo",
+      "title": "Pitha and tea",
+      "body": "Open from 8 AM to 10 PM, every day.",
+      "cta": "Visit today",
+      "alt": "Call to action."
+    }
+  }
+}

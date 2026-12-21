@@ -1,0 +1,48 @@
+{
+  "name": "en-remove-source",
+  "why": "The editor asks for the FAO source to be removed (the caller sets mayChangeFacts): the slide source and the post source go, and nothing else changes.",
+  "promptVersion": 1,
+  "language": "en",
+  "networks": ["instagram"],
+  "content": {
+    "slides": [
+      {
+        "layout": "text",
+        "kicker": "Tea facts",
+        "title": "Tea is a favourite",
+        "body": "Tea is the most popular drink after water.",
+        "source": "FAO",
+        "alt": "Tea is the most popular drink after water."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Tea, always.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"],
+    "imageRequests": [null]
+  },
+  "target": "post",
+  "instruction": "Remove the FAO source, we could not confirm it",
+  "mayChangeFacts": true,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "text",
+        "kicker": "Tea facts",
+        "title": "Tea is a favourite",
+        "body": "Tea is the most popular drink after water.",
+        "alt": "Tea is the most popular drink after water."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Tea, always.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

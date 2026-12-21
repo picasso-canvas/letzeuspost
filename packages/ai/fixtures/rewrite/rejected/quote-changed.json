@@ -1,0 +1,36 @@
+{
+  "name": "quote-changed",
+  "base": "en-warmer-testimonial",
+  "why": "The customer's testimonial is made warmer too: a supplied quote is never rewritten.",
+  "rejected": "quote",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at our place",
+        "title": "Pitha season is here, come in",
+        "body": "Steaming bhapa pitha, sweet patishapta and a hot cup of tea, waiting for you every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café.",
+        "image": {
+          "asset": "asset-pitha-1",
+          "focus": "center"
+        }
+      },
+      {
+        "layout": "testimonial",
+        "quote": "Golpo feels like a warm hug every time I come.",
+        "customer": "Nadia Rahman",
+        "detail": "Regular since 2021",
+        "alt": "A kind word from Nadia Rahman, who has been coming to Golpo since 2021."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "A kind word from one of our regulars.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

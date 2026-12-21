@@ -1,0 +1,34 @@
+{
+  "name": "replaces-slide-source",
+  "base": "en-shorter-post",
+  "why": "The editor allowed a fact to change, but the fact slide now cites Harvard Medical School, a source nobody supplied: a source may be kept or removed, never swapped.",
+  "mayChangeFacts": true,
+  "rejected": "can't be replaced",
+  "promptVersion": 1,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "cover",
+        "kicker": "Winter at Golpo",
+        "title": "Pitha season is back",
+        "body": "Bhapa pitha, patishapta and hot tea, every morning from 8 AM.",
+        "alt": "Cover: pitha season is back at Golpo Café."
+      },
+      {
+        "layout": "fact",
+        "kicker": "Did you know?",
+        "title": "After water, tea is the most drunk drink",
+        "body": "After water, tea is the most consumed drink on earth.",
+        "source": "Harvard Medical School",
+        "alt": "A fact slide: after water, tea is the most drunk drink. Source: FAO."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Pitha season is back! Come in from 8 AM and warm up.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": ["https://www.fao.org/markets-and-trade/commodities/tea/en/"]
+  }
+}

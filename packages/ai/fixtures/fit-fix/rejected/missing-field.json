@@ -1,0 +1,10 @@
+{
+  "name": "missing-field",
+  "base": "en-fact-title",
+  "why": "The answer names no field: the one the report named is not fixed.",
+  "rejected": "every field",
+  "promptVersion": 1,
+  "recorded": {
+    "fields": []
+  }
+}

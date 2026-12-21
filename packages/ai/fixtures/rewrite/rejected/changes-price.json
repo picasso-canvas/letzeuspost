@@ -1,0 +1,18 @@
+{
+  "name": "changes-price",
+  "base": "en-warmer-slide",
+  "why": "The offer price changes from Tk 120 to Tk 100: a price is the brand’s own.",
+  "rejected": "price",
+  "promptVersion": 1,
+  "recorded": {
+    "slide": {
+      "layout": "offer",
+      "badge": "Our winter treat",
+      "title": "Pitha and a warm cup of tea",
+      "details": "We are open from 8 AM to 10 PM, every day. Come and say hello.",
+      "price": "Tk 100",
+      "cta": "Come and say hello",
+      "alt": "Offer: pitha and tea for Tk 120."
+    }
+  }
+}

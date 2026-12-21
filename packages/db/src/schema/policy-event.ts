@@ -4,11 +4,10 @@
 // workspace, brand and post it was about. `qc` (@lzp/ai) writes its rows through `recordPolicyEvent`; Zeus's admin
 // panel reads them later (§15, M6).
 //
-// Written by hand in ../../migrations/0013_policy_event.sql (§13 A4), like ./ai-usage.ts. Change both together. One rule
-// lives only there: the app role's grants (it reads and adds events, and never changes or removes one: it is a log).
-//
-// Not here yet: the post's key. `post_id` names the post an event was about; the post table comes later (M3), and its
-// key (cascading, like the brand's) comes with it.
+// Written by hand in ../../migrations/0013_policy_event.sql (§13 A4), like ./ai-usage.ts. Change both together. Rules
+// that live only there: the app role's grants (it reads and adds events, and never changes or removes one: it is a
+// log); and the post's key, which came with the post table (0014, validated in 0015, #450): a post being deleted sets
+// only `post_id` to null (`ON DELETE SET NULL (post_id)`), so the event stays in its workspace and brand.
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -22,6 +21,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { workspace } from './accounts.ts';
 import { brand } from './brands.ts';
+import { post } from './content.ts';
 
 /** §22 Controls 9: "every policy event (policy_events: flag, refusal, cap hit)". */
 export const policyEventKinds = ['flag', 'refusal', 'cap-hit'] as const;
@@ -62,6 +62,12 @@ export const policyEvent = pgTable(
       columns: [t.brandId, t.workspaceId],
       foreignColumns: [brand.id, brand.workspaceId],
     }).onDelete('cascade'),
+    // The event's post, in the event's own workspace too; the migration sets only `post_id` to null when it is deleted.
+    foreignKey({
+      name: 'policy_event_post_fk',
+      columns: [t.postId, t.workspaceId],
+      foreignColumns: [post.id, post.workspaceId],
+    }).onDelete('set null'),
     // A workspace's events over a period (the admin panel), and the workspace key's cascade.
     index('policy_event_workspace_id_created_at_idx').on(t.workspaceId, t.createdAt),
     check('policy_event_kind_check', sql.raw(`kind in (${listed(policyEventKinds)})`)),

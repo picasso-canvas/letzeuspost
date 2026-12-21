@@ -1,0 +1,26 @@
+{
+  "name": "drops-source-unasked",
+  "base": "en-remove-source",
+  "why": "The answer that removes the FAO source, when the editor did not ask for facts to change (mayChangeFacts is off): refused.",
+  "rejected": "source",
+  "promptVersion": 1,
+  "mayChangeFacts": false,
+  "recorded": {
+    "slides": [
+      {
+        "layout": "text",
+        "kicker": "Tea facts",
+        "title": "Tea is a favourite",
+        "body": "Tea is the most popular drink after water.",
+        "alt": "Tea is the most popular drink after water."
+      }
+    ],
+    "captions": {
+      "instagram": {
+        "text": "Tea, always.",
+        "hashtags": ["#golpocafe"]
+      }
+    },
+    "sources": []
+  }
+}

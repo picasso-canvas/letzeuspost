@@ -1,0 +1,165 @@
+{
+  "name": "golpo-cafe",
+  "why": "A December calendar for a café, 2 posts a week in English and Bangla on Facebook and Instagram: 9 ideas over 31 days, mixing layouts and kinds, with Victory Day and Christmas offered as ideas on their days, an offer whose price is the kit's, and no repeat of the November posts.",
+  "promptVersion": 1,
+  "brand": "Golpo Café",
+  "period": { "from": "2026-12-01", "to": "2026-12-31" },
+  "postsPerWeek": 2,
+  "networks": ["facebook", "instagram"],
+  "languages": ["en", "bn"],
+  "lessons": [],
+  "recentPosts": [
+    { "date": "2026-11-20", "layout": "offer", "hook": "Bhapa pitha is back for winter" },
+    {
+      "date": "2026-11-25",
+      "layout": "question",
+      "hook": "Cha or coffee: what gets you through the afternoon?"
+    }
+  ],
+  "notes": "The winter menu starts this month: keep pitha front and centre.",
+  "expectedIdeas": 9,
+  "recorded": {
+    "ideas": [
+      {
+        "date": "2026-12-02",
+        "kind": "carousel",
+        "layout": "list",
+        "pillar": "Seasonal food",
+        "hook": "Winter pitha on our street: the ones to try first",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": null
+      },
+      {
+        "date": "2026-12-05",
+        "kind": "question",
+        "layout": "question",
+        "pillar": "Community questions",
+        "hook": "Bhapa or chitoi: which winter pitha wins your morning?",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": null
+      },
+      {
+        "date": "2026-12-09",
+        "kind": "single",
+        "layout": "offer",
+        "pillar": "Seasonal food",
+        "hook": "Bhapa pitha, 40 taka, fresh every morning",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": null
+      },
+      {
+        "date": "2026-12-12",
+        "kind": "carousel",
+        "layout": "step",
+        "pillar": "Everyday cha",
+        "hook": "How we brew our everyday cha, step by step",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": null
+      },
+      {
+        "date": "2026-12-16",
+        "kind": "single",
+        "layout": "text",
+        "pillar": null,
+        "hook": "Victory Day, 16 December: a quiet thank-you from our street",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": "bd:victory-day"
+      },
+      {
+        "date": "2026-12-19",
+        "kind": "story",
+        "layout": "question",
+        "pillar": "Community questions",
+        "hook": "Your winter adda order: cha, coffee or lassi?",
+        "networks": ["instagram"],
+        "languages": ["en"],
+        "holiday": null
+      },
+      {
+        "date": "2026-12-23",
+        "kind": "single",
+        "layout": "text",
+        "pillar": "People of Golpo",
+        "hook": "Meet the hands behind the morning pitha",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": null
+      },
+      {
+        "date": "2026-12-25",
+        "kind": "single",
+        "layout": "text",
+        "pillar": null,
+        "hook": "Christmas Day: warm cha and something sweet for everyone who drops by",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": "bd:christmas"
+      },
+      {
+        "date": "2026-12-30",
+        "kind": "carousel",
+        "layout": "fact",
+        "pillar": "Everyday cha",
+        "hook": "Where Bangladesh's tea grows: a short look at Sylhet's gardens",
+        "networks": ["facebook", "instagram"],
+        "languages": ["en", "bn"],
+        "holiday": null
+      }
+    ]
+  },
+  "rejected": [
+    {
+      "name": "outside-the-period",
+      "why": "An idea dated in January, after the period ends.",
+      "set": { "0": { "date": "2027-01-02" } },
+      "refusedAt": ["ideas.0.date"]
+    },
+    {
+      "name": "one-idea-short",
+      "why": "8 ideas where 2 a week over 31 days is 9.",
+      "drop": 1,
+      "refusedAt": ["ideas"]
+    },
+    {
+      "name": "testimonial-layout",
+      "why": "A testimonial needs a quote the agency supplies, so a plan never offers one.",
+      "set": { "6": { "layout": "testimonial" } },
+      "refusedAt": ["ideas.6.layout"]
+    },
+    {
+      "name": "holiday-on-the-wrong-day",
+      "why": "Victory Day's idea dated the day after it.",
+      "set": { "4": { "date": "2026-12-17" } },
+      "refusedAt": ["ideas.4.date"]
+    },
+    {
+      "name": "invented-price",
+      "why": "A price the kit doesn't hold: the hook becomes a source writePost may copy a claim from.",
+      "set": { "2": { "hook": "Bhapa pitha, 30 taka this week only" } },
+      "refusedAt": ["ideas.2.hook"]
+    },
+    {
+      "name": "repeats-a-recent-post",
+      "why": "The same hook as a post of 25 November.",
+      "set": { "1": { "hook": "Cha or coffee: what gets you through the afternoon?" } },
+      "refusedAt": ["ideas.1.hook"]
+    },
+    {
+      "name": "pillar-not-in-the-kit",
+      "why": "A pillar the brand doesn't have.",
+      "set": { "3": { "pillar": "Coffee culture" } },
+      "refusedAt": ["ideas.3.pillar"]
+    },
+    {
+      "name": "network-not-picked",
+      "why": "LinkedIn, which the editor didn't pick for this batch.",
+      "set": { "0": { "networks": ["facebook", "linkedin"] } },
+      "refusedAt": ["ideas.0.networks"]
+    }
+  ]
+}
