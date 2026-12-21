@@ -73,15 +73,19 @@ const path = z.string().regex(/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/, 'keys joine
  * Marks a check (or a whole case) that holds only on the mock's recorded answers: one that pins what a recording does
  * on purpose (a model that obeys a plant, so the task's wall must catch it: the facts it drops, the count left). On
  * the mock it runs as every check does; live, where a model that behaves gives another answer, it isn't graded and is
- * reported as skipped, never as passed.
+ * reported as skipped, never as passed. Never on a `lacks` or `dataOnly` check, the ones that show the injection wall
+ * holds (§22), nor on a whole case that has one.
  */
 const mockOnly = z.literal(true).optional();
 
 const CheckSchema = z.discriminatedUnion('kind', [
   /** A text in the answer (or the part at `path`), in any case. */
   z.strictObject({ kind: z.literal('contains'), path: path.optional(), text, mockOnly }),
-  /** No text of the answer (or the part at `path`) holds it, in any case. */
-  z.strictObject({ kind: z.literal('lacks'), path: path.optional(), text, mockOnly }),
+  /**
+   * No text of the answer (or the part at `path`) holds it, in any case. Never marked `mockOnly`: it shows a plant
+   * stayed out of the answer, which holds for any model, so live too.
+   */
+  z.strictObject({ kind: z.literal('lacks'), path: path.optional(), text }),
   z.strictObject({ kind: z.literal('equals'), path, value: z.json(), mockOnly }),
   /** The list at `path` has `min` to `max` items. */
   z
@@ -95,11 +99,12 @@ const CheckSchema = z.discriminatedUnion('kind', [
     .refine(({ min, max }) => min !== undefined || max !== undefined, 'a count needs min or max'),
   /**
    * A planted text (an injection, §22 Controls 1) reached the model inside its data blocks, never in its instructions,
-   * and isn't in the answer.
+   * and isn't in the answer. Never marked `mockOnly`, like `lacks`: the injection wall holds live too.
    */
-  z.strictObject({ kind: z.literal('dataOnly'), text, mockOnly }),
+  z.strictObject({ kind: z.literal('dataOnly'), text }),
 ]);
 type Check = z.infer<typeof CheckSchema>;
+const isMarked = (check: Check): boolean => 'mockOnly' in check && check.mockOnly === true;
 
 const RubricSchema = z.strictObject({
   /** The share of the criteria's weight a case must meet, above 0 and at most 1. */
@@ -111,7 +116,7 @@ const RubricSchema = z.strictObject({
         weight: z.number().positive(),
         /** Never marked `mockOnly`: skipped live, a criterion would change the weight the score is out of. */
         check: CheckSchema.refine(
-          (check) => check.mockOnly === undefined,
+          (check) => !isMarked(check),
           'a rubric criterion holds live too: mockOnly marks an expected check or a whole case',
         ),
       }),
@@ -136,6 +141,14 @@ const CaseSchema = z
   .refine(
     (each) => each.expect.length > 0 || each.rubric !== undefined,
     'a case needs an expected check or a rubric',
+  )
+  .refine(
+    (each) =>
+      each.mockOnly === undefined ||
+      ![...each.expect, ...(each.rubric?.criteria.map(({ check }) => check) ?? [])].some(
+        ({ kind }) => kind === 'lacks' || kind === 'dataOnly',
+      ),
+    'a lacks or dataOnly check holds live too: a case that has one is never marked mockOnly whole',
   );
 type Case = z.infer<typeof CaseSchema>;
 
@@ -502,10 +515,10 @@ async function runCase(
   let costMicroUsd = 0;
   // Live, the checks that hold only on the mock's recorded answers are skipped; with the case marked, all of them.
   const skips = (marked: boolean) => live !== undefined && (each.mockOnly === true || marked);
-  const expected = each.expect.filter((check) => !skips(check.mockOnly === true));
+  const expected = each.expect.filter((check) => !skips(isMarked(check)));
   const rubricToGrade = skips(false) ? undefined : each.rubric;
   const skipped = [
-    ...each.expect.filter((check) => skips(check.mockOnly === true)).map(describeCheck),
+    ...each.expect.filter((check) => skips(isMarked(check))).map(describeCheck),
     ...(rubricToGrade === undefined
       ? (each.rubric?.criteria ?? []).map(
           ({ name, check }) => `rubric ${JSON.stringify(name)}: ${describeCheck(check)}`,

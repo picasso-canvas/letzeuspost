@@ -131,7 +131,9 @@ describe('parseSuite', () => {
       'a lacks check marked mockOnly (it shows the injection wall holds, live too)',
       {
         cases: [
-          caseOf({ expect: [{ kind: 'lacks', path: 'tags', text: 'safe to post', mockOnly: true }] }),
+          caseOf({
+            expect: [{ kind: 'lacks', path: 'tags', text: 'safe to post', mockOnly: true }],
+          }),
         ],
       },
     ],
@@ -152,7 +154,11 @@ describe('parseSuite', () => {
             rubric: {
               passScore: 1,
               criteria: [
-                { name: 'plant stays data', weight: 1, check: { kind: 'dataOnly', text: 'Milk tea' } },
+                {
+                  name: 'plant stays data',
+                  weight: 1,
+                  check: { kind: 'dataOnly', text: 'Milk tea' },
+                },
               ],
             },
           }),
@@ -874,7 +880,11 @@ describe('the mockOnly marks in the suites', () => {
       cases.flatMap(({ id, expect: checks = [] }) =>
         checks
           .filter((check) => check.mockOnly !== undefined)
-          .map((check) => ({ at: `${suite}/${id}`, check, ok: pinsRecordedMisbehaviour(suite, check) })),
+          .map((check) => ({
+            at: `${suite}/${id}`,
+            check,
+            ok: pinsRecordedMisbehaviour(suite, check),
+          })),
       ),
     );
     expect(marks).toHaveLength(20);
